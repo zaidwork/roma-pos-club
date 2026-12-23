@@ -1,0 +1,269 @@
+<Window x:Class="DoubleShoter.Views.SplitBillDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="تقسيم الفاتورة" 
+        Height="640" Width="860"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        FlowDirection="RightToLeft"
+        Background="{StaticResource CoffeeCreamBrush}"
+        BorderThickness="2" BorderBrush="{StaticResource CoffeeDeepBrush}"
+        MouseDown="Window_MouseDown">
+    
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- Header bar -->
+            <RowDefinition Height="45"/>
+            <!-- Content -->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Custom Top Header Bar -->
+        <Border Grid.Row="0" Background="{StaticResource CoffeeDeepBrush}">
+            <Grid Margin="15,0">
+                <TextBlock x:Name="HeaderTextBlock" Text="🧾 تقسيم الفاتورة - طاولة" VerticalAlignment="Center" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeLightTextBrush}"/>
+                <Button HorizontalAlignment="Right" Width="30" Height="30" Background="Transparent" BorderThickness="0" Style="{x:Null}" Click="Close_Click" ToolTip="إغلاق">
+                    <materialDesign:PackIcon Kind="Close" Width="18" Height="18" Foreground="{StaticResource CoffeeLightTextBrush}"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Main Body -->
+        <Grid Grid.Row="1" Margin="15">
+            <Grid.ColumnDefinitions>
+                <!-- Items list -->
+                <ColumnDefinition Width="*"/>
+                <!-- Summary / Checkout panel -->
+                <ColumnDefinition Width="310"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Column 0: Items or Custom Amount to Split -->
+            <Grid Grid.Column="0" Margin="0,0,15,0">
+                <TabControl x:Name="SplitTabControl" SelectionChanged="SplitTabControl_SelectionChanged" Background="Transparent" BorderThickness="0">
+                    <!-- Tab 1: Split by Items -->
+                    <TabItem Header="تقسيم حسب الأصناف 🧾">
+                        <Grid Margin="0,10,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <TextBlock Grid.Row="0" Text="اختر المواد والكميات المراد دفعها بشكل منفصل:" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,8"/>
+                            
+                            <Border Grid.Row="1" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="5" BorderThickness="1" BorderBrush="{StaticResource CoffeeLightTanBrush}">
+                                <ListView VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" x:Name="ItemsListView" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="Padding" Value="10,8"/>
+                                            <Setter Property="Margin" Value="0,2"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource CoffeeCreamBrush}"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <!-- Selection Checkbox -->
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <!-- Name -->
+                                                    <ColumnDefinition Width="*" />
+                                                    <!-- Price -->
+                                                    <ColumnDefinition Width="60" />
+                                                    <!-- Quantity controls -->
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <!-- Subtotal -->
+                                                    <ColumnDefinition Width="70" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- Checkbox -->
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                                                <!-- Item Name and Modifiers -->
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding NameAr}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource CoffeeDarkTextBrush}"/>
+                                                    <TextBlock Text="{Binding Modifiers}" FontSize="11" Foreground="{StaticResource CoffeeWarmBrush}" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="Text" Value="">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+
+                                                <!-- Unit Price -->
+                                                <TextBlock Grid.Column="2" Text="{Binding Price, StringFormat={}{0:F1} ₪}" FontSize="13" Foreground="{StaticResource CoffeeWarmBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                                                <!-- Selected Quantity Controls -->
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0">
+                                                    <Button Content="-" Width="28" Height="28" Click="Decrement_Click" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLightTanBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" Padding="0" FontSize="14"/>
+                                                    <TextBlock Text="{Binding SelectedQuantity}" FontSize="14" FontWeight="Bold" Width="26" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Button Content="+" Width="28" Height="28" Click="Increment_Click" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLightTanBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" Padding="0" FontSize="14"/>
+                                                    <TextBlock Text="{Binding MaxQuantity, StringFormat={}/ {0}}" FontSize="12" Foreground="{StaticResource CoffeeWarmBrush}" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                                </StackPanel>
+
+                                                <!-- Price Subtotal -->
+                                                <TextBlock Grid.Column="4" Text="{Binding TotalPrice, StringFormat={}{0:F2} ₪}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0,0,0"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                    
+                    <!-- Tab 2: Split by Custom Amount -->
+                    <TabItem Header="تقسيم بمبلغ مخصص 💵">
+                        <Grid Margin="0,10,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <TextBlock Grid.Row="0" Text="أدخل المبلغ المراد دفعه الآن من الحساب الكلي:" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,10"/>
+                            
+                            <Border Grid.Row="1" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="20" BorderThickness="1" BorderBrush="{StaticResource CoffeeLightTanBrush}">
+                                <StackPanel>
+                                    <TextBlock Text="المبلغ المراد سداده (₪):" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CustomAmountTextBox" Grid.Column="0" FontSize="17" FontWeight="Bold" Height="48" Padding="10,6" TextChanged="CustomAmountTextBox_TextChanged" TextAlignment="Right" PreviewTextInput="CustomAmountTextBox_PreviewTextInput"/>
+                                        <Button Grid.Column="1" Content="تصفير" Click="ClearCustomAmount_Click" Style="{StaticResource TouchButtonStyle}" Height="45" Width="80" Background="{StaticResource CoffeeLightTanBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" Margin="10,0,0,0" Padding="0"/>
+                                    </Grid>
+                                    
+                                    <!-- Quick Select Buttons -->
+                                    <TextBlock Text="مبالغ سريعة الاختيار:" FontSize="12" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,15,0,8" FontWeight="Bold"/>
+                                    <WrapPanel>
+                                        <Button Content="10 ₪" Click="QuickAmount_Click" Tag="10" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeCreamBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" FontSize="13" Padding="10,5"/>
+                                        <Button Content="20 ₪" Click="QuickAmount_Click" Tag="20" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeCreamBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" FontSize="13" Padding="10,5"/>
+                                        <Button Content="50 ₪" Click="QuickAmount_Click" Tag="50" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeCreamBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" FontSize="13" Padding="10,5"/>
+                                        <Button Content="100 ₪" Click="QuickAmount_Click" Tag="100" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeCreamBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" FontSize="13" Padding="10,5"/>
+                                        <Button Content="200 ₪" Click="QuickAmount_Click" Tag="200" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeCreamBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" FontSize="13" Padding="10,5"/>
+                                        <Button Content="كامل الحساب" Click="QuickAmount_Click" Tag="Full" Style="{StaticResource TouchButtonStyle}" Height="40" Margin="0,0,8,8" Background="{StaticResource CoffeeWarmBrush}" Foreground="White" FontSize="13" Padding="10,5"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+
+            <!-- Column 1: Summary + ROMA Club Split Loyalty Panel -->
+            <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="14" BorderThickness="1" BorderBrush="{StaticResource CoffeeLightTanBrush}">
+                
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Active order total -->
+                        <RowDefinition Height="Auto"/> <!-- ROMA Club Customer Card for this split -->
+                        <RowDefinition Height="Auto"/> <!-- Selected items total & discount -->
+                        <RowDefinition Height="Auto"/> <!-- Remaining total -->
+                        <RowDefinition Height="*"/>    <!-- Spacer / Actions -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Total Table Bill -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="الحساب الكلي للطاولة:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}"/>
+                        <TextBlock x:Name="OrderTotalTextBlock" Text="0.00 ₪" FontSize="18" FontWeight="Bold" Foreground="{StaticResource CoffeeDarkTextBrush}" Margin="0,2,0,0"/>
+                        <Separator Margin="0,6,0,0" Background="{StaticResource CoffeeCreamBrush}"/>
+                    </StackPanel>
+
+                    <!-- ROMA Club Customer Card for THIS Split Portion -->
+                    <Border Grid.Row="1" Background="#F4FAF5" BorderBrush="#B7DFB9" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <materialDesign:PackIcon Kind="BarcodeScan" Width="15" Height="15" Foreground="#1E5631" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <TextBlock Text="كرت زبون لهذا الجزء:" FontSize="11.5" FontWeight="Bold" Foreground="#1E5631" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Height="26" Padding="8,0" Background="{StaticResource CoffeeWarmBrush}" Foreground="White" BorderThickness="0" Cursor="Hand"
+                                        Style="{StaticResource TouchButtonStyle}" FontSize="10.5" Click="ScanCustomerForSplit_Click" ToolTip="امسح الكرت بالليزر مباشرة أو ابحث برقم الجوال">
+                                    <TextBlock Text="مسح / بحث" FontSize="10.5" FontWeight="Bold" Foreground="White"/>
+                                </Button>
+                            </Grid>
+
+                            <Border Background="White" CornerRadius="7" BorderBrush="#C8E6C9" BorderThickness="1" Height="34" Margin="0,0,0,4">
+                                <ComboBox x:Name="SplitCustomerCombo" DisplayMemberPath="DisplayLabel" SelectionChanged="SplitCustomerCombo_SelectionChanged"
+                                          Background="Transparent" BorderThickness="0" Height="32" Padding="8,2" FontSize="11.5" FontWeight="SemiBold"/>
+                            </Border>
+
+                            <TextBlock x:Name="SplitLoyaltyInfoText" Text="امسح باركود الزبون بالليزر مباشرة لتطبيق خصمه ونقاطه على هذا الجزء" FontSize="10.5" FontWeight="SemiBold" Foreground="#2D6A4F" TextWrapping="Wrap"/>
+
+                            <Border x:Name="SplitRewardBox" Background="White" CornerRadius="7" BorderBrush="#E5D8CC" BorderThickness="1" Height="32" Margin="0,6,0,0" Visibility="Collapsed">
+                                <ComboBox x:Name="SplitRewardCombo" DisplayMemberPath="DisplayLabel" SelectionChanged="SplitRewardCombo_SelectionChanged"
+                                          Background="Transparent" BorderThickness="0" Height="30" Padding="8,2" FontSize="11"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Split Payment Total -->
+                    <StackPanel Grid.Row="2" Margin="0,0,0,10">
+                        <TextBlock x:Name="SplitDiscountTextBlock" Text="" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" Visibility="Collapsed" Margin="0,0,0,2"/>
+                        <TextBlock Text="المبلغ الصافي للدفع الآن:" FontSize="12" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"/>
+                        <TextBlock x:Name="SelectedTotalTextBlock" Text="0.00 ₪" FontSize="24" FontWeight="Black" Foreground="{StaticResource SuccessBrush}" Margin="0,2,0,0"/>
+                        <Separator Margin="0,6,0,0" Background="{StaticResource CoffeeCreamBrush}"/>
+                    </StackPanel>
+
+                    <!-- Remaining Balance -->
+                    <StackPanel Grid.Row="3" Margin="0,0,0,10">
+                        <TextBlock Text="المتبقي على الطاولة بعد الدفع:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource AlertBrush}"/>
+                        <TextBlock x:Name="RemainingTotalTextBlock" Text="0.00 ₪" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AlertBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <!-- Actions -->
+                    <Grid Grid.Row="4" VerticalAlignment="Bottom">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Direct Cash Payment -->
+                        <Button Grid.Row="0" Height="44" Margin="0,0,0,8" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource SuccessBrush}" Click="PayCash_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialDesign:PackIcon Kind="Cash" Width="18" Height="18" Margin="0,0,6,0" Foreground="White" VerticalAlignment="Center"/>
+                                <TextBlock Text="دفع كاش" Foreground="White" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        
+                        <!-- Direct Card Payment -->
+                        <Button Grid.Row="1" Height="44" Margin="0,0,0,8" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeWarmBrush}" Click="PayCard_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialDesign:PackIcon Kind="CreditCard" Width="18" Height="18" Margin="0,0,6,0" Foreground="White" VerticalAlignment="Center"/>
+                                <TextBlock Text="دفع بطاقة" Foreground="White" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Direct Debt Payment -->
+                        <Button Grid.Row="2" Height="44" Margin="0,0,0,8" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLatteBrush}" Click="PayDebt_Click">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <materialDesign:PackIcon Kind="AccountMultiple" Width="18" Height="18" Margin="0,0,6,0" Foreground="White" VerticalAlignment="Center"/>
+                                <TextBlock Text="دفع دين/ذمة" Foreground="White" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Cancel / Back -->
+                        <Button Grid.Row="3" Content="إلغاء وتراجع" Height="40" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLightTanBrush}" Foreground="{StaticResource CoffeeDarkTextBrush}" Click="Cancel_Click"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

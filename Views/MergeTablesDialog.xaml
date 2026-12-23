@@ -1,0 +1,106 @@
+<Window x:Class="DoubleShoter.Views.MergeTablesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="دمج الطاولات" 
+        Height="540" Width="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        FlowDirection="RightToLeft"
+        Background="{StaticResource CoffeeCreamBrush}"
+        BorderThickness="2" BorderBrush="{StaticResource CoffeeDeepBrush}"
+        MouseDown="Window_MouseDown">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50"/> <!-- Header -->
+            <RowDefinition Height="Auto"/> <!-- Description / Warning -->
+            <RowDefinition Height="*"/>    <!-- Occupied Tables List -->
+            <RowDefinition Height="Auto"/> <!-- Selection Preview & Actions -->
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{StaticResource CoffeeDeepBrush}">
+            <Grid Margin="15,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <materialDesign:PackIcon Kind="CallMerge" Width="22" Height="22" Foreground="{StaticResource CoffeeLightTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="HeaderTitleText" Text="دمج حساب طاولة" FontSize="17" FontWeight="Bold" Foreground="{StaticResource CoffeeLightTextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button HorizontalAlignment="Right" Width="32" Height="32" Background="Transparent" BorderThickness="0" Style="{x:Null}" Click="Cancel_Click" ToolTip="إلغاء وإغلاق" Cursor="Hand">
+                    <materialDesign:PackIcon Kind="Close" Width="20" Height="20" Foreground="{StaticResource CoffeeLightTextBrush}"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Description & Notice -->
+        <Border Grid.Row="1" Background="#FFF8E7" Padding="14,10" BorderBrush="#FFE09F3E" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <TextBlock Text="اختر الطاولة المشغولة لدمج الأصناف والحساب معها:" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,4"/>
+                <TextBlock Text="تنبيه: سيتم نقل جميع أصناف هذه الطاولة إلى الطاولة الهدف المختارة، وجمع الحساب معاً، وإخلاء هذه الطاولة تلقائياً." FontSize="11" Foreground="#A06010" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Occupied Tables Grid / List -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14">
+            <ItemsControl x:Name="OccupiedTablesControl">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Click="TableSelect_Click" Width="95" Height="80" Margin="5" Cursor="Hand" Style="{x:Null}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="TableBorder" CornerRadius="12" Background="#FFFFFF" BorderBrush="#30A4161A" BorderThickness="1.5">
+                                        <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <materialDesign:PackIcon Kind="TableFurniture" Width="24" Height="24" Foreground="{StaticResource AlertBrush}" HorizontalAlignment="Center" Margin="0,0,0,3"/>
+                                                <TextBlock Text="{Binding Number, StringFormat='طاولة {0}'}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding ZoneShortName}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource CoffeeWarmBrush}" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="TableBorder" Property="Background" Value="#FDE8E8"/>
+                                            <Setter TargetName="TableBorder" Property="BorderBrush" Value="{StaticResource AlertBrush}"/>
+                                            <Setter TargetName="TableBorder" Property="BorderThickness" Value="2"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="3" Background="#FAF6F0" Padding="16,12" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Orientation="Horizontal">
+                    <TextBlock Text="الدمج مع: " FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="SelectedTargetText" Text="لم يتم التحديد" FontSize="14" FontWeight="Black" Foreground="{StaticResource AlertBrush}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+
+                <Button Grid.Column="1" Click="Cancel_Click" Style="{StaticResource TouchButtonStyle}" Background="#E5DCCE" Foreground="{StaticResource CoffeeDeepBrush}" Width="95" Height="42" Margin="0,0,10,0" FontSize="13" FontWeight="Bold">إلغاء</Button>
+                <Button Grid.Column="2" x:Name="ConfirmMergeBtn" Click="ConfirmMerge_Click" IsEnabled="False" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource PrimaryBrush}" Width="150" Height="42" FontSize="13" FontWeight="Bold">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="CallMerge" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="دمج الحسابين معاً" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+

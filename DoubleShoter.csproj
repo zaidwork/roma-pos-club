@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+    <ApplicationIcon>ICON.ico</ApplicationIcon>
+    <AssemblyTitle>ROMA Cafe POS</AssemblyTitle>
+    <Product>ROMA Cafe POS System</Product>
+    <Description>نظام إدارة مقهى روما - نقاط البيع والمخزون</Description>
+    <Company>ROMA Cafe</Company>
+    <Copyright>Copyright © 2026 ROMA Cafe</Copyright>
+    <Version>4.2.5</Version>
+    <AssemblyVersion>4.2.5.0</AssemblyVersion>
+    <FileVersion>4.2.5.0</FileVersion>
+    <!-- GC & Startup Optimizations for Low-Spec Cashiers (Celeron J1900, 4GB RAM) -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredCompilation>true</TieredCompilation>
+    <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
+    <TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests\**;roma-club\**;supabase\**;scratch\**;PublishOutput\**;InstallerOutput\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- Build-time injected Zero-Trust POS key (provided via CI Secret or local DPAPI, NEVER stored in source!) -->
+  <ItemGroup Condition="'$(PosApiSecretEncoded)' != ''">
+    <AssemblyMetadata Include="RomaPosBuiltInSecret" Value="$(PosApiSecretEncoded)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="ICON.ico" />
+    <Resource Include="ICON.png" />
+    <Resource Include="maine logo.png" />
+    <EmbeddedResource Include="roma_menu.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Images\**\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="iTextSharp" Version="5.5.13.5" />
+    <PackageReference Include="MaterialDesignThemes" Version="5.3.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" />
+  </ItemGroup>
+
+</Project>

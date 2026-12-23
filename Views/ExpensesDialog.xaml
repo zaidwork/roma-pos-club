@@ -1,0 +1,434 @@
+<Window x:Class="DoubleShoter.Views.ExpensesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="إدارة المصاريف اليومية" 
+        Height="720" Width="1040"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResizeWithGrip"
+        WindowStyle="None"
+        FlowDirection="RightToLeft"
+        Background="{StaticResource CoffeeCreamBrush}"
+        BorderThickness="2" BorderBrush="{StaticResource CoffeeDeepBrush}"
+        MouseDown="Window_MouseDown">
+    
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- Header bar -->
+            <RowDefinition Height="50"/>
+            <!-- KPI Summary Cards -->
+            <RowDefinition Height="Auto"/>
+            <!-- Main Content Grid -->
+            <RowDefinition Height="*"/>
+            <!-- Footer -->
+            <RowDefinition Height="45"/>
+        </Grid.RowDefinitions>
+
+        <!-- Custom Top Header Bar -->
+        <Border Grid.Row="0" Background="{StaticResource CoffeeDeepBrush}">
+            <Grid Margin="20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Title & Icon -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <materialDesign:PackIcon Kind="CashMultiple" Width="24" Height="24" Foreground="{StaticResource CoffeeLatteBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Text="إدارة وتدقيق المصاريف اليومية" FontSize="17" FontWeight="Bold" Foreground="{StaticResource CoffeeLightTextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Current User Badge -->
+                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#20FFFFFF" CornerRadius="12" Padding="12,4">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="AccountCheck" Width="16" Height="16" Foreground="{StaticResource CoffeeLatteBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="UserInfoBadge" Text="المستخدم: ..." FontSize="12" Foreground="{StaticResource CoffeeLightTextBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Close Button -->
+                <Button Grid.Column="2" Width="32" Height="32" Background="Transparent" BorderThickness="0" Style="{x:Null}" Click="Close_Click" ToolTip="إغلاق" Cursor="Hand">
+                    <materialDesign:PackIcon Kind="Close" Width="20" Height="20" Foreground="{StaticResource CoffeeLightTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- KPI Summary Cards Row -->
+        <Grid Grid.Row="1" Margin="20,15,20,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Card 1: Total Expenses -->
+            <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="14,10" Margin="0,0,10,0" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="19" Background="#152D6A4F" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="CurrencyIls" Width="20" Height="20" Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="إجمالي المصاريف" FontSize="11" Foreground="#757575"/>
+                        <TextBlock x:Name="TxtTotalExpenses" Text="0.00 ₪" FontSize="16" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Card 2: Expenses Count -->
+            <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="14,10" Margin="0,0,10,0" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="19" Background="#158C6239" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="ReceiptText" Width="20" Height="20" Foreground="{StaticResource CoffeeWarmBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="عدد العمليات" FontSize="11" Foreground="#757575"/>
+                        <TextBlock x:Name="TxtExpensesCount" Text="0 عملية" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Card 3: Inventory Purchases -->
+            <Border Grid.Column="2" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="14,10" Margin="0,0,10,0" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="19" Background="#15E65100" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="PackageVariantClosed" Width="20" Height="20" Foreground="#E65100" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="مشتريات المستودع" FontSize="11" Foreground="#757575"/>
+                        <TextBlock x:Name="TxtInventoryExpenses" Text="0.00 ₪" FontSize="16" FontWeight="Bold" Foreground="#E65100"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Card 4: General Expenses -->
+            <Border Grid.Column="3" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="14,10" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="19" Background="#155D4037" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="CashRefund" Width="20" Height="20" Foreground="{StaticResource PrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="مصاريف عامة ونثريات" FontSize="11" Foreground="#757575"/>
+                        <TextBlock x:Name="TxtGeneralExpenses" Text="0.00 ₪" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Main Body -->
+        <Grid Grid.Row="2" Margin="20,10,20,10">
+            <Grid.RowDefinitions>
+                <!-- Form Inputs -->
+                <RowDefinition Height="Auto"/>
+                <!-- Filter & Search Bar -->
+                <RowDefinition Height="Auto"/>
+                <!-- Expenses Grid -->
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Expenses Input Form Card -->
+            <Border Grid.Row="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="16,12" Margin="0,0,0,12" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    
+                    <!-- Row 0: Form Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <materialDesign:PackIcon x:Name="FormIcon" Kind="PlusCircle" Width="18" Height="18" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="FormTitle" Text="تسجيل مصروف جديد:" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                        </StackPanel>
+                        
+                        <!-- Shift info badge -->
+                        <TextBlock x:Name="ActiveShiftBadge" Text="الوردية: #" HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource CoffeeWarmBrush}" FontWeight="SemiBold"/>
+                    </Grid>
+
+                    <!-- Row 1: Inputs & Buttons -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <!-- Amount input -->
+                            <ColumnDefinition Width="130"/>
+                            <!-- Description input -->
+                            <ColumnDefinition Width="*"/>
+                            <!-- Inventory Item selector -->
+                            <ColumnDefinition Width="220" />
+                            <!-- Quantity input -->
+                            <ColumnDefinition Width="110" />
+                            <!-- Add/Save Button -->
+                            <ColumnDefinition Width="120"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <!-- Amount -->
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="المبلغ (₪): *" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,4" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <TextBox x:Name="AmountTextBox" Height="38" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="15" FontWeight="Bold"/>
+                        </StackPanel>
+
+                        <!-- Description -->
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="البيان / الوصف (حليب، سكر، كهرباء...): *" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,4" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <TextBox x:Name="DescriptionTextBox" Height="38" VerticalContentAlignment="Center" FontSize="13.5"/>
+                        </StackPanel>
+
+                        <!-- Inventory Item Selector -->
+                        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                            <TextBlock Text="ربط بمخزن المكونات (اختياري):" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,4" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <ComboBox x:Name="InventoryComboBox" DisplayMemberPath="NameAr" Height="38" SelectionChanged="InventoryComboBox_SelectionChanged"/>
+                        </StackPanel>
+
+                        <!-- Quantity -->
+                        <StackPanel Grid.Column="3" Margin="0,0,10,0">
+                            <TextBlock x:Name="QuantityLabel" Text="الكمية المضافة:" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,4" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <TextBox x:Name="QuantityTextBox" Height="38" IsEnabled="False" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" FontSize="13.5"/>
+                        </StackPanel>
+
+                        <!-- Add Button & Cancel Edit -->
+                        <Grid Grid.Column="4" VerticalAlignment="Bottom">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="SaveButton" Grid.Column="0" Height="38" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource SuccessBrush}" Click="AddExpense_Click">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <materialDesign:PackIcon x:Name="SaveBtnIcon" Kind="Plus" Width="16" Height="16" Foreground="White" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBlock x:Name="SaveButtonText" Text="إضافة" Foreground="White" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="CancelEditButton" Grid.Column="1" Width="32" Height="38" Margin="4,0,0,0" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLightTanBrush}" Click="CancelEdit_Click" Visibility="Collapsed" ToolTip="إلغاء التعديل">
+                                <TextBlock Text="✕" Foreground="{StaticResource CoffeeDarkTextBrush}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Filter & Search Toolbar Card -->
+            <Border Grid.Row="1" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="12,8" Margin="0,0,0,10" BorderBrush="#15000000" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <!-- Scope Filter Buttons -->
+                        <ColumnDefinition Width="Auto" />
+                        <!-- Cashier Filter (Admin) -->
+                        <ColumnDefinition Width="Auto" />
+                        <!-- Search Box -->
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Scope Filter Options -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,15,0">
+                        <RadioButton x:Name="RbToday" Content="مصاريف اليوم" IsChecked="True" Checked="Filter_Changed" Style="{StaticResource MaterialDesignTabRadioButton}" Margin="0,0,6,0" FontSize="12" FontWeight="SemiBold"/>
+                        <RadioButton x:Name="RbCurrentShift" Content="الوردية الحالية" Checked="Filter_Changed" Style="{StaticResource MaterialDesignTabRadioButton}" Margin="0,0,6,0" FontSize="12" FontWeight="SemiBold"/>
+                        <RadioButton x:Name="RbLast7Days" Content="آخر 7 أيام" Checked="Filter_Changed" Style="{StaticResource MaterialDesignTabRadioButton}" Margin="0,0,6,0" FontSize="12" FontWeight="SemiBold"/>
+                        <RadioButton x:Name="RbAllTime" Content="كل المصاريف" Checked="Filter_Changed" Style="{StaticResource MaterialDesignTabRadioButton}" FontSize="12" FontWeight="SemiBold"/>
+                    </StackPanel>
+
+                    <!-- Cashier Selector (Visible for Admin) -->
+                    <StackPanel x:Name="CashierFilterPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,15,0">
+                        <TextBlock Text="الموظف:" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="CashierFilterComboBox" DisplayMemberPath="Username" SelectedValuePath="Id" Width="130" Height="34" SelectionChanged="Filter_Changed"/>
+                    </StackPanel>
+
+                    <!-- Quick Search Box -->
+                    <Border Grid.Column="2" Background="#F8F9FA" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1" CornerRadius="8" Height="36">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <materialDesign:PackIcon Grid.Column="0" Kind="Magnify" Width="18" Height="18" Foreground="#888" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <TextBox x:Name="SearchTextBox" Grid.Column="1" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" FontSize="12.5" TextChanged="SearchTextBox_TextChanged" Padding="4,0,8,0" Tag="بحث بالوصف، بالمبلغ، أو باسم الموظف..."/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Expenses List DataGrid -->
+            <Border Grid.Row="2" Background="{StaticResource WhiteBrush}" CornerRadius="10" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1" ClipToBounds="True">
+                <DataGrid x:Name="ExpensesDataGrid" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" HeadersVisibility="Column" Background="Transparent" BorderThickness="0" RowHeight="42" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
+                    <DataGrid.Columns>
+                        <!-- ID -->
+                        <DataGridTextColumn Header="#" Binding="{Binding Id}" Width="50">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="Foreground" Value="#888"/>
+                                    <Setter Property="FontSize" Value="11"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Date & Time -->
+                        <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding FormattedTime}" Width="145">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                    <Setter Property="FontSize" Value="11.5"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Description -->
+                        <DataGridTextColumn Header="البيان / الوصف" Binding="{Binding Description}" Width="*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Padding" Value="10,0"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                    <Setter Property="FontSize" Value="13"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Amount -->
+                        <DataGridTextColumn Header="المبلغ" Binding="{Binding Amount, StringFormat={}{0:F2} ₪}" Width="105">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                    <Setter Property="FontSize" Value="13.5"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Category / Inventory Link -->
+                        <DataGridTextColumn Header="النوع / المستودع" Binding="{Binding CategoryDisplay}" Width="180">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="Foreground" Value="{StaticResource CoffeeDeepBrush}"/>
+                                    <Setter Property="FontSize" Value="11.5"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Cashier / Registered By -->
+                        <DataGridTextColumn Header="المسؤول" Binding="{Binding CashierName}" Width="110">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="Foreground" Value="{StaticResource CoffeeDeepBrush}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Shift -->
+                        <DataGridTextColumn Header="الوردية" Binding="{Binding ShiftDisplay}" Width="85">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="Foreground" Value="#777"/>
+                                    <Setter Property="FontSize" Value="11"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Actions Column -->
+                        <DataGridTemplateColumn Header="الإجراءات" Width="100">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" FlowDirection="LeftToRight">
+                                        <!-- Edit Button -->
+                                        <Button Width="32" Height="28" Click="EditExpense_Click" ToolTip="تعديل المصروف" Margin="0,0,6,0" Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                    <materialDesign:PackIcon Kind="Pencil" Width="15" Height="15" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource CoffeeDeepBrush}"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <!-- Delete Button -->
+                                        <Button Width="32" Height="28" Click="DeleteExpense_Click" ToolTip="حذف المصروف" Cursor="Hand">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="Background" Value="{StaticResource AlertBrush}"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                                    <materialDesign:PackIcon Kind="Delete" Width="15" Height="15" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="#821114"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="3" Background="{StaticResource CoffeeDeepBrush}" Padding="20,0">
+            <Grid>
+                <!-- Status text -->
+                <TextBlock x:Name="TxtFooterStatus" Text="يتم عرض 0 مصروف" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource CoffeeLightTextBrush}"/>
+
+                <!-- Action buttons -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <Button Height="32" Padding="14,0" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeWarmBrush}" Click="Refresh_Click" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Refresh" Width="16" Height="16" Foreground="White" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock Text="تحديث البيانات" Foreground="White" FontSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Height="32" Padding="14,0" Style="{StaticResource TouchButtonStyle}" Background="#33FFFFFF" Click="Close_Click">
+                        <TextBlock Text="إغلاق النافذة" Foreground="White" FontSize="12" VerticalAlignment="Center"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,179 @@
+name: Build & Publish ROMA Cafe POS OTA Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 4.2.5)'
+        required: true
+        type: string
+      release_notes:
+        description: 'Arabic/English release notes shown inside Admin Settings OTA card'
+        required: false
+        default: 'تحديث رسمي لنظام ROMA Cafe POS يشمل أحدث التحسينات والميزات الجديدة مع الحفاظ التام على الفواتير والمبيعات.'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository (fast shallow)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve release version and tag
+        id: meta
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
+            $notes = "${{ inputs.release_notes }}"
+          } else {
+            $ver = "${{ github.ref_name }}".Trim().TrimStart('v', 'V')
+            git fetch --depth=1 origin "refs/tags/${{ github.ref_name }}:refs/tags/${{ github.ref_name }}" --force *> $null
+            $notes = (git for-each-ref --format='%(contents)' "refs/tags/${{ github.ref_name }}" | Out-String).Trim()
+            if ([string]::IsNullOrWhiteSpace($notes)) {
+              $notes = "تحديث رسمي لنظام ROMA Cafe POS (v$ver) يشمل تحسينات الأداء والأمان والمزايا الجديدة."
+            }
+          }
+
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid semantic version '$ver'. Expected format: MAJOR.MINOR.PATCH (e.g., 4.2.5)."
+          }
+
+          $tag = "v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          $delim = "EOF_$([Guid]::NewGuid().ToString('N'))"
+          "notes<<$delim" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $notes | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $delim | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages (fast restore)
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('DoubleShoter.csproj', 'Tests/DoubleShoter.Tests/DoubleShoter.Tests.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Run C# POS, Loyalty & OTA Tests + Fast PWA Logic Tests
+        run: |
+          node --test roma-club/src/lib/loyaltyHelpers.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test Tests/DoubleShoter.Tests/DoubleShoter.Tests.csproj -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Ensure Inno Setup Compiler (ISCC.exe) is installed
+        run: |
+          $found = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          $standardPaths = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
+            "C:\Program Files\Inno Setup 7\ISCC.exe"
+          )
+          $hasIscc = ($null -ne $found) -or ($standardPaths | Where-Object { Test-Path $_ } | Select-Object -First 1)
+          if (-not $hasIscc) {
+            Write-Host "Installing Inno Setup via Chocolatey..."
+            choco install innosetup -y --no-progress
+          } else {
+            Write-Host "Inno Setup already installed."
+          }
+
+      - name: Build Self-Contained Fast Installer, SHA-256 & latest.json
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          ROMA_POS_API_SECRET: ${{ secrets.ROMA_POS_API_SECRET }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ROMA_POS_API_SECRET)) {
+            Write-Warning "GitHub Actions Secret 'ROMA_POS_API_SECRET' is not set yet. Add it in Repo Settings -> Secrets -> Actions so OTA builds auto-embed the Zero-Trust POS key."
+          }
+          & .\build_installer.ps1 `
+            -Version $env:RELEASE_VERSION `
+            -ReleaseNotes $env:RELEASE_NOTES `
+            -GitHubOwner $env:REPO_OWNER `
+            -GitHubRepo $env:REPO_NAME
+
+      - name: Verify OTA Artifact Integrity Before Publishing
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $exe = ".\InstallerOutput\Roma_Cafe_Setup_v$($env:RELEASE_VERSION).exe"
+          $shaFile = "$exe.sha256"
+          $manifestFile = ".\InstallerOutput\latest.json"
+
+          if (-not (Test-Path $exe)) { throw "Missing installer: $exe" }
+          if (-not (Test-Path $shaFile)) { throw "Missing checksum file: $shaFile" }
+          if (-not (Test-Path $manifestFile)) { throw "Missing OTA manifest: $manifestFile" }
+
+          $manifest = Get-Content $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+          $actualHash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifest.sha256 -ne $actualHash) {
+            throw "SHA-256 mismatch between installer ($actualHash) and latest.json ($($manifest.sha256))!"
+          }
+          Write-Host "Verified OTA release artifact OK: $exe ($actualHash)"
+
+      - name: Publish GitHub Release with OTA Assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          $exe = ".\InstallerOutput\Roma_Cafe_Setup_v$($env:RELEASE_VERSION).exe"
+          $shaFile = "$exe.sha256"
+          $manifestFile = ".\InstallerOutput\latest.json"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $bodyLines = @(
+            "## ROMA Cafe POS $($env:RELEASE_TAG)",
+            "",
+            $env:RELEASE_NOTES,
+            "",
+            "---",
+            "### التحقق الأمني (SHA-256)",
+            ('`' + $hash + '`'),
+            "",
+            "### التحديث التلقائي (OTA)",
+            "يمكن لصاحب المحل فتح شاشة **الإدارة ← الإعدادات ← تحديثات النظام التلقائية (OTA)** والضغط على **البحث عن تحديثات** ثم **تنزيل وتثبيت التحديث الآن** ليتم التحديث تلقائياً مع الحفاظ الكامل على الفواتير والمبيعات."
+          )
+          $body = $bodyLines -join "`n"
+
+          $notesFile = Join-Path $env:RUNNER_TEMP "release_notes.md"
+          [System.IO.File]::WriteAllText($notesFile, $body, (New-Object System.Text.UTF8Encoding($false)))
+
+          $oldEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $env:RELEASE_TAG *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $oldEap
+
+          if ($releaseExists) {
+            gh release edit $env:RELEASE_TAG --title "ROMA Cafe POS $($env:RELEASE_TAG)" --notes-file $notesFile --latest
+            gh release upload $env:RELEASE_TAG $exe $shaFile $manifestFile --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $exe $shaFile $manifestFile `
+              --title "ROMA Cafe POS $($env:RELEASE_TAG)" `
+              --notes-file $notesFile `
+              --latest
+          }

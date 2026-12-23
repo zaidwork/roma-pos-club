@@ -1,0 +1,3188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>كتالوج منيو مقهى روما الرسمي | ROMA CAFE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background: #0F0804;
+      color: #F5EBE0;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+    header {
+      background: linear-gradient(180deg, #1A0D06 0%, #120A04 100%);
+      border-bottom: 1px solid #361E0D;
+      padding: 24px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .header-content {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-logo {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #D4A373, #8C6239);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 4px 12px rgba(212, 163, 115, 0.3);
+    }
+    .brand-title h1 {
+      font-size: 22px;
+      font-weight: 900;
+      color: #F5EBE0;
+      letter-spacing: 0.5px;
+    }
+    .brand-title p {
+      font-size: 12px;
+      color: #DDB892;
+      font-weight: 600;
+    }
+    .stats-badge {
+      background: #251408;
+      border: 1px solid #42250F;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #D4A373;
+    }
+    .controls-bar {
+      max-width: 1300px;
+      margin: 20px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .search-input-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .search-input {
+      width: 100%;
+      padding: 14px 44px 14px 16px;
+      background: #1B0F06;
+      border: 1.5px solid #361E0D;
+      border-radius: 14px;
+      color: #F5EBE0;
+      font-size: 15px;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .search-input:focus {
+      border-color: #D4A373;
+      box-shadow: 0 0 0 3px rgba(212, 163, 115, 0.2);
+    }
+    .search-icon {
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px;
+      color: #DDB892;
+      pointer-events: none;
+    }
+    .category-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: thin;
+    }
+    .category-pill {
+      background: #1B0F06;
+      border: 1px solid #361E0D;
+      color: #DDB892;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .category-pill:hover {
+      border-color: #D4A373;
+      color: #F5EBE0;
+    }
+    .category-pill.active {
+      background: #D4A373;
+      color: #120A04;
+      border-color: #D4A373;
+      font-weight: 800;
+    }
+    .actions-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .btn-export {
+      background: #251408;
+      border: 1px solid #42250F;
+      color: #D4A373;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-export:hover {
+      background: #361E0D;
+      color: #F5EBE0;
+    }
+    .grid {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #160D07;
+      border: 1px solid #2E190B;
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: #D4A373;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    }
+    .card-img-wrap {
+      width: 100%;
+      height: 170px;
+      background: #201209;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
+    }
+    .card:hover .card-img {
+      transform: scale(1.05);
+    }
+    .img-fallback {
+      font-size: 54px;
+      opacity: 0.6;
+    }
+    .img-link-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(18, 10, 4, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(212, 163, 115, 0.4);
+      color: #D4A373;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .img-link-badge:hover {
+      background: #D4A373;
+      color: #120A04;
+    }
+    .cat-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(18, 10, 4, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid #42250F;
+      color: #F5EBE0;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .card-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #F5EBE0;
+      margin-bottom: 6px;
+    }
+    .card-price-main {
+      font-size: 20px;
+      font-weight: 900;
+      color: #D4A373;
+      margin-bottom: 12px;
+    }
+    .sizes-section {
+      background: #1F1108;
+      border: 1px solid #361E0D;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .sizes-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #DDB892;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .sizes-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .size-pill {
+      background: #2B160B;
+      border: 1px solid #4A2710;
+      color: #F5EBE0;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .size-price {
+      color: #D4A373;
+      font-weight: 800;
+    }
+    .mods-text {
+      font-size: 11px;
+      color: #9E7D62;
+      margin-top: 4px;
+    }
+    .card-footer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #261509;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #7D5C43;
+    }
+    .empty-state {
+      max-width: 400px;
+      margin: 80px auto;
+      text-align: center;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-content">
+      <div class="brand">
+        <div class="brand-logo">☕</div>
+        <div class="brand-title">
+          <h1>ROMA CAFE</h1>
+          <p>كتالوج المنيو الشامل والمحدث - الأسعار والأحجام والصور</p>
+        </div>
+      </div>
+      <div class="stats-badge">
+        <span>إجمالي الأصناف: <strong>111 منتج</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controls Bar -->
+  <div class="controls-bar">
+    <div class="search-input-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" class="search-input" placeholder="ابحث باسم المشروب، الصنف، الحجم، أو القسم..." onkeyup="filterItems()">
+    </div>
+
+    <!-- Category Pills -->
+    <div class="category-pills">
+      <button class="category-pill active" onclick="selectCategory('all', this)">✨ الكل (111)</button>
+      <button class="category-pill" onclick="selectCategory('المشروبات الساخنة', this)">☕ المشروبات الساخنة (26)</button>
+      <button class="category-pill" onclick="selectCategory('المشروبات الباردة (آيس)', this)">🧊 المشروبات الباردة (آيس) (18)</button>
+      <button class="category-pill" onclick="selectCategory('ميلك شيك', this)">🥤 ميلك شيك (12)</button>
+      <button class="category-pill" onclick="selectCategory('موهيتو وصودا', this)">🍹 موهيتو وصودا (15)</button>
+      <button class="category-pill" onclick="selectCategory('سموذي', this)">🍧 سموذي (7)</button>
+      <button class="category-pill" onclick="selectCategory('كوكتيل', this)">🍸 كوكتيل (4)</button>
+      <button class="category-pill" onclick="selectCategory('حلويات روما', this)">🍰 حلويات روما (6)</button>
+      <button class="category-pill" onclick="selectCategory('مخبوزات روما', this)">🥐 مخبوزات روما (5)</button>
+      <button class="category-pill" onclick="selectCategory('أراجيل روما', this)">💨 أراجيل روما (11)</button>
+      <button class="category-pill" onclick="selectCategory('مشروبات ثلاجة', this)">🧃 مشروبات ثلاجة (7)</button>
+    </div>
+
+    <div class="actions-row">
+      <span id="resultsCount" style="font-size: 13px; color: #DDB892; font-weight: 700;">يتم عرض 111 منتج</span>
+      <div style="display: flex; gap: 8px;">
+        <a href="roma_menu_catalog.csv" download class="btn-export">📊 تحميل ملف Excel / CSV</a>
+        <a href="roma_menu_catalog.json" download class="btn-export">📄 ملف البيانات JSON</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grid of Products -->
+  <div class="grid" id="productsGrid">
+
+    <div class="card" data-name="اسبريسو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/KzW0Wyjf/image.png" class="card-img" alt="اسبريسو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/KzW0Wyjf/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">اسبريسو</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">صغير (S): <span class="size-price">5.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #1</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="مكياتو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <span class="img-fallback">☕</span>
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">مكياتو</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">صغير (S): <span class="size-price">5.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #2</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="نسكافيه" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1541167760496-1628856ab772?q=80&w=400&auto=format&fit=crop" class="card-img" alt="نسكافيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://images.unsplash.com/photo-1541167760496-1628856ab772?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">نسكافيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #3</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أمريكانو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/S43gWLmy/image.png" class="card-img" alt="أمريكانو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/S43gWLmy/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أمريكانو</h3>
+          <div class="card-price-main">8.00 - 10.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">8.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #4</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كابتشينو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/RnSbXSS/image.png" class="card-img" alt="كابتشينو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/RnSbXSS/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كابتشينو</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #5</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="شاي لاتيه" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/yFDXbT48/image.png" class="card-img" alt="شاي لاتيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/yFDXbT48/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">شاي لاتيه</h3>
+          <div class="card-price-main">8.00 - 10.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">8.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #6</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كابتشينو روما" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/RnSbXSS/image.png" class="card-img" alt="كابتشينو روما" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/RnSbXSS/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كابتشينو روما</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #7</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كورتادو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/RkFM1GZP/image.png" class="card-img" alt="كورتادو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/RkFM1GZP/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كورتادو</h3>
+          <div class="card-price-main">8.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">صغير (S): <span class="size-price">8.00 ₪</span></span><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #8</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كافيه لاتيه" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/RnSbXSS/image.png" class="card-img" alt="كافيه لاتيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/RnSbXSS/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كافيه لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #9</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="فرنش بندق" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/mCRH5mWr/image.png" class="card-img" alt="فرنش بندق" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/mCRH5mWr/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">فرنش بندق</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #10</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="فرنش فانيلا" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/mCRH5mWr/image.png" class="card-img" alt="فرنش فانيلا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/mCRH5mWr/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">فرنش فانيلا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #11</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كراميل لاتيه" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="كراميل لاتيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كراميل لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #12</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كراميل مكياتو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <span class="img-fallback">☕</span>
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كراميل مكياتو</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #13</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سبانش لاتيه" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <span class="img-fallback">☕</span>
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سبانش لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #14</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت شوكليت عادي" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/fd2353J9/image.png" class="card-img" alt="هوت شوكليت عادي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/fd2353J9/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت شوكليت عادي</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #15</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت شوكليت إيطالي" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/Xx7qZWcC/image.png" class="card-img" alt="هوت شوكليت إيطالي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/Xx7qZWcC/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت شوكليت إيطالي</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #16</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت نوتيلا" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/27FMb5kf/image.png" class="card-img" alt="هوت نوتيلا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/27FMb5kf/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت نوتيلا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #17</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت سيريلاك" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/SwjCqM4L/image.png" class="card-img" alt="هوت سيريلاك" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/SwjCqM4L/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت سيريلاك</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #18</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت لوتس" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/HL09crms/image.png" class="card-img" alt="هوت لوتس" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/HL09crms/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت لوتس</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #19</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت أوريو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/CStW8WF/image.png" class="card-img" alt="هوت أوريو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/CStW8WF/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت أوريو</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #20</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="هوت بستاشيو" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/STbTsTW/image.png" class="card-img" alt="هوت بستاشيو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/STbTsTW/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">هوت بستاشيو</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #21</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="شاي" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1576092768241-dec231879fc3?q=80&w=400&auto=format&fit=crop" class="card-img" alt="شاي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://images.unsplash.com/photo-1576092768241-dec231879fc3?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">شاي</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">5.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #22</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أعشاب" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/LX3xwNKt/image.png" class="card-img" alt="أعشاب" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/LX3xwNKt/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أعشاب</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">5.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #23</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سحلب" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/fGQ1JpXv/image.png" class="card-img" alt="سحلب" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/fGQ1JpXv/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سحلب</h3>
+          <div class="card-price-main">8.00 - 10.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">8.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #24</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موكا" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/bjw7pwj1/image.png" class="card-img" alt="موكا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>☕</span>';">
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        <a href="https://i.ibb.co/bjw7pwj1/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موكا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #25</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سولتد كراميل" data-category="المشروبات الساخنة">
+      <div class="card-img-wrap">
+        <span class="img-fallback">☕</span>
+        <span class="cat-badge">☕ المشروبات الساخنة</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سولتد كراميل</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #26</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس كوفي" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/yFZ6YC9m/image.png" class="card-img" alt="آيس كوفي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://i.ibb.co/yFZ6YC9m/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس كوفي</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #27</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس فانيلا" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="آيس فانيلا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس فانيلا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #28</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس شوكليت" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTf4ctgHB_scmo9aMECnJo3uSZ97e38xGCc20_G5ZSvtEOC4xkuK8pm4CN2&s=10" class="card-img" alt="آيس شوكليت" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTf4ctgHB_scmo9aMECnJo3uSZ97e38xGCc20_G5ZSvtEOC4xkuK8pm4CN2&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس شوكليت</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #29</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس فراولة" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس فراولة</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #30</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس بلورا" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس بلورا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #31</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس أناناس" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس أناناس</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #32</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس مانجا" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس مانجا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #33</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس بلوبيري" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس بلوبيري</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #34</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس بندق" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس بندق</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #35</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس فرنش فانيلا" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/mCRH5mWr/image.png" class="card-img" alt="آيس فرنش فانيلا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://i.ibb.co/mCRH5mWr/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس فرنش فانيلا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #36</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس سولتد كراميل" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس سولتد كراميل</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #37</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس أوريو" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس أوريو</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #38</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس لوتس" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس لوتس</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #39</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس سبانش لاتيه" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس سبانش لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #40</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس تي خوخ" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="آيس تي خوخ" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس تي خوخ</h3>
+          <div class="card-price-main">8.00 - 10.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">8.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #41</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس تي روما" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🧊</span>
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس تي روما</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #42</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس لاتيه" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="آيس لاتيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #43</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="آيس كراميل لاتيه" data-category="المشروبات الباردة (آيس)">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="آيس كراميل لاتيه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧊</span>';">
+        <span class="cat-badge">🧊 المشروبات الباردة (آيس)</span>
+        <a href="https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">آيس كراميل لاتيه</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">12.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #44</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك أوريو" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBdQuVEWxMwX-gKlA8JPAu_6ljwAHAZHyLzNZAsk2QuNKe9A_lTM2kxyeC&s=10" class="card-img" alt="ميلك شيك أوريو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBdQuVEWxMwX-gKlA8JPAu_6ljwAHAZHyLzNZAsk2QuNKe9A_lTM2kxyeC&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك أوريو</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #45</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك بلو أنجل" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/C5kfY05M/image.png" class="card-img" alt="ميلك شيك بلو أنجل" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://i.ibb.co/C5kfY05M/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك بلو أنجل</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #46</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك لوتس" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTXPNSbOLRuaKeOvhtsOViesefYIFrLOn65iN5znLskOAZ2ueY8xKotvUM&s=10" class="card-img" alt="ميلك شيك لوتس" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTXPNSbOLRuaKeOvhtsOViesefYIFrLOn65iN5znLskOAZ2ueY8xKotvUM&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك لوتس</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #47</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك ببل جم" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك ببل جم</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #48</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك نوتيلا" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/QvGkFrqS/image.png" class="card-img" alt="ميلك شيك نوتيلا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://i.ibb.co/QvGkFrqS/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك نوتيلا</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #49</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك فراولة" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1579954115545-a95591f28bfc?q=80&w=400&auto=format&fit=crop" class="card-img" alt="ميلك شيك فراولة" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://images.unsplash.com/photo-1579954115545-a95591f28bfc?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك فراولة</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #50</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك بلوبيري" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك بلوبيري</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #51</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك مانجا" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك مانجا</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #52</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك فستق حلبي" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك فستق حلبي</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #53</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك فانيلا" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك فانيلا</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #54</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك كراميل" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥤</span>
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك كراميل</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #55</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="ميلك شيك سيريلاك" data-category="ميلك شيك">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/vvs8vqqY/image.png" class="card-img" alt="ميلك شيك سيريلاك" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥤</span>';">
+        <span class="cat-badge">🥤 ميلك شيك</span>
+        <a href="https://i.ibb.co/vvs8vqqY/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">ميلك شيك سيريلاك</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #56</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو فراولة" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1497534446932-c925b458314e?q=80&w=400&auto=format&fit=crop" class="card-img" alt="موهيتو فراولة" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍹</span>';">
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        <a href="https://images.unsplash.com/photo-1497534446932-c925b458314e?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو فراولة</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #57</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو بلوبيري" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو بلوبيري</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #58</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو بلورا" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو بلورا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #59</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو أناناس" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1556881286-fc6915169721?q=80&w=400&auto=format&fit=crop" class="card-img" alt="موهيتو أناناس" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍹</span>';">
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        <a href="https://images.unsplash.com/photo-1556881286-fc6915169721?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو أناناس</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #60</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو كيوي" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1536935338788-846bb9981813?q=80&w=400&auto=format&fit=crop" class="card-img" alt="موهيتو كيوي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍹</span>';">
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        <a href="https://images.unsplash.com/photo-1536935338788-846bb9981813?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو كيوي</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #61</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو مكس بيري" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو مكس بيري</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #62</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو ليتشي" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=400&auto=format&fit=crop" class="card-img" alt="موهيتو ليتشي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍹</span>';">
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        <a href="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو ليتشي</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #63</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو ببل جم" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو ببل جم</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #64</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو مانجا" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو مانجا</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #65</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو رمان" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو رمان</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #66</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو خوخ" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1536935338788-846bb9981813?q=80&w=400&auto=format&fit=crop" class="card-img" alt="موهيتو خوخ" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍹</span>';">
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        <a href="https://images.unsplash.com/photo-1536935338788-846bb9981813?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو خوخ</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #67</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو جراندين" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو جراندين</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #68</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو تفاح" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو تفاح</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #69</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو حوامض" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو حوامض</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #70</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="موهيتو روما" data-category="موهيتو وصودا">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍹</span>
+        <span class="cat-badge">🍹 موهيتو وصودا</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">موهيتو روما</h3>
+          <div class="card-price-main">10.00 - 12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">10.00 ₪</span></span><span class="size-pill">XL: <span class="size-price">12.00 ₪</span></span><span class="size-pill">صودا: <span class="size-price">10.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #71</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي فراولة" data-category="سموذي">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTpRzvJzo34ed59AOmIbf3xA6Qeafr3f97JVtmk0b2T8vtUXfwKzf0SZWs&s=10" class="card-img" alt="سموذي فراولة" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍧</span>';">
+        <span class="cat-badge">🍧 سموذي</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTpRzvJzo34ed59AOmIbf3xA6Qeafr3f97JVtmk0b2T8vtUXfwKzf0SZWs&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي فراولة</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #72</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي مانجا" data-category="سموذي">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?q=80&w=400&auto=format&fit=crop" class="card-img" alt="سموذي مانجا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍧</span>';">
+        <span class="cat-badge">🍧 سموذي</span>
+        <a href="https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي مانجا</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #73</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي أناناس" data-category="سموذي">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqUfQJ_bKWYVZsny2FSCT2GCY8YL9Gd-lXII8YbDhOUFkfKL-8C9tzV1Gh&s=10" class="card-img" alt="سموذي أناناس" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍧</span>';">
+        <span class="cat-badge">🍧 سموذي</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqUfQJ_bKWYVZsny2FSCT2GCY8YL9Gd-lXII8YbDhOUFkfKL-8C9tzV1Gh&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي أناناس</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #74</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي بلورا" data-category="سموذي">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍧</span>
+        <span class="cat-badge">🍧 سموذي</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي بلورا</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #75</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي ليمون ونعنع" data-category="سموذي">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSHVCkoh3X-LbkQwBG6mf7K9_lDM0JKodd3GDEvIL21V6uQIYQcCs0KzKh1&s=10" class="card-img" alt="سموذي ليمون ونعنع" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍧</span>';">
+        <span class="cat-badge">🍧 سموذي</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSHVCkoh3X-LbkQwBG6mf7K9_lDM0JKodd3GDEvIL21V6uQIYQcCs0KzKh1&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي ليمون ونعنع</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #76</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي مكس بيري" data-category="سموذي">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍧</span>
+        <span class="cat-badge">🍧 سموذي</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي مكس بيري</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #77</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سموذي مكس روما" data-category="سموذي">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍧</span>
+        <span class="cat-badge">🍧 سموذي</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سموذي مكس روما</h3>
+          <div class="card-price-main">10.00 - 13.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">10.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">13.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #78</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كوكتيل فخفينا" data-category="كوكتيل">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍸</span>
+        <span class="cat-badge">🍸 كوكتيل</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كوكتيل فخفينا</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #79</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كوكتيل سادة" data-category="كوكتيل">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/QFqjT3QJ/image.png" class="card-img" alt="كوكتيل سادة" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍸</span>';">
+        <span class="cat-badge">🍸 كوكتيل</span>
+        <a href="https://i.ibb.co/QFqjT3QJ/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كوكتيل سادة</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #80</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كوكتيل موز وحليب" data-category="كوكتيل">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍸</span>
+        <span class="cat-badge">🍸 كوكتيل</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كوكتيل موز وحليب</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #81</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كوكتيل فراولة وحليب" data-category="كوكتيل">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍸</span>
+        <span class="cat-badge">🍸 كوكتيل</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كوكتيل فراولة وحليب</h3>
+          <div class="card-price-main">12.00 - 15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">وسط (M): <span class="size-price">12.00 ₪</span></span><span class="size-pill">كبير (L): <span class="size-price">15.00 ₪</span></span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #82</span>
+          <span>الوحدة: كوب</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="تشيز كيك" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?q=80&w=400&auto=format&fit=crop" class="card-img" alt="تشيز كيك" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍰</span>';">
+        <span class="cat-badge">🍰 حلويات روما</span>
+        <a href="https://images.unsplash.com/photo-1606313564200-e75d5e30476c?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">تشيز كيك</h3>
+          <div class="card-price-main">15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #83</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="براونيز" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/DPLg8sb3/image.png" class="card-img" alt="براونيز" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍰</span>';">
+        <span class="cat-badge">🍰 حلويات روما</span>
+        <a href="https://i.ibb.co/DPLg8sb3/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">براونيز</h3>
+          <div class="card-price-main">12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #84</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كوكيز" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <img src="https://i.ibb.co/8g6c0WPK/image.png" class="card-img" alt="كوكيز" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍰</span>';">
+        <span class="cat-badge">🍰 حلويات روما</span>
+        <a href="https://i.ibb.co/8g6c0WPK/image.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كوكيز</h3>
+          <div class="card-price-main">8.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #85</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سوفليه" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQeAABtcK5mTAXrmKWBAgzuE02KJ_2vhEWefZzO_dUK00RF-ZgxI08aF_8&s=10" class="card-img" alt="سوفليه" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🍰</span>';">
+        <span class="cat-badge">🍰 حلويات روما</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQeAABtcK5mTAXrmKWBAgzuE02KJ_2vhEWefZzO_dUK00RF-ZgxI08aF_8&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سوفليه</h3>
+          <div class="card-price-main">14.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #86</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="وافل" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍰</span>
+        <span class="cat-badge">🍰 حلويات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">وافل</h3>
+          <div class="card-price-main">15.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #87</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كيك بارد" data-category="حلويات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🍰</span>
+        <span class="cat-badge">🍰 حلويات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كيك بارد</h3>
+          <div class="card-price-main">12.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #88</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كرواسون سادة" data-category="مخبوزات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥐</span>
+        <span class="cat-badge">🥐 مخبوزات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كرواسون سادة</h3>
+          <div class="card-price-main">7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #89</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كرواسون جبنة" data-category="مخبوزات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥐</span>
+        <span class="cat-badge">🥐 مخبوزات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كرواسون جبنة</h3>
+          <div class="card-price-main">8.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #90</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كرواسون شوكولاتة" data-category="مخبوزات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥐</span>
+        <span class="cat-badge">🥐 مخبوزات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كرواسون شوكولاتة</h3>
+          <div class="card-price-main">8.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #91</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="دونات" data-category="مخبوزات روما">
+      <div class="card-img-wrap">
+        <img src="https://images.unsplash.com/photo-1551024601-bec78aea704b?q=80&w=400&auto=format&fit=crop" class="card-img" alt="دونات" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🥐</span>';">
+        <span class="cat-badge">🥐 مخبوزات روما</span>
+        <a href="https://images.unsplash.com/photo-1551024601-bec78aea704b?q=80&w=400&auto=format&fit=crop" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">دونات</h3>
+          <div class="card-price-main">7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #92</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="سينامون رول" data-category="مخبوزات روما">
+      <div class="card-img-wrap">
+        <span class="img-fallback">🥐</span>
+        <span class="cat-badge">🥐 مخبوزات روما</span>
+        
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">سينامون رول</h3>
+          <div class="card-price-main">10.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #93</span>
+          <span>الوحدة: قطعة</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة بطيخ ونعنع" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://www.fullstop-cafe.com/storage/products/K9RsAqpuYtE6wxeYkn8nfeHut.jpg" class="card-img" alt="أرجيلة بطيخ ونعنع" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://www.fullstop-cafe.com/storage/products/K9RsAqpuYtE6wxeYkn8nfeHut.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة بطيخ ونعنع</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #94</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة بلو بيري" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://bazarmarkt.com/374209-medium_default/%D8%A3%D8%B1%D9%83%D9%8A%D9%84%D8%A9_%D8%AF%D9%8A%D9%84%D9%88%D9%83%D8%B3_%D8%B2%D9%8A%D9%86%D8%A9_%D8%B1%D9%82%D9%85__18__%D9%85%D8%B9_%D9%85%D9%84%D9%82%D8%B7_%D9%88%D8%B1%D8%A3%D8%B3_%D9%88%D8%AD%D9%85%D8%A7%D9%84%D8%A9_80_%D8%B3%D9%85.jpg" class="card-img" alt="أرجيلة بلو بيري" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://bazarmarkt.com/374209-medium_default/%D8%A3%D8%B1%D9%83%D9%8A%D9%84%D8%A9_%D8%AF%D9%8A%D9%84%D9%88%D9%83%D8%B3_%D8%B2%D9%8A%D9%86%D8%A9_%D8%B1%D9%82%D9%85__18__%D9%85%D8%B9_%D9%85%D9%84%D9%82%D8%B7_%D9%88%D8%B1%D8%A3%D8%B3_%D9%88%D8%AD%D9%85%D8%A7%D9%84%D8%A9_80_%D8%B3%D9%85.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة بلو بيري</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #95</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة تفاحتين" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://www.fullstop-cafe.com/storage/products/xbr1acqS8s1YYO5PbbWE5Kbgn.jpg" class="card-img" alt="أرجيلة تفاحتين" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://www.fullstop-cafe.com/storage/products/xbr1acqS8s1YYO5PbbWE5Kbgn.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة تفاحتين</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #96</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة تفاحتين نخلة" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://www.fullstop-cafe.com/storage/products/xbr1acqS8s1YYO5PbbWE5Kbgn.jpg" class="card-img" alt="أرجيلة تفاحتين نخلة" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://www.fullstop-cafe.com/storage/products/xbr1acqS8s1YYO5PbbWE5Kbgn.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة تفاحتين نخلة</h3>
+          <div class="card-price-main">25.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #97</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة خلطة شامية" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة خلطة شامية" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة خلطة شامية</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #98</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة روبي كراش" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة روبي كراش" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة روبي كراش</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #99</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة كاندي" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة كاندي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة كاندي</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #100</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة لوف 66" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة لوف 66" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة لوف 66</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #101</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة ليدي كيلر" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة ليدي كيلر" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة ليدي كيلر</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #102</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة ليمون ونعنع" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://www.fullstop-cafe.com/storage/products/PAy1rnbPetAvTyF16kJhFEQEg.jpg" class="card-img" alt="أرجيلة ليمون ونعنع" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://www.fullstop-cafe.com/storage/products/PAy1rnbPetAvTyF16kJhFEQEg.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة ليمون ونعنع</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #103</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="أرجيلة نعنع مثلج" data-category="أراجيل روما">
+      <div class="card-img-wrap">
+        <img src="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" class="card-img" alt="أرجيلة نعنع مثلج" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>💨</span>';">
+        <span class="cat-badge">💨 أراجيل روما</span>
+        <a href="https://cdn.salla.sa/dPaNoj/90c8e107-e0ec-4a0e-ba71-e03649355374-666.66666666667x1000-1peTpc4O690B6eJqbgt9a5jQse5CIgsDmByvaWsU.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">أرجيلة نعنع مثلج</h3>
+          <div class="card-price-main">18.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الحجم:</span>
+            <div class="sizes-grid"><span class="size-pill">حجم قياسي موحد</span></div>
+          </div>
+        
+          
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #104</span>
+          <span>الوحدة: رأس</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="مي" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://www.nicepng.com/png/full/537-5374648_plastic-bottle-clipart-fizzy-drinks-plastic-bottle-png.png" class="card-img" alt="مي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://www.nicepng.com/png/full/537-5374648_plastic-bottle-clipart-fizzy-drinks-plastic-bottle-png.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">مي</h3>
+          <div class="card-price-main">2.00 - 4.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">صغير: <span class="size-price">2.00 ₪</span></span><span class="size-pill">كبير: <span class="size-price">4.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #242</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="كولا مشكل" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRa_khCNT7ERKIMLJc_9AT26uMhvmSTz4x_Q61Z48IQDA&s=10" class="card-img" alt="كولا مشكل" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRa_khCNT7ERKIMLJc_9AT26uMhvmSTz4x_Q61Z48IQDA&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">كولا مشكل</h3>
+          <div class="card-price-main">4.00 - 5.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">4.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">5.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #243</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="بلو داي" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://dokkanplus.com/storage/product/E0DwL01zrzfUXBwxglJvU45ahYK1usQkTS0r8p1L.png" class="card-img" alt="بلو داي" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://dokkanplus.com/storage/product/E0DwL01zrzfUXBwxglJvU45ahYK1usQkTS0r8p1L.png" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">بلو داي</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">5.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #244</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="بلو" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://dokkanplus.com/storage/product/wInZPnlSfDYgRYTF0dPsqtgu2BlvNYgvFvwptnYW.jpg" class="card-img" alt="بلو" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://dokkanplus.com/storage/product/wInZPnlSfDYgRYTF0dPsqtgu2BlvNYgvFvwptnYW.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">بلو</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">5.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #245</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="بلو نعنع" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://dokkanplus.com/storage/product/VrhwIv5DKxdyf5LNeDUkLnPj2JelFDkX3u0MgQQy.jpg" class="card-img" alt="بلو نعنع" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://dokkanplus.com/storage/product/VrhwIv5DKxdyf5LNeDUkLnPj2JelFDkX3u0MgQQy.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">بلو نعنع</h3>
+          <div class="card-price-main">5.00 - 7.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">5.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">7.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #246</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="اكس ال" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSE330qseYX0wKQPqYqOAh35JPm-H_a2nKee2CJuVlyWEs__995pIhoP7Q&s=10" class="card-img" alt="اكس ال" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSE330qseYX0wKQPqYqOAh35JPm-H_a2nKee2CJuVlyWEs__995pIhoP7Q&s=10" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">اكس ال</h3>
+          <div class="card-price-main">6.00 - 8.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">6.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">8.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #247</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="صودا" data-category="مشروبات ثلاجة">
+      <div class="card-img-wrap">
+        <img src="https://dokkanplus.com/storage/product/vZpCmfxiFlct0ALlhIxljlpnxT2Nh3mFvErGICOD.jpg" class="card-img" alt="صودا" loading="lazy" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=img-fallback>🧃</span>';">
+        <span class="cat-badge">🧃 مشروبات ثلاجة</span>
+        <a href="https://dokkanplus.com/storage/product/vZpCmfxiFlct0ALlhIxljlpnxT2Nh3mFvErGICOD.jpg" target="_blank" class="img-link-badge">🔗 فتح الصورة</a>
+      </div>
+      <div class="card-body">
+        <div>
+          <h3 class="card-title">صودا</h3>
+          <div class="card-price-main">3.00 - 5.00 ₪</div>
+          
+          <div class="sizes-section">
+            <span class="sizes-label">الأحجام والأسعار المتوفرة:</span>
+            <div class="sizes-grid"><span class="size-pill">عادي: <span class="size-price">3.00 ₪</span></span><span class="size-pill">مع ثلج: <span class="size-price">5.00 ₪</span></span></div>
+          </div>
+        
+          <div class="mods-text">ملاحظات/إضافات: مع ثلج، بدون ثلج، ليمون إضافي</div>
+        </div>
+        <div class="card-footer">
+          <span>رقم الصنف: #248</span>
+          <span>الوحدة: Pieces</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="empty-state" id="emptyState">
+    <div style="font-size: 48px; margin-bottom: 10px;">🔍</div>
+    <h3 style="font-size: 18px; font-weight: 800; color: #F5EBE0;">لم يتم العثور على أي منتج</h3>
+    <p style="font-size: 13px; color: #DDB892; margin-top: 4px;">جرب البحث بكلمة أخرى أو اختيار قسم مختلف.</p>
+  </div>
+
+  <script>
+    let activeCategory = 'all';
+
+    function selectCategory(category, el) {
+      activeCategory = category;
+      document.querySelectorAll('.category-pill').forEach(btn => btn.classList.remove('active'));
+      el.classList.add('active');
+      filterItems();
+    }
+
+    function filterItems() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cards = document.querySelectorAll('.card');
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const name = card.getAttribute('data-name').toLowerCase();
+        const cat = card.getAttribute('data-category');
+        
+        const matchesCategory = (activeCategory === 'all' || cat === activeCategory);
+        const matchesSearch = (!q || name.includes(q) || cat.toLowerCase().includes(q));
+
+        if (matchesCategory && matchesSearch) {
+          card.style.display = 'flex';
+          visibleCount++;
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      document.getElementById('resultsCount').textContent = `يتم عرض ${visibleCount} منتج`;
+      document.getElementById('emptyState').style.display = visibleCount === 0 ? 'block' : 'none';
+    }
+  </script>
+</body>
+</html>

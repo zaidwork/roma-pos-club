@@ -1,0 +1,1107 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using DoubleShoter.Helpers;
+using DoubleShoter.Models;
+
+namespace DoubleShoter.Services
+{
+    /// <summary>
+    /// Zero-Trust ROMA Club Loyalty &amp; Customer Card Service backed by the authenticated
+    /// roma-pos-api Edge Function (x-roma-pos-secret) + 0ms in-memory fast-scan cache + real Web Push.
+    /// </summary>
+    public sealed class LoyaltyService
+    {
+        public static LoyaltyService Instance { get; } = new LoyaltyService();
+
+        private readonly HttpClient _http;
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
+        private static readonly Regex DigitsOnlyRegex = new(@"[^0-9]", RegexOptions.Compiled);
+        private static readonly Regex ExplicitCardCodeRegex = new(
+            @"(?:RM|قة|قـة|قل|ٌ’|ٌ'|ٌ‘|ٌ/|ٌة|ق’|ق'|ق/|R’|R'|Rة|قM|ٌM|لإ’|لإ'|لإ/|لإة)[-_\s]?(\d{6,10})(?!\d)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // 0ms In-Memory Fast-Scan Cache (warmed at startup & refreshed on every scan/CRM sync)
+        private readonly ConcurrentDictionary<string, LoyaltyCustomer> _cacheByCardCode = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, LoyaltyCustomer> _cacheByPhone = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<long, List<CustomerReward>> _cacheRewardsByCustomerId = new();
+        private readonly SemaphoreSlim _queueFlushLock = new(1, 1);
+        private volatile LoyaltySettings _cachedSettings = new();
+
+        private LoyaltyService()
+        {
+            var handler = new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+                PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
+                EnableMultipleHttp2Connections = true
+            };
+            _http = new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(12)
+            };
+        }
+
+        public bool IsConfigured()
+        {
+            var url = SettingsHelper.Current.SupabaseUrl;
+            var key = SettingsHelper.Current.SupabaseAnonKey;
+            return !string.IsNullOrWhiteSpace(url) &&
+                   !string.IsNullOrWhiteSpace(key) &&
+                   !url.Contains("YOUR-PROJECT", StringComparison.OrdinalIgnoreCase) &&
+                   SettingsHelper.HasPosApiSecret();
+        }
+
+        // =========================================================================
+        // 0ms IN-MEMORY FAST-SCAN CACHE
+        // =========================================================================
+
+        public void ClearCache()
+        {
+            _cacheByCardCode.Clear();
+            _cacheByPhone.Clear();
+            _cacheRewardsByCustomerId.Clear();
+            _cachedSettings = new LoyaltySettings();
+        }
+
+        public void UpsertCustomerCache(LoyaltyCustomer? customer, LoyaltySettings? settings = null, List<CustomerReward>? rewards = null)
+        {
+            if (settings != null) _cachedSettings = settings;
+            if (customer == null) return;
+
+            if (!string.IsNullOrWhiteSpace(customer.CardCode))
+            {
+                _cacheByCardCode[customer.CardCode.Trim().ToUpperInvariant()] = customer;
+            }
+            string phone = NormalizePhone(customer.Phone);
+            if (!string.IsNullOrEmpty(phone))
+            {
+                _cacheByPhone[phone] = customer;
+            }
+            if (rewards != null && customer.Id > 0)
+            {
+                _cacheRewardsByCustomerId[customer.Id] = rewards;
+            }
+        }
+
+        public LoyaltyCustomerDetail? TryGetCachedScanDetail(string? rawQuery)
+        {
+            if (string.IsNullOrWhiteSpace(rawQuery)) return null;
+
+            LoyaltyCustomer? customer = null;
+            string cardCode = NormalizeCardCode(rawQuery);
+            if (!string.IsNullOrEmpty(cardCode))
+            {
+                _cacheByCardCode.TryGetValue(cardCode, out customer);
+            }
+
+            if (customer == null)
+            {
+                string phone = NormalizePhone(rawQuery);
+                if (phone.Length >= 8)
+                {
+                    _cacheByPhone.TryGetValue(phone, out customer);
+                }
+            }
+
+            if (customer == null) return null;
+
+            var rewards = _cacheRewardsByCustomerId.TryGetValue(customer.Id, out var r)
+                ? r
+                : new List<CustomerReward>();
+
+            return new LoyaltyCustomerDetail(customer, _cachedSettings, rewards, new List<LoyaltyTransaction>());
+        }
+
+        public async Task WarmCacheAsync(CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return;
+            try
+            {
+                var (customers, settings, _) = await GetCrmSnapshotAsync(10, ct).ConfigureAwait(false);
+                _cachedSettings = settings;
+                foreach (var c in customers)
+                {
+                    UpsertCustomerCache(c);
+                }
+            }
+            catch { }
+        }
+
+        // =========================================================================
+        // PURE BUSINESS & NORMALIZATION HELPERS (100% Unit-Testable)
+        // =========================================================================
+
+        public static string NormalizePhone(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            string digits = DigitsOnlyRegex.Replace(NumberParser.NormalizeDigits(raw.Trim()), string.Empty);
+
+            if (digits.StartsWith("00970", StringComparison.Ordinal) || digits.StartsWith("00972", StringComparison.Ordinal))
+            {
+                digits = "0" + digits[5..];
+            }
+            else if (digits.StartsWith("970", StringComparison.Ordinal) || digits.StartsWith("972", StringComparison.Ordinal))
+            {
+                digits = "0" + digits[3..];
+            }
+
+            return digits;
+        }
+
+        /// <summary>
+        /// Extracts an explicit ROMA Club card code (RM-XXXXXX) from raw scanner or text input,
+        /// supporting English, Arabic 101/102 lowercase &amp; Shift-modified layouts (قة-, ٌ’-, ٌ/-, etc.),
+        /// Arabic/Persian numerals, underscore/space separators, and Code 128 AIM ID prefixes (]C0, ]C1).
+        /// Never matches bare digits or phone numbers (safe for automatic no-Enter scanner flush).
+        /// </summary>
+        public static string ExtractExplicitCardCode(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+
+            var sb = new StringBuilder(raw.Length);
+            foreach (char ch in NumberParser.NormalizeDigits(raw))
+            {
+                if (char.IsControl(ch) || ch == '\u200E' || ch == '\u200F' || (ch >= '\u202A' && ch <= '\u202E'))
+                    continue;
+                sb.Append(ch);
+            }
+
+            string cleaned = sb.ToString().Trim();
+            if (string.IsNullOrEmpty(cleaned)) return string.Empty;
+
+            var match = ExplicitCardCodeRegex.Match(cleaned);
+            if (match.Success)
+            {
+                return $"RM-{match.Groups[1].Value}";
+            }
+
+            return string.Empty;
+        }
+
+        public static string NormalizeCardCode(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+
+            string explicitCode = ExtractExplicitCardCode(raw);
+            if (!string.IsNullOrEmpty(explicitCode))
+            {
+                return explicitCode;
+            }
+
+            string cleaned = NumberParser.NormalizeDigits(raw.Trim())
+                .Replace(" ", string.Empty, StringComparison.Ordinal);
+
+            if (cleaned.Length >= 6 && cleaned.Length <= 8 && cleaned.All(char.IsDigit) && !cleaned.StartsWith("05", StringComparison.Ordinal))
+            {
+                return $"RM-{cleaned}";
+            }
+
+            return string.Empty;
+        }
+
+        public static LoyaltyEarnCalculation CalculateEarnedLoyalty(LoyaltySettings settings, double orderTotal)
+        {
+            if (settings == null || !double.IsFinite(orderTotal) || orderTotal <= 0)
+            {
+                return new LoyaltyEarnCalculation(0, 0);
+            }
+
+            string mode = (settings.Mode ?? "Points").Trim();
+            int points = 0;
+            int stamps = 0;
+
+            if ((mode.Equals("Points", StringComparison.OrdinalIgnoreCase) || mode.Equals("Both", StringComparison.OrdinalIgnoreCase))
+                && settings.CurrencyUnit > 0 && settings.PointsPerCurrency > 0)
+            {
+                points = Math.Max(0, (int)Math.Floor((orderTotal / settings.CurrencyUnit) * settings.PointsPerCurrency));
+            }
+
+            if ((mode.Equals("Stamps", StringComparison.OrdinalIgnoreCase) || mode.Equals("Both", StringComparison.OrdinalIgnoreCase))
+                && orderTotal >= Math.Max(0, settings.StampMinOrder))
+            {
+                stamps = 1;
+            }
+
+            return new LoyaltyEarnCalculation(points, stamps);
+        }
+
+        public static double CalculateRewardDiscount(CustomerReward? reward, double orderSubtotal)
+        {
+            if (reward == null || !double.IsFinite(orderSubtotal) || orderSubtotal <= 0) return 0;
+            double val = Math.Max(0, reward.RewardValue);
+
+            return (reward.RewardType ?? string.Empty).Trim() switch
+            {
+                "PercentDiscount" => Math.Round(Math.Min(orderSubtotal, orderSubtotal * Math.Min(100.0, val) / 100.0), 2),
+                "FixedDiscount" => Math.Round(Math.Min(orderSubtotal, val), 2),
+                "FreeDrink" => Math.Round(Math.Min(orderSubtotal, val > 0 ? val : orderSubtotal), 2),
+                "CustomGift" => Math.Round(Math.Min(orderSubtotal, val), 2),
+                _ => 0
+            };
+        }
+
+        public static double CalculateCustomerAutoDiscount(LoyaltyCustomer? customer, double orderSubtotal)
+        {
+            if (customer == null || !double.IsFinite(orderSubtotal) || orderSubtotal <= 0) return 0;
+            double val = customer.AutoDiscountValue;
+            if (!double.IsFinite(val) || val <= 0) return 0;
+
+            return (customer.AutoDiscountType ?? "None").Trim() switch
+            {
+                "Percent" => Math.Round(Math.Min(orderSubtotal, orderSubtotal * Math.Min(100.0, val) / 100.0), 2),
+                "Fixed" => Math.Round(Math.Min(orderSubtotal, val), 2),
+                _ => 0
+            };
+        }
+
+        public static OrderDiscountBreakdown ComputeCombinedOrderDiscounts(
+            double subtotal,
+            double manualDiscount,
+            IReadOnlyList<OrderLoyaltyAttachment>? attachments)
+        {
+            if (!double.IsFinite(subtotal) || subtotal <= 0)
+            {
+                return new OrderDiscountBreakdown(0, 0, 0, 0, 0, string.Empty);
+            }
+
+            double cleanSubtotal = Math.Round(subtotal, 2);
+            double autoDiscount = 0;
+            string autoCustomerName = string.Empty;
+
+            if (attachments != null && attachments.Count > 0)
+            {
+                foreach (var att in attachments)
+                {
+                    double candidate = CalculateCustomerAutoDiscount(att.Customer, cleanSubtotal);
+                    if (candidate > autoDiscount)
+                    {
+                        autoDiscount = candidate;
+                        autoCustomerName = att.Customer.FullName;
+                    }
+                }
+            }
+
+            double remaining = Math.Max(0, Math.Round(cleanSubtotal - autoDiscount, 2));
+            double rewardDiscount = 0;
+
+            if (attachments != null && attachments.Count > 0 && remaining > 0)
+            {
+                foreach (var att in attachments)
+                {
+                    if (att.SelectedReward == null || remaining <= 0) continue;
+                    double rDisc = CalculateRewardDiscount(att.SelectedReward, remaining);
+                    if (rDisc > 0)
+                    {
+                        att.RewardDiscountAmount = rDisc;
+                        rewardDiscount = Math.Round(rewardDiscount + rDisc, 2);
+                        remaining = Math.Max(0, Math.Round(remaining - rDisc, 2));
+                    }
+                }
+            }
+
+            double cleanManual = double.IsFinite(manualDiscount) && manualDiscount > 0
+                ? Math.Round(Math.Min(remaining, manualDiscount), 2)
+                : 0;
+
+            double totalDiscount = Math.Round(Math.Min(cleanSubtotal, autoDiscount + rewardDiscount + cleanManual), 2);
+            double netTotal = Math.Round(Math.Max(0, cleanSubtotal - totalDiscount), 2);
+
+            return new OrderDiscountBreakdown(cleanManual, autoDiscount, rewardDiscount, totalDiscount, netTotal, autoCustomerName);
+        }
+
+        public static (List<LoyaltyPurchasedItem> Items, string Summary) BuildOrderItemsSnapshot(IEnumerable<OrderItem>? items)
+        {
+            var result = new List<LoyaltyPurchasedItem>();
+            if (items == null) return (result, string.Empty);
+
+            foreach (var item in items)
+            {
+                if (item == null || item.ProductId <= 0 || item.Quantity <= 0 || string.IsNullOrWhiteSpace(item.NameAr))
+                    continue;
+
+                result.Add(new LoyaltyPurchasedItem
+                {
+                    Name = item.NameAr.Trim(),
+                    Size = (item.SelectedSize ?? string.Empty).Trim(),
+                    Quantity = item.Quantity,
+                    UnitPrice = Math.Round(Math.Max(0, item.Price), 2)
+                });
+            }
+
+            string summary = string.Join("، ", result.Select(i =>
+                string.IsNullOrWhiteSpace(i.Size)
+                    ? $"{i.Quantity}× {i.Name}"
+                    : $"{i.Quantity}× {i.Name} ({i.Size})"));
+
+            if (summary.Length > 480) summary = summary[..477] + "...";
+            return (result, summary);
+        }
+
+        public static CustomerConsumptionAnalytics AnalyzeCustomerProfile(IReadOnlyList<LoyaltyTransaction>? transactions)
+        {
+            if (transactions == null || transactions.Count == 0)
+            {
+                return new CustomerConsumptionAnalytics(
+                    new List<CustomerFavoriteItem>(),
+                    "غير محدد بعد",
+                    "غير محدد بعد",
+                    0,
+                    "لا توجد زيارات بعد",
+                    "لا توجد عمليات مسح بعد");
+            }
+
+            var visits = transactions.Where(t => string.Equals(t.TxType, "OrderEarn", StringComparison.OrdinalIgnoreCase)).ToList();
+            var itemStats = new Dictionary<string, (int Qty, int Orders, double Spent)>(StringComparer.OrdinalIgnoreCase);
+            var periodCounts = new Dictionary<string, int>();
+            var dayCounts = new Dictionary<DayOfWeek, int>();
+            double totalOrderSpend = 0;
+            int spendVisitCount = 0;
+
+            foreach (var tx in visits)
+            {
+                if (tx.OrderTotal > 0)
+                {
+                    totalOrderSpend += tx.OrderTotal;
+                    spendVisitCount++;
+                }
+
+                var dt = tx.EffectiveAttendanceTime?.ToLocalTime();
+                if (dt.HasValue)
+                {
+                    string period = dt.Value.Hour switch
+                    {
+                        >= 6 and < 12 => "صباحاً (6 ص - 12 ظ)",
+                        >= 12 and < 17 => "بعد الظهر (12 ظ - 5 م)",
+                        >= 17 and < 22 => "مساءً (5 م - 10 م)",
+                        _ => "سهرة ليلية (10 م - 6 ص)"
+                    };
+                    periodCounts[period] = periodCounts.TryGetValue(period, out int pc) ? pc + 1 : 1;
+                    dayCounts[dt.Value.DayOfWeek] = dayCounts.TryGetValue(dt.Value.DayOfWeek, out int dc) ? dc + 1 : 1;
+                }
+
+                try
+                {
+                    string rawJson = tx.ItemsJsonRaw;
+                    if (!string.IsNullOrWhiteSpace(rawJson) && rawJson != "[]")
+                    {
+                        var purchased = JsonSerializer.Deserialize<List<LoyaltyPurchasedItem>>(rawJson, JsonOptions);
+                        if (purchased != null)
+                        {
+                            var seenInThisVisit = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var p in purchased)
+                            {
+                                if (string.IsNullOrWhiteSpace(p.Name)) continue;
+                                string key = p.Name.Trim();
+                                itemStats.TryGetValue(key, out var cur);
+                                int nextOrders = cur.Orders + (seenInThisVisit.Add(key) ? 1 : 0);
+                                itemStats[key] = (cur.Qty + Math.Max(1, p.Quantity), nextOrders, Math.Round(cur.Spent + p.LineTotal, 2));
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var topItems = itemStats
+                .OrderByDescending(kv => kv.Value.Qty)
+                .ThenByDescending(kv => kv.Value.Spent)
+                .Take(6)
+                .Select(kv => new CustomerFavoriteItem(kv.Key, kv.Value.Qty, kv.Value.Orders, kv.Value.Spent))
+                .ToList();
+
+            string peakPeriod = periodCounts.Count > 0
+                ? periodCounts.OrderByDescending(kv => kv.Value).First().Key
+                : "غير محدد بعد";
+
+            string topDay = dayCounts.Count > 0
+                ? FormatArabicDay(dayCounts.OrderByDescending(kv => kv.Value).First().Key)
+                : "غير محدد بعد";
+
+            double avgSpend = spendVisitCount > 0 ? Math.Round(totalOrderSpend / spendVisitCount, 2) : 0;
+
+            var orderedDates = visits
+                .Select(v => v.EffectiveAttendanceTime)
+                .Where(d => d.HasValue)
+                .Select(d => d!.Value.ToLocalTime())
+                .OrderBy(d => d)
+                .ToList();
+
+            string firstVisit = orderedDates.Count > 0 ? orderedDates.First().ToString("yyyy-MM-dd HH:mm") : "لا توجد زيارات بعد";
+            string lastScan = orderedDates.Count > 0 ? orderedDates.Last().ToString("yyyy-MM-dd HH:mm") : "لا توجد عمليات مسح بعد";
+
+            return new CustomerConsumptionAnalytics(topItems, peakPeriod, topDay, avgSpend, firstVisit, lastScan);
+        }
+
+        private static string FormatArabicDay(DayOfWeek day) => day switch
+        {
+            DayOfWeek.Saturday => "السبت",
+            DayOfWeek.Sunday => "الأحد",
+            DayOfWeek.Monday => "الإثنين",
+            DayOfWeek.Tuesday => "الثلاثاء",
+            DayOfWeek.Wednesday => "الأربعاء",
+            DayOfWeek.Thursday => "الخميس",
+            DayOfWeek.Friday => "الجمعة",
+            _ => "غير محدد"
+        };
+
+        public static string CalculateTier(int totalVisits, double totalSpent)
+        {
+            if (totalSpent >= 1500 || totalVisits >= 40) return "VIP";
+            if (totalSpent >= 600 || totalVisits >= 20) return "Gold";
+            if (totalSpent >= 200 || totalVisits >= 8) return "Silver";
+            return "Bronze";
+        }
+
+        // =========================================================================
+        // ZERO-TRUST POS GATEWAY HTTP TRANSPORT (/functions/v1/roma-pos-api)
+        // =========================================================================
+
+        private HttpRequestMessage CreatePosGatewayRequest(object payload, string? overrideSecret = null)
+        {
+            string url = SettingsHelper.Current.SupabaseUrl.TrimEnd('/') + "/functions/v1/roma-pos-api";
+            string anonKey = SettingsHelper.Current.SupabaseAnonKey;
+            string posSecret = overrideSecret ?? SettingsHelper.GetPosApiSecret();
+
+            var req = new HttpRequestMessage(HttpMethod.Post, url);
+            req.Headers.Add("apikey", anonKey);
+            req.Headers.Add("Authorization", "Bearer " + anonKey);
+            req.Headers.Add("x-roma-pos-secret", posSecret);
+            req.Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json");
+            return req;
+        }
+
+        private async Task<JsonDocument?> CallPosGatewayAsync(object payload, CancellationToken ct = default, string? overrideSecret = null)
+        {
+            if (overrideSecret == null && !IsConfigured()) return null;
+
+            using var req = CreatePosGatewayRequest(payload, overrideSecret);
+            using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            if (!res.IsSuccessStatusCode) return null;
+
+            string raw = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return JsonDocument.Parse(raw);
+        }
+
+        public async Task<(bool Ok, string Message)> VerifyPosSecretAsync(string candidateSecret, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(candidateSecret))
+                return (false, "يرجى إدخال مفتاح الربط الأمني للسحابة.");
+
+            try
+            {
+                using var doc = await CallPosGatewayAsync(new { action = "ping" }, ct, candidateSecret.Trim()).ConfigureAwait(false);
+                bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+                return ok
+                    ? (true, "تم التحقق من مفتاح السحابة الأمني بنجاح (اتصال Zero-Trust موثّق)!")
+                    : (false, "مفتاح السحابة الأمني غير صحيح أو مرفوض من الخادم (HTTP 401).");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"تعذر الاتصال بالخادم للتحقق من المفتاح: {ex.Message}");
+            }
+        }
+
+        // =========================================================================
+        // FAST SINGLE-ROUNDTRIP SCAN, CRM SNAPSHOT & PROFILE METHODS
+        // =========================================================================
+
+        public async Task<(List<LoyaltyCustomer> Customers, LoyaltySettings Settings, List<LoyaltyNotification> Notifications)> GetCrmSnapshotAsync(
+            int notifLimit = 50,
+            CancellationToken ct = default)
+        {
+            if (!IsConfigured())
+                return (new List<LoyaltyCustomer>(), new LoyaltySettings(), new List<LoyaltyNotification>());
+
+            using var doc = await CallPosGatewayAsync(new { action = "crm_snapshot", notif_limit = notifLimit }, ct).ConfigureAwait(false);
+            if (doc == null)
+                return (new List<LoyaltyCustomer>(), new LoyaltySettings(), new List<LoyaltyNotification>());
+
+            var root = doc.RootElement;
+            var customers = root.TryGetProperty("customers", out var cp) && cp.ValueKind == JsonValueKind.Array
+                ? (JsonSerializer.Deserialize<List<LoyaltyCustomer>>(cp.GetRawText(), JsonOptions) ?? new List<LoyaltyCustomer>())
+                : new List<LoyaltyCustomer>();
+
+            var settings = root.TryGetProperty("settings", out var sp) && sp.ValueKind == JsonValueKind.Object
+                ? (JsonSerializer.Deserialize<LoyaltySettings>(sp.GetRawText(), JsonOptions) ?? new LoyaltySettings())
+                : new LoyaltySettings();
+
+            var notifs = root.TryGetProperty("notifications", out var np) && np.ValueKind == JsonValueKind.Array
+                ? (JsonSerializer.Deserialize<List<LoyaltyNotification>>(np.GetRawText(), JsonOptions) ?? new List<LoyaltyNotification>())
+                : new List<LoyaltyNotification>();
+
+            _cachedSettings = settings;
+            foreach (var c in customers) UpsertCustomerCache(c);
+
+            return (customers, settings, notifs);
+        }
+
+        public async Task<LoyaltySettings> GetSettingsAsync(CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return _cachedSettings;
+            using var doc = await CallPosGatewayAsync(new { action = "get_settings" }, ct).ConfigureAwait(false);
+            if (doc != null && doc.RootElement.TryGetProperty("settings", out var sp) && sp.ValueKind == JsonValueKind.Object)
+            {
+                var parsed = JsonSerializer.Deserialize<LoyaltySettings>(sp.GetRawText(), JsonOptions);
+                if (parsed != null)
+                {
+                    _cachedSettings = parsed;
+                    return parsed;
+                }
+            }
+            return _cachedSettings;
+        }
+
+        public async Task<bool> SaveSettingsAsync(LoyaltySettings settings, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || settings == null) return false;
+            var payload = new
+            {
+                action = "save_settings",
+                settings = new
+                {
+                    mode = settings.Mode,
+                    currency_unit = Math.Max(0.1, Math.Round(settings.CurrencyUnit, 2)),
+                    points_per_currency = Math.Max(0, Math.Round(settings.PointsPerCurrency, 4)),
+                    points_target = Math.Max(1, settings.PointsTarget),
+                    stamp_min_order = Math.Max(0, Math.Round(settings.StampMinOrder, 2)),
+                    stamps_target = Math.Max(1, settings.StampsTarget),
+                    auto_reward_type = settings.AutoRewardType,
+                    auto_reward_value = Math.Max(0, Math.Round(settings.AutoRewardValue, 2)),
+                    auto_reward_title = (settings.AutoRewardTitle ?? string.Empty).Trim(),
+                    birthday_reward_enabled = settings.BirthdayRewardEnabled,
+                    birthday_reward_type = settings.BirthdayRewardType,
+                    birthday_reward_value = Math.Max(0, Math.Round(settings.BirthdayRewardValue, 2)),
+                    birthday_reward_title = (settings.BirthdayRewardTitle ?? string.Empty).Trim(),
+                    inactivity_reminder_days = Math.Max(1, settings.InactivityReminderDays),
+                    inactivity_reminder_message = (settings.InactivityReminderMessage ?? string.Empty).Trim()
+                }
+            };
+
+            using var doc = await CallPosGatewayAsync(payload, ct).ConfigureAwait(false);
+            bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+            if (ok) _cachedSettings = settings;
+            return ok;
+        }
+
+        public async Task<List<LoyaltyCustomer>> GetAllCustomersAsync(string? search = null, CancellationToken ct = default)
+        {
+            var (list, _, _) = await GetCrmSnapshotAsync(10, ct).ConfigureAwait(false);
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                string q = search.Trim();
+                string normPhone = NormalizePhone(q);
+                string normCard = NormalizeCardCode(q);
+
+                list = list.Where(c =>
+                    (!string.IsNullOrEmpty(normCard) && c.CardCode.Equals(normCard, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(normPhone) && c.Phone.Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
+                    c.CardCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    c.Phone.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    ArabicSearchHelper.IsMatch(c.FullName, q)).ToList();
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// Single-roundtrip laser scan lookup via roma-pos-api (action: scan_fast).
+        /// Fetches customer + settings + available rewards in ONE network call and updates local 0ms cache!
+        /// </summary>
+        public async Task<LoyaltyCustomerDetail?> LookupCustomerByScanOrQueryAsync(string rawQuery, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || string.IsNullOrWhiteSpace(rawQuery)) return null;
+
+            using var doc = await CallPosGatewayAsync(new { action = "scan_fast", query = rawQuery.Trim() }, ct).ConfigureAwait(false);
+            if (doc == null) return null;
+
+            var root = doc.RootElement;
+            bool found = root.TryGetProperty("found", out var fp) && fp.ValueKind == JsonValueKind.True;
+            if (!found || !root.TryGetProperty("customer", out var cp) || cp.ValueKind != JsonValueKind.Object)
+                return null;
+
+            var customer = JsonSerializer.Deserialize<LoyaltyCustomer>(cp.GetRawText(), JsonOptions);
+            if (customer == null) return null;
+
+            var settings = root.TryGetProperty("settings", out var sp) && sp.ValueKind == JsonValueKind.Object
+                ? (JsonSerializer.Deserialize<LoyaltySettings>(sp.GetRawText(), JsonOptions) ?? _cachedSettings)
+                : _cachedSettings;
+
+            var rewards = root.TryGetProperty("rewards", out var rp) && rp.ValueKind == JsonValueKind.Array
+                ? (JsonSerializer.Deserialize<List<CustomerReward>>(rp.GetRawText(), JsonOptions) ?? new List<CustomerReward>())
+                : new List<CustomerReward>();
+
+            UpsertCustomerCache(customer, settings, rewards);
+            return new LoyaltyCustomerDetail(customer, settings, rewards, new List<LoyaltyTransaction>());
+        }
+
+        public async Task<LoyaltyCustomerDetail?> GetCustomerDetailAsync(long customerId, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0) return null;
+
+            using var doc = await CallPosGatewayAsync(new { action = "customer_detail", customer_id = customerId }, ct).ConfigureAwait(false);
+            if (doc == null) return null;
+
+            var root = doc.RootElement;
+            bool found = root.TryGetProperty("found", out var fp) && fp.ValueKind == JsonValueKind.True;
+            if (!found || !root.TryGetProperty("customer", out var cp) || cp.ValueKind != JsonValueKind.Object)
+                return null;
+
+            var customer = JsonSerializer.Deserialize<LoyaltyCustomer>(cp.GetRawText(), JsonOptions);
+            if (customer == null) return null;
+
+            var settings = root.TryGetProperty("settings", out var sp) && sp.ValueKind == JsonValueKind.Object
+                ? (JsonSerializer.Deserialize<LoyaltySettings>(sp.GetRawText(), JsonOptions) ?? _cachedSettings)
+                : _cachedSettings;
+
+            var rewards = root.TryGetProperty("rewards", out var rp) && rp.ValueKind == JsonValueKind.Array
+                ? (JsonSerializer.Deserialize<List<CustomerReward>>(rp.GetRawText(), JsonOptions) ?? new List<CustomerReward>())
+                : new List<CustomerReward>();
+
+            var txs = root.TryGetProperty("transactions", out var tp) && tp.ValueKind == JsonValueKind.Array
+                ? (JsonSerializer.Deserialize<List<LoyaltyTransaction>>(tp.GetRawText(), JsonOptions) ?? new List<LoyaltyTransaction>())
+                : new List<LoyaltyTransaction>();
+
+            UpsertCustomerCache(customer, settings, rewards.Where(r => r.IsAvailable).ToList());
+            return new LoyaltyCustomerDetail(customer, settings, rewards, txs);
+        }
+
+        public async Task<List<LoyaltyNotification>> GetRecentNotificationsAsync(int limit = 40, CancellationToken ct = default)
+        {
+            var (_, _, notifs) = await GetCrmSnapshotAsync(limit, ct).ConfigureAwait(false);
+            return notifs;
+        }
+
+        public async Task<bool> UpdateCustomerProfileAsync(
+            long customerId,
+            string fullName,
+            string phone,
+            string? birthDate,
+            string? autoDiscountType = null,
+            double? autoDiscountValue = null,
+            CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0) return false;
+            var payload = new
+            {
+                action = "update_customer_profile",
+                customer_id = customerId,
+                full_name = fullName.Trim(),
+                phone = NormalizePhone(phone),
+                birth_date = string.IsNullOrWhiteSpace(birthDate) ? null : birthDate.Trim(),
+                auto_discount_type = autoDiscountType,
+                auto_discount_value = autoDiscountValue
+            };
+
+            using var doc = await CallPosGatewayAsync(payload, ct).ConfigureAwait(false);
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<bool> UpdateCustomerAutoDiscountAsync(long customerId, string discountType, double discountValue, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0) return false;
+            var payload = new
+            {
+                action = "update_auto_discount",
+                customer_id = customerId,
+                discount_type = discountType,
+                discount_value = discountValue
+            };
+
+            using var doc = await CallPosGatewayAsync(payload, ct).ConfigureAwait(false);
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<(bool Ok, string Message)> ResetCustomerPasswordAsync(long customerId, string newPassword, CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return (false, "مفتاح السحابة الأمني غير مفعّل على هذا الجهاز.");
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "reset_password",
+                customer_id = customerId,
+                new_password = newPassword
+            }, ct).ConfigureAwait(false);
+
+            bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+            return ok ? (true, "تم تحديث كلمة مرور الزبون بنجاح.") : (false, "تعذر تحديث كلمة المرور.");
+        }
+
+        public async Task<bool> AdjustCustomerBalanceAsync(long customerId, int pointsDelta, int stampsDelta, string notes, string adminName, CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return false;
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "adjust_balance",
+                customer_id = customerId,
+                points_delta = pointsDelta,
+                stamps_delta = stampsDelta,
+                notes = string.IsNullOrWhiteSpace(notes) ? "تعديل يدوي من الإدارة" : notes.Trim(),
+                admin_name = string.IsNullOrWhiteSpace(adminName) ? "مدير النظام" : adminName.Trim()
+            }, ct).ConfigureAwait(false);
+
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<bool> GrantManualRewardAsync(
+            long customerId,
+            string title,
+            string rewardType,
+            double rewardValue,
+            DateTime? expiresAt,
+            string notes,
+            string adminName,
+            bool sendPush = true,
+            CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0 || string.IsNullOrWhiteSpace(title)) return false;
+
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "grant_reward",
+                customer_id = customerId,
+                title = title.Trim(),
+                reward_type = rewardType,
+                reward_value = Math.Max(0, Math.Round(rewardValue, 2)),
+                notes = (notes ?? string.Empty).Trim(),
+                expires_at = expiresAt.HasValue ? expiresAt.Value.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture) : null,
+                admin_name = string.IsNullOrWhiteSpace(adminName) ? "مدير النظام" : adminName.Trim(),
+                send_push = sendPush
+            }, ct).ConfigureAwait(false);
+
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<bool> UpdateRewardStatusAsync(long rewardId, string newStatus, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || rewardId <= 0) return false;
+            using var doc = await CallPosGatewayAsync(new { action = "update_reward_status", reward_id = rewardId, status = newStatus }, ct).ConfigureAwait(false);
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<bool> DeleteRewardAsync(long rewardId, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || rewardId <= 0) return false;
+            using var doc = await CallPosGatewayAsync(new { action = "delete_reward", reward_id = rewardId }, ct).ConfigureAwait(false);
+            return doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+        }
+
+        public async Task<LoyaltyOrderAwardResult> AwardLoyaltyForOrderAsync(
+            long customerId,
+            double orderTotal,
+            long orderId,
+            int tableNumber,
+            string cashierName,
+            long? redeemedRewardId = null,
+            IEnumerable<OrderItem>? purchasedItems = null,
+            DateTimeOffset? scannedAt = null,
+            string? visitNote = null,
+            string? idempotencyKey = null,
+            bool redeemOnly = false,
+            CancellationToken ct = default)
+        {
+            if (!IsConfigured())
+            {
+                return new LoyaltyOrderAwardResult(false, 0, 0, 0, 0, "Bronze", 0, null, null, null, null, "مفتاح السحابة الأمني غير مفعّل.");
+            }
+
+            var (itemsSnapshot, itemsSummary) = BuildOrderItemsSnapshot(purchasedItems);
+
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "award_order",
+                customer_id = customerId,
+                order_total = Math.Round(Math.Max(0, orderTotal), 2),
+                order_id = orderId > 0 ? (long?)orderId : null,
+                table_number = tableNumber,
+                cashier_name = string.IsNullOrWhiteSpace(cashierName) ? "كاشير" : cashierName.Trim(),
+                redeemed_reward_id = redeemedRewardId,
+                items_json = itemsSnapshot,
+                items_summary = itemsSummary,
+                scanned_at = (scannedAt ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
+                visit_note = string.IsNullOrWhiteSpace(visitNote) ? null : visitNote.Trim(),
+                idempotency_key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim(),
+                redeem_only = redeemOnly
+            }, ct).ConfigureAwait(false);
+
+            if (doc == null)
+            {
+                return new LoyaltyOrderAwardResult(false, 0, 0, 0, 0, "Bronze", 0, null, null, null, null, "تعذر الاتصال ببوابة السحابة.");
+            }
+
+            var r = doc.RootElement;
+            bool ok = r.TryGetProperty("ok", out var okp) && okp.ValueKind == JsonValueKind.True;
+            if (!ok)
+            {
+                string err = r.TryGetProperty("error", out var ep) ? (ep.GetString() ?? "ERROR") : "ERROR";
+                return new LoyaltyOrderAwardResult(false, 0, 0, 0, 0, "Bronze", 0, null, null, null, null, err);
+            }
+
+            bool isDuplicate = r.TryGetProperty("duplicate", out var dup) && dup.ValueKind == JsonValueKind.True;
+            bool isRedeemOnly = r.TryGetProperty("redeem_only", out var rop) && rop.ValueKind == JsonValueKind.True;
+
+            int newPoints = r.TryGetProperty("new_points", out var np) ? np.GetInt32() : 0;
+            int newStamps = r.TryGetProperty("new_stamps", out var ns) ? ns.GetInt32() : 0;
+            string tier = r.TryGetProperty("tier", out var tp) ? (tp.GetString() ?? "Bronze") : "Bronze";
+
+            // Immediately remove redeemed reward from local 0ms cache so it cannot appear available on a quick re-scan!
+            if (redeemedRewardId.HasValue && _cacheRewardsByCustomerId.TryGetValue(customerId, out var cachedRewards))
+            {
+                cachedRewards.RemoveAll(rw => rw.Id == redeemedRewardId.Value);
+            }
+
+            // Refresh cached customer points/stamps immediately so next scan is 100% fresh!
+            if (!isDuplicate && !isRedeemOnly)
+            {
+                foreach (var cached in _cacheByCardCode.Values.Where(c => c.Id == customerId))
+                {
+                    cached.Points = newPoints;
+                    cached.Stamps = newStamps;
+                    cached.Tier = tier;
+                    cached.TotalVisits += 1;
+                    cached.TotalSpent = Math.Round(cached.TotalSpent + Math.Max(0, orderTotal), 2);
+                }
+            }
+
+            return new LoyaltyOrderAwardResult(
+                Ok: true,
+                PointsEarned: r.TryGetProperty("points_earned", out var pe) ? pe.GetInt32() : 0,
+                StampsEarned: r.TryGetProperty("stamps_earned", out var se) ? se.GetInt32() : 0,
+                NewPoints: newPoints,
+                NewStamps: newStamps,
+                Tier: tier,
+                UnlockedCount: r.TryGetProperty("unlocked_count", out var uc) ? uc.GetInt32() : 0,
+                UnlockedTitle: r.TryGetProperty("unlocked_title", out var ut) && ut.ValueKind == JsonValueKind.String ? ut.GetString() : null,
+                RedeemedTitle: r.TryGetProperty("redeemed_title", out var rt) && rt.ValueKind == JsonValueKind.String ? rt.GetString() : null,
+                NotificationTitle: r.TryGetProperty("notification_title", out var ntp) ? ntp.GetString() : null,
+                NotificationBody: r.TryGetProperty("notification_body", out var nbp) ? nbp.GetString() : null);
+        }
+
+        /// <summary>
+        /// Persists the loyalty award / gift redemption to SQLite FIRST (never lost if Wi-Fi drops),
+        /// then attempts immediate delivery to roma-pos-api with idempotency protection.
+        /// </summary>
+        public async Task<LoyaltyOrderAwardResult> EnqueueAndProcessOrderAwardAsync(
+            string idempotencyKey,
+            long customerId,
+            string customerName,
+            double orderTotal,
+            long orderId,
+            int tableNumber,
+            string cashierName,
+            long? redeemedRewardId = null,
+            IEnumerable<OrderItem>? purchasedItems = null,
+            DateTimeOffset? scannedAt = null,
+            string? visitNote = null,
+            bool redeemOnly = false,
+            CancellationToken ct = default)
+        {
+            var (itemsSnapshot, itemsSummary) = BuildOrderItemsSnapshot(purchasedItems);
+            string scannedIso = (scannedAt ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("o", CultureInfo.InvariantCulture);
+
+            var rec = new PendingLoyaltyAwardRecord
+            {
+                IdempotencyKey = idempotencyKey,
+                CustomerId = customerId,
+                CustomerName = customerName ?? string.Empty,
+                OrderTotal = Math.Round(Math.Max(0, orderTotal), 2),
+                OrderId = orderId,
+                TableNumber = tableNumber,
+                CashierName = string.IsNullOrWhiteSpace(cashierName) ? "كاشير" : cashierName.Trim(),
+                RedeemedRewardId = redeemedRewardId,
+                ItemsJson = JsonSerializer.Serialize(itemsSnapshot),
+                ItemsSummary = itemsSummary,
+                ScannedAtIso = scannedIso,
+                VisitNote = visitNote,
+                RedeemOnly = redeemOnly
+            };
+
+            try
+            {
+                DataAccess.DatabaseHelper.EnqueuePendingLoyaltyAward(rec);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"EnqueuePendingLoyaltyAward error: {ex.Message}");
+            }
+
+            if (!IsConfigured())
+            {
+                return new LoyaltyOrderAwardResult(false, 0, 0, 0, 0, "Bronze", 0, null, null, null, null, "محفوظة محلياً بانتظار الاتصال بالسحابة.");
+            }
+
+            var res = await AwardLoyaltyForOrderAsync(
+                customerId,
+                orderTotal,
+                orderId,
+                tableNumber,
+                rec.CashierName,
+                redeemedRewardId,
+                purchasedItems,
+                scannedAt,
+                visitNote,
+                idempotencyKey,
+                redeemOnly,
+                ct).ConfigureAwait(false);
+
+            if (res.Ok)
+            {
+                try
+                {
+                    var matching = DataAccess.DatabaseHelper.GetPendingLoyaltyAwards(100)
+                        .FirstOrDefault(p => string.Equals(p.IdempotencyKey, idempotencyKey, StringComparison.Ordinal));
+                    if (matching != null)
+                    {
+                        DataAccess.DatabaseHelper.DeletePendingLoyaltyAward(matching.Id);
+                    }
+                }
+                catch { }
+            }
+
+            return res;
+        }
+
+        /// <summary>
+        /// Flushes any locally queued offline loyalty awards or paid-off debt points to Supabase.
+        /// Uses idempotency keys so retries can never double-award points or double-redeem gifts.
+        /// </summary>
+        public async Task<int> ProcessPendingAwardsQueueAsync(CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return 0;
+            if (!await _queueFlushLock.WaitAsync(0, ct).ConfigureAwait(false)) return 0;
+
+            int processed = 0;
+            try
+            {
+                var pending = DataAccess.DatabaseHelper.GetPendingLoyaltyAwards(50);
+                foreach (var rec in pending)
+                {
+                    if (ct.IsCancellationRequested) break;
+
+                    try
+                    {
+                        List<OrderItem> items = new();
+                        if (!string.IsNullOrWhiteSpace(rec.ItemsJson) && rec.ItemsJson != "[]")
+                        {
+                            var snap = JsonSerializer.Deserialize<List<LoyaltyPurchasedItem>>(rec.ItemsJson, JsonOptions);
+                            if (snap != null)
+                            {
+                                items = snap.Select((s, idx) => new OrderItem
+                                {
+                                    ProductId = idx + 1,
+                                    NameAr = s.Name,
+                                    SelectedSize = s.Size,
+                                    Quantity = s.Quantity,
+                                    Price = s.UnitPrice
+                                }).ToList();
+                            }
+                        }
+
+                        DateTimeOffset? scannedAt = DateTimeOffset.TryParse(
+                            rec.ScannedAtIso,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.RoundtripKind,
+                            out var dt) ? dt : null;
+
+                        var res = await AwardLoyaltyForOrderAsync(
+                            rec.CustomerId,
+                            rec.OrderTotal,
+                            rec.OrderId,
+                            rec.TableNumber,
+                            rec.CashierName,
+                            rec.RedeemedRewardId,
+                            items,
+                            scannedAt,
+                            rec.VisitNote,
+                            rec.IdempotencyKey,
+                            rec.RedeemOnly,
+                            ct).ConfigureAwait(false);
+
+                        if (res.Ok)
+                        {
+                            DataAccess.DatabaseHelper.DeletePendingLoyaltyAward(rec.Id);
+                            if (!rec.RedeemOnly) processed++;
+                        }
+                        else
+                        {
+                            DataAccess.DatabaseHelper.RecordPendingLoyaltyAwardFailure(rec.Id, res.ErrorMessage);
+                            break; // Stop burst if gateway temporarily unreachable
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        DataAccess.DatabaseHelper.RecordPendingLoyaltyAwardFailure(rec.Id, ex.Message);
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                _queueFlushLock.Release();
+            }
+
+            return processed;
+        }
+
+        public async Task<(bool Ok, int PushSent, string Message)> SendNotificationAsync(
+            long? customerId,
+            string title,
+            string body,
+            string notifType = "Offer",
+            CancellationToken ct = default)
+        {
+            if (!IsConfigured() || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(body))
+            {
+                return (false, 0, "يرجى إدخال عنوان ونص الإشعار والتأكد من تفعيل مفتاح السحابة الأمني.");
+            }
+
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "send_notification",
+                customer_id = customerId,
+                title = title.Trim(),
+                body = body.Trim(),
+                notif_type = notifType
+            }, ct).ConfigureAwait(false);
+
+            if (doc == null || !doc.RootElement.TryGetProperty("ok", out var okp) || okp.ValueKind != JsonValueKind.True)
+            {
+                return (false, 0, "تعذر إرسال الإشعار عبر بوابة السحابة.");
+            }
+
+            int sent = doc.RootElement.TryGetProperty("push_sent", out var ps) ? ps.GetInt32() : 0;
+            return (true, sent, sent > 0
+                ? $"تم إرسال الإشعار بنجاح (وصل فوراً عبر Push إلى {sent} جهاز + صندوق التطبيق)!"
+                : "تم إرسال الإشعار إلى صندوق تطبيق الزبائن بنجاح!");
+        }
+
+        public async Task<(int BirthdayCount, int InactiveRemindedCount)> RunAutomatedRemindersAsync(bool sendInactivityReminders, CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return (0, 0);
+
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "run_reminders",
+                send_inactivity = sendInactivityReminders
+            }, ct).ConfigureAwait(false);
+
+            if (doc == null) return (0, 0);
+            int bdays = doc.RootElement.TryGetProperty("birthday_count", out var bc) ? bc.GetInt32() : 0;
+            int inactive = doc.RootElement.TryGetProperty("inactive_count", out var ic) ? ic.GetInt32() : 0;
+            return (bdays, inactive);
+        }
+    }
+}

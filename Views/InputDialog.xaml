@@ -1,0 +1,40 @@
+<Window x:Class="DoubleShoter.Views.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:DoubleShoter.Views"
+        mc:Ignorable="d"
+        Title="إدخال قيمة" 
+        SizeToContent="Height" Width="460"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        FlowDirection="RightToLeft"
+        Background="{StaticResource CoffeeCreamBrush}"
+        BorderThickness="2" BorderBrush="{StaticResource CoffeeDeepBrush}">
+    
+    <Grid Margin="22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/> <!-- Title / Prompt -->
+            <RowDefinition Height="Auto"/> <!-- Text Box -->
+            <RowDefinition Height="Auto"/> <!-- Buttons -->
+        </Grid.RowDefinitions>
+
+        <!-- Prompt Text -->
+        <TextBlock Grid.Row="0" x:Name="PromptLabel" Text="أدخل القيمة المطلوبة:" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeDarkTextBrush}" TextWrapping="Wrap" LineHeight="23" Margin="0,0,0,15"/>
+
+        <!-- Input Box -->
+        <TextBox Grid.Row="1" x:Name="InputTextBox" Height="50" FontSize="17" FontWeight="Bold" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="12,6" Background="White" BorderBrush="{StaticResource CoffeeWarmBrush}" BorderThickness="2" Margin="0,0,0,20"/>
+
+        <!-- Action Buttons -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="تأكيد" Style="{StaticResource TouchButtonStyle}" Height="48" Background="{StaticResource SuccessBrush}" Click="Confirm_Click" Margin="0,0,6,0"/>
+            <Button Grid.Column="1" Content="إلغاء" Style="{StaticResource TouchButtonStyle}" Height="48" Background="{StaticResource CoffeeWarmBrush}" Click="Cancel_Click" Margin="6,0,0,0"/>
+        </Grid>
+    </Grid>
+</Window>

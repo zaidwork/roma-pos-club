@@ -1,0 +1,130 @@
+// ROMA Club Customer PWA Service Worker v4.3 (0ms Static Cache + Offline Barcode + Real Web Push)
+const CACHE_NAME = 'roma-club-v4.3';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png', '/logo.png'];
+const APP_URL = 'https://romaclub.netlify.app/';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname === '/sw.js') return;
+
+  // Cache-first for Vite hashed assets & static brand images (0ms repeat open + saves Netlify bandwidth!)
+  const isStaticAsset =
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.woff2');
+
+  if (isStaticAsset) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone).catch(() => {}));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first with offline fallback for HTML / manifest
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone).catch(() => {}));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.headers.get('accept')?.includes('text/html')) {
+          return (await caches.match('/index.html')) || Response.error();
+        }
+        return Response.error();
+      })
+  );
+});
+
+// Real Web Push Handler (delivers notifications even when screen is locked + refreshes open app immediately!)
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'ROMA Cafe ☕',
+    body: 'لديك تحديث جديد في بطاقة ROMA Club!',
+    url: APP_URL,
+    icon: '/icon.png',
+    badge: '/icon.png',
+    tag: 'roma-club',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = { ...data, ...parsed };
+    } catch {
+      data.body = event.data.text() || data.body;
+    }
+  }
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(data.title, {
+        body: data.body,
+        icon: data.icon || '/icon.png',
+        badge: data.badge || '/icon.png',
+        tag: data.tag || 'roma-club',
+        renotify: true,
+        dir: 'rtl',
+        lang: 'ar',
+        vibrate: [150, 80, 150],
+        data: { url: data.url || APP_URL },
+      }),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'ROMA_PUSH_RECEIVED', payload: data });
+        }
+      }),
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || APP_URL;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'ROMA_PUSH_RECEIVED' });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});

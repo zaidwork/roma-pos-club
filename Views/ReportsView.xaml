@@ -1,0 +1,970 @@
+<UserControl x:Class="DoubleShoter.Views.ReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:DoubleShoter.Views"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             mc:Ignorable="d" 
+             d:DesignHeight="700" d:DesignWidth="1000">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- Page Title -->
+            <RowDefinition Height="Auto" /> <!-- Date Pickers Row -->
+            <RowDefinition Height="Auto" /> <!-- Sales Summary Cards -->
+            <RowDefinition Height="*" />    <!-- Report Details (Split list and chart) -->
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <TextBlock Grid.Row="0" Text="تقارير المبيعات وجرد الحسابات" FontSize="24" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,15"/>
+
+        <!-- Date Range Filter Row -->
+        <Border Grid.Row="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="15,10" Margin="0,0,0,20" BorderThickness="0">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- From Date -->
+                <StackPanel Orientation="Horizontal" Margin="0,5,20,5" VerticalAlignment="Center">
+                    <TextBlock Text="من تاريخ:" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <DatePicker SelectedDate="{Binding FromDate, UpdateSourceTrigger=PropertyChanged}" Width="150" Height="38" VerticalContentAlignment="Center"/>
+                </StackPanel>
+
+                <!-- To Date -->
+                <StackPanel Orientation="Horizontal" Margin="0,5,20,5" VerticalAlignment="Center">
+                    <TextBlock Text="إلى تاريخ:" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <DatePicker SelectedDate="{Binding ToDate, UpdateSourceTrigger=PropertyChanged}" Width="150" Height="38" VerticalContentAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Refresh Button -->
+                <Button Style="{StaticResource TouchButtonStyle}" Width="140" Height="40" Margin="0,5,20,5" VerticalAlignment="Center"
+                        Command="{Binding RefreshReportCommand}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="Refresh" Width="16" Height="16" Margin="0,0,5,0" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="تحديث التقرير" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Export Sales Button -->
+                <Button Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeWarmBrush}" Width="150" Height="40" Margin="0,5,10,5" VerticalAlignment="Center"
+                        Command="{Binding ExportSalesReportCommand}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="FileExport" Width="16" Height="16" Margin="0,0,5,0" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="تصدير المبيعات" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Export Inventory Button -->
+                <Button Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeWarmBrush}" Width="150" Height="40" Margin="0,5,0,5" VerticalAlignment="Center"
+                        Command="{Binding ExportInventoryReportCommand}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="Warehouse" Width="16" Height="16" Margin="0,0,5,0" Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="جرد المستودع" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </Border>
+
+        <!-- Summary Cards Row -->
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,20">
+            <Grid MinWidth="1050" Margin="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Total Sales -->
+                <Border Grid.Column="0" Background="{StaticResource CoffeeDeepBrush}" CornerRadius="12" Margin="0,0,10,0" Padding="18" ClipToBounds="True">
+                    <Grid>
+                        <!-- Background Circular Shapes -->
+                        <Ellipse Width="110" Height="110" Fill="White" Opacity="0.05" Margin="-45,-45,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <Ellipse Width="70" Height="70" Fill="White" Opacity="0.03" Margin="0,0,-25,-25" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="إجمالي المبيعات" FontSize="13" Foreground="{StaticResource CoffeeLightTextBrush}" Opacity="0.85"/>
+                                <TextBlock Text="{Binding TotalSales, StringFormat={}{0:F2} ₪}" FontSize="22" FontWeight="Black" Foreground="White" Margin="0,6,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="ArrowUpBold" Width="14" Height="14" Foreground="#81C784" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBlock Text="معدل نمو إيجابي اليوم" FontSize="10" Foreground="#A5D6A7" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Ellipse Width="46" Height="46" Fill="White" Opacity="0.12"/>
+                                <materialDesign:PackIcon Kind="CashMultiple" Width="22" Height="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Cash Sales -->
+                <Border Grid.Column="1" Background="{StaticResource SuccessBrush}" CornerRadius="12" Margin="10,0,10,0" Padding="18" ClipToBounds="True">
+                    <Grid>
+                        <!-- Background Circular Shapes -->
+                        <Ellipse Width="110" Height="110" Fill="White" Opacity="0.05" Margin="-45,-45,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <Ellipse Width="70" Height="70" Fill="White" Opacity="0.03" Margin="0,0,-25,-25" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="مبيعات نقدية (Cash)" FontSize="13" Foreground="White" Opacity="0.85"/>
+                                <TextBlock Text="{Binding CashSales, StringFormat={}{0:F2} ₪}" FontSize="22" FontWeight="Black" Foreground="White" Margin="0,6,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="ArrowUpBold" Width="14" Height="14" Foreground="White" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBlock Text="مبيعات الصندوق المباشرة" FontSize="10" Foreground="White" Opacity="0.9" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Ellipse Width="46" Height="46" Fill="White" Opacity="0.15"/>
+                                <materialDesign:PackIcon Kind="Wallet" Width="22" Height="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Card Sales -->
+                <Border Grid.Column="2" Background="{StaticResource CoffeeWarmBrush}" CornerRadius="12" Margin="10,0,10,0" Padding="18" ClipToBounds="True">
+                    <Grid>
+                        <!-- Background Circular Shapes -->
+                        <Ellipse Width="110" Height="110" Fill="White" Opacity="0.05" Margin="-45,-45,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <Ellipse Width="70" Height="70" Fill="White" Opacity="0.03" Margin="0,0,-25,-25" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="مبيعات بطاقة (Card)" FontSize="13" Foreground="White" Opacity="0.85"/>
+                                <TextBlock Text="{Binding CardSales, StringFormat={}{0:F2} ₪}" FontSize="22" FontWeight="Black" Foreground="White" Margin="0,6,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="CreditCardCheckOutline" Width="14" Height="14" Foreground="White" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBlock Text="المدفوعات الإلكترونية" FontSize="10" Foreground="White" Opacity="0.9" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Ellipse Width="46" Height="46" Fill="White" Opacity="0.15"/>
+                                <materialDesign:PackIcon Kind="CreditCard" Width="22" Height="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Debt Sales -->
+                <Border Grid.Column="3" Background="#8E1E2D" CornerRadius="12" Margin="10,0,10,0" Padding="18" ClipToBounds="True">
+                    <Grid>
+                        <Ellipse Width="110" Height="110" Fill="White" Opacity="0.05" Margin="-45,-45,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <Ellipse Width="70" Height="70" Fill="White" Opacity="0.03" Margin="0,0,-25,-25" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="مبيعات آجل / ديون (Debt)" FontSize="13" Foreground="White" Opacity="0.85"/>
+                                <TextBlock Text="{Binding DebtSales, StringFormat={}{0:F2} ₪}" FontSize="22" FontWeight="Black" Foreground="White" Margin="0,6,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="AccountClockOutline" Width="14" Height="14" Foreground="White" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBlock Text="فواتير مسجلة على الذمم" FontSize="10" Foreground="White" Opacity="0.9" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Ellipse Width="46" Height="46" Fill="White" Opacity="0.15"/>
+                                <materialDesign:PackIcon Kind="BookAccount" Width="22" Height="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Orders Count -->
+                <Border Grid.Column="4" Background="{StaticResource CoffeeLightTanBrush}" CornerRadius="12" Margin="10,0,0,0" Padding="18" ClipToBounds="True">
+                    <Grid>
+                        <!-- Background Circular Shapes -->
+                        <Ellipse Width="110" Height="110" Fill="{StaticResource CoffeeDeepBrush}" Opacity="0.04" Margin="-45,-45,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <Ellipse Width="70" Height="70" Fill="{StaticResource CoffeeDeepBrush}" Opacity="0.03" Margin="0,0,-25,-25" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="عدد الطلبات المنجزة" FontSize="13" Foreground="{StaticResource CoffeeDarkTextBrush}" Opacity="0.85"/>
+                                <TextBlock Text="{Binding TotalOrdersCount}" FontSize="22" FontWeight="Black" Foreground="{StaticResource CoffeeDarkTextBrush}" Margin="0,6,0,4"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="TrendingUp" Width="14" Height="14" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBlock Text="نشاط طلبات مرتفع" FontSize="10" Foreground="{StaticResource CoffeeDeepBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                <Ellipse Width="46" Height="46" Fill="{StaticResource CoffeeDeepBrush}" Opacity="0.08"/>
+                                <materialDesign:PackIcon Kind="Receipt" Width="22" Height="22" Foreground="{StaticResource CoffeeDeepBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Detailed Breakdown Tabs -->
+        <TabControl Grid.Row="3" Background="Transparent" BorderThickness="0">
+
+            <!-- TAB 1: PRODUCT SALES -->
+            <TabItem Header="📈 تحليل المنتجات والمبيعات">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- Left: Top Sales List -->
+                    <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" Margin="0,0,10,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="أكثر 10 منتجات مبيعاً من حيث الإيرادات" FontSize="16" FontWeight="Bold" Margin="0,0,0,15" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding ItemSales}" 
+                                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                      SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                                      Background="Transparent" BorderThickness="0" RowHeight="44"
+                                      VerticalScrollBarVisibility="Auto"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="المنتج" Binding="{Binding ProductNameAr}" Width="*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Padding" Value="8,0"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="الكمية المباعة" Binding="{Binding QuantitySold}" Width="110">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDeepBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="إجمالي المبيعات" Binding="{Binding TotalRevenue, StringFormat={}{0:F2} ₪}" Width="120">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Black"/>
+                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Right: Bar Chart for Top 5 -->
+                    <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" Margin="10,0,0,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="مخطط مبيعات أعلى 5 منتجات" FontSize="16" FontWeight="Bold" Margin="0,0,0,15" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ChartItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Foreground="{StaticResource CoffeeDeepBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percentage}" Height="16" Margin="6,0"
+                                                             Foreground="{StaticResource CoffeeWarmBrush}" Background="{StaticResource CoffeeCreamBrush}" BorderThickness="0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding DisplayValue}" FontSize="11"
+                                                           Foreground="{StaticResource CoffeeDarkTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 2: SHIFT REPORTS -->
+            <TabItem Header="🕒 تقارير ورديات الموظفين">
+                <Grid Margin="0,15,0,0">
+                    <Border Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="سجل ورديات الموظفين وإحصائيات المدة والمبيعات" FontSize="16" FontWeight="Bold" Margin="0,0,0,15" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding ShiftReports}"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                      SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                                      Background="Transparent" BorderThickness="0" RowHeight="46"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="الموظف" Binding="{Binding CashierName}" Width="1.5*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Padding" Value="8,0"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    
+                                    <DataGridTemplateColumn Header="الحالة" Width="0.8*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="مغلقة"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Open">
+                                                                    <Setter Property="Text" Value="نشطة"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTextColumn Header="بداية الوردية" Binding="{Binding StartTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="1.5*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="مدة العمل" Binding="{Binding DurationDisplay}" Width="1.5*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="السيولة البدائية" Binding="{Binding StartingCash, StringFormat={}{0:F1} ₪}" Width="1*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="كاش" Binding="{Binding CashSales, StringFormat={}{0:F1} ₪}" Width="1*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="بطاقة" Binding="{Binding CardSales, StringFormat={}{0:F1} ₪}" Width="1*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="المصاريف" Binding="{Binding TotalExpenses, StringFormat={}{0:F1} ₪}" Width="0.9*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="Foreground" Value="{StaticResource AlertBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="المتوقع" Binding="{Binding ExpectedEndingCash, StringFormat={}{0:F1} ₪}" Width="1*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTemplateColumn Header="الفعلي" Width="1*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding EndingCash, StringFormat={}{0:F1} ₪}"/>
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EndingCash}" Value="{x:Null}">
+                                                                    <Setter Property="Text" Value="قيد العمل"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="الفارق" Width="1*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding Discrepancy, StringFormat={}{0:F1} ₪}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Discrepancy}" Value="{x:Null}">
+                                                                    <Setter Property="Text" Value="-"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDiscrepancyNegative}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource AlertBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="حذف" Width="50">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Height="28" Width="30" Padding="0" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource AlertBrush}"
+                                                        Command="{Binding DataContext.DeleteShiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" ToolTip="حذف هذه الوردية" HorizontalAlignment="Center">
+                                                    <materialDesign:PackIcon Kind="Delete" Width="14" Height="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 3: EMPLOYEE TRACKING -->
+            <TabItem Header="👥 تتبع الموظفين">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="240"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Employee List -->
+                    <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="15" Margin="0,0,10,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="قائمة الموظفين" FontSize="15" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding CashierGroups}" SelectedItem="{Binding SelectedCashierGroup}"
+                                     BorderThickness="0" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="10,8" CornerRadius="8" Margin="0,2">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <materialDesign:PackIcon Grid.Column="0" Kind="{Binding HeaderIconKind}" Foreground="{Binding HeaderIconColor}" Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding CashierName}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource CoffeeDarkTextBrush}"/>
+                                                    <TextBlock Text="{Binding StatusDisplay}" FontSize="10" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="border" Background="Transparent" CornerRadius="8">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="border" Property="Background" Value="{StaticResource CoffeeCreamBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="border" Property="Background" Value="#F5EBE0"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Employee Details -->
+                    <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Header with delete button -->
+                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding SelectedCashierGroup.CashierName, StringFormat={}سجل: {0}}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                                    <TextBlock Text="{Binding SelectedCashierGroup.ShiftsCount, StringFormat={}إجمالي الورديات: {0}}" FontSize="13" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource AlertBrush}"
+                                        Padding="12,0" Height="38" VerticalAlignment="Top"
+                                        Command="{Binding DeleteAllShiftsForCashierCommand}"
+                                        CommandParameter="{Binding SelectedCashierGroup}"
+                                        ToolTip="حذف كافة ورديات هذا الموظف">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <materialDesign:PackIcon Kind="DeleteSweep" Width="16" Height="16" Margin="0,0,5,0" Foreground="White" VerticalAlignment="Center"/>
+                                        <TextBlock Text="حذف كل السجلات" Foreground="White" FontSize="13" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <!-- Summary Cards -->
+                            <Grid Grid.Row="1" Margin="0,0,0,15">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{StaticResource CoffeeDeepBrush}" CornerRadius="10" Padding="12" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock Text="إجمالي المبيعات" FontSize="11" Foreground="{StaticResource CoffeeLightTextBrush}" Opacity="0.8"/>
+                                        <TextBlock Text="{Binding SelectedCashierGroup.TotalSales, StringFormat={}{0:F1} ₪}" FontSize="16" FontWeight="Black" Foreground="White" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Background="{StaticResource SuccessBrush}" CornerRadius="10" Padding="12" Margin="8,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock Text="عدد الورديات" FontSize="11" Foreground="White" Opacity="0.8"/>
+                                        <TextBlock Text="{Binding SelectedCashierGroup.ShiftsCount}" FontSize="16" FontWeight="Black" Foreground="White" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{StaticResource CoffeeWarmBrush}" CornerRadius="10" Padding="12" Margin="8,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="حالة الوردية" FontSize="11" Foreground="White" Opacity="0.8"/>
+                                        <TextBlock Text="{Binding SelectedCashierGroup.StatusDisplay}" FontSize="12" FontWeight="Bold" Foreground="White" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Evaluation Section -->
+                            <Border Grid.Row="2" Background="{StaticResource CoffeeCreamBrush}" CornerRadius="10" Padding="15" Margin="0,0,0,15" BorderThickness="0"
+                                    Visibility="{Binding IsCashierSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <StackPanel Grid.Column="0" Margin="0,0,15,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <materialDesign:PackIcon Kind="Star" Width="16" Height="16" Foreground="#FFC107" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                            <TextBlock Text="تقييم الموظف (1 - 5)" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Slider Grid.Column="0" Minimum="1" Maximum="5" TickFrequency="0.5" IsSnapToTickEnabled="True" 
+                                                    Value="{Binding CashierRating, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding CashierRating, StringFormat={}{0:F1}}" FontSize="15" FontWeight="Black" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Margin="0,0,15,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <materialDesign:PackIcon Kind="NoteTextOutline" Width="16" Height="16" Foreground="{StaticResource CoffeeWarmBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                            <TextBlock Text="ملاحظات أداء الموظف والتقييم" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBox Text="{Binding CashierEvaluationNotes, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center" Padding="5,0"/>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeDeepBrush}"
+                                            Command="{Binding SaveCashierEvaluationCommand}" Height="40" Padding="15,0" VerticalAlignment="Bottom">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <materialDesign:PackIcon Kind="ContentSave" Width="16" Height="16" Margin="0,0,5,0" Foreground="White" VerticalAlignment="Center"/>
+                                            <TextBlock Text="حفظ التقييم" Foreground="White" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Shifts list -->
+                            <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedCashierGroup.Shifts}"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                      SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                                      Background="Transparent" BorderThickness="0" RowHeight="44"
+                                      VerticalScrollBarVisibility="Auto"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="تاريخ البدء" Binding="{Binding StartTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="1.8*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="المدة" Binding="{Binding DurationDisplay}" Width="1.6*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="مبيعات كاش" Binding="{Binding CashSales, StringFormat={}{0:F1} ₪}" Width="1.2*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="مبيعات بطاقة" Binding="{Binding CardSales, StringFormat={}{0:F1} ₪}" Width="1.2*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTemplateColumn Header="الفارق" Width="1.2*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding Discrepancy, StringFormat={}{0:F1} ₪}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Discrepancy}" Value="{x:Null}">
+                                                                    <Setter Property="Text" Value="قيد العمل"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDiscrepancyNegative}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource AlertBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="إجراءات" Width="55">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Height="28" Width="30" Padding="0" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource AlertBrush}"
+                                                        Command="{Binding DataContext.DeleteShiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" ToolTip="حذف هذه الوردية" HorizontalAlignment="Center">
+                                                    <materialDesign:PackIcon Kind="Delete" Width="14" Height="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 4: DAILY / HOURLY SALES -->
+            <TabItem Header="📅 تحليل الأوقات والأيام">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Hourly Sales -->
+                    <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" Margin="0,0,10,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="المبيعات حسب الساعة (أوقات الذروة)" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding HourlySales}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="60"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="70"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding HourLabel}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                                                <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percentage}" Height="16" Margin="6,0"
+                                                             Foreground="{StaticResource CoffeeWarmBrush}" Background="{StaticResource CoffeeCreamBrush}" BorderThickness="0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding TotalRevenue, StringFormat={}{0:F0} ₪}" FontSize="11"
+                                                           Foreground="{StaticResource CoffeeDarkTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+
+                    <!-- Daily Sales -->
+                    <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" Margin="10,0,0,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="المبيعات اليومية (اتجاه المبيعات)" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding DailySales}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="55"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="80"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding DateLabel}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                                                <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percentage}" Height="16" Margin="6,0"
+                                                             Foreground="{StaticResource SuccessBrush}" Background="{StaticResource CoffeeCreamBrush}" BorderThickness="0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding TotalSales, StringFormat={}{0:F1} ₪}" FontSize="11"
+                                                           Foreground="{StaticResource CoffeeDarkTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 5: AUDIT LOG -->
+            <TabItem Header="🔎 سجل التدقيق والحركات">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="210"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Users Filter -->
+                    <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="15" Margin="0,0,10,0" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="تصفية حسب الموظف" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding AuditUsers}" SelectedItem="{Binding SelectedAuditUser}"
+                                     BorderThickness="0" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="8,6" CornerRadius="6" Margin="0,2">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="{Binding HeaderIconKind}" Foreground="{Binding HeaderIconColor}" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Username}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource CoffeeDarkTextBrush}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding StatusDisplay}" FontSize="10" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="border" Background="Transparent" CornerRadius="6">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="border" Property="Background" Value="{StaticResource CoffeeCreamBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="border" Property="Background" Value="#F5EBE0"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Log List -->
+                    <Border Grid.Column="1" Background="{StaticResource WhiteBrush}" CornerRadius="12" Padding="20" BorderThickness="0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="سجل الحركات والإجراءات" FontSize="16" FontWeight="Bold" Margin="0,0,0,10" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                            <Border Grid.Row="1" Background="{StaticResource CoffeeLightTanBrush}" CornerRadius="8" Padding="10,0" Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <materialDesign:PackIcon Grid.Column="0" Kind="Magnify" Width="20" Height="20" Foreground="{StaticResource CoffeeWarmBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox Grid.Column="1" Text="{Binding AuditSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                             Height="40" VerticalContentAlignment="Center" BorderThickness="0" Background="Transparent"
+                                             Tag="ابحث بالموظف، الإجراء، أو التفاصيل..."/>
+                                </Grid>
+                            </Border>
+                            <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredAuditLogs}"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                                      SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                                      Background="Transparent" BorderThickness="0" RowHeight="44"
+                                      VerticalScrollBarVisibility="Auto"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding Timestamp, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="155">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="الموظف" Binding="{Binding Username}" Width="110">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDeepBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="الإجراء" Binding="{Binding Action}" Width="130">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Padding" Value="8,0"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeWarmBrush}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
+                                    <DataGridTextColumn Header="التفاصيل" Binding="{Binding Details}" Width="*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Padding" Value="10,0"/>
+                                                <Setter Property="Foreground" Value="{StaticResource CoffeeDarkTextBrush}"/>
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+        </TabControl>
+    </Grid>
+</UserControl>

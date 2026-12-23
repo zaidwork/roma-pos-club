@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Cairo', 'Tajawal', 'Segoe UI', sans-serif;
+    background-color: #140308;
+    color: #FAF5EE;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #140308;
+    color: #FAF5EE;
+    overflow-x: hidden;
+  }
+
+  /* Prevent iOS Safari zoom-in on form focus while preserving clean aesthetics */
+  input, select, textarea {
+    font-size: 16px;
+  }
+}
+
+.roma-bg-shell {
+  background:
+    radial-gradient(circle at 85% -5%, rgba(230, 196, 159, 0.14), transparent 42%),
+    radial-gradient(circle at 12% 35%, rgba(128, 32, 54, 0.22), transparent 48%),
+    linear-gradient(180deg, #21060D 0%, #140308 55%, #0E0205 100%);
+}
+
+.roma-card-shimmer {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(230, 196, 159, 0.25), transparent 50%),
+    radial-gradient(circle at 10% 95%, rgba(155, 45, 68, 0.28), transparent 52%),
+    linear-gradient(135deg, #42101F 0%, #26060F 54%, #160308 100%);
+}
+
+.roma-glass {
+  background: rgba(34, 7, 15, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}

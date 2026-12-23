@@ -1,0 +1,469 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DoubleShoter.Models
+{
+    public sealed class LoyaltySettings
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; } = 1;
+
+        [JsonPropertyName("mode")]
+        public string Mode { get; set; } = "Points"; // Points, Stamps, Both
+
+        [JsonPropertyName("currency_unit")]
+        public double CurrencyUnit { get; set; } = 1.0;
+
+        [JsonPropertyName("points_per_currency")]
+        public double PointsPerCurrency { get; set; } = 1.0;
+
+        [JsonPropertyName("points_target")]
+        public int PointsTarget { get; set; } = 100;
+
+        [JsonPropertyName("stamp_min_order")]
+        public double StampMinOrder { get; set; } = 10.0;
+
+        [JsonPropertyName("stamps_target")]
+        public int StampsTarget { get; set; } = 7;
+
+        [JsonPropertyName("auto_reward_type")]
+        public string AutoRewardType { get; set; } = "FreeDrink"; // FreeDrink, PercentDiscount, FixedDiscount, CustomGift
+
+        [JsonPropertyName("auto_reward_value")]
+        public double AutoRewardValue { get; set; } = 15.0;
+
+        [JsonPropertyName("auto_reward_title")]
+        public string AutoRewardTitle { get; set; } = "كاسة مجانية من ROMA Cafe";
+
+        [JsonPropertyName("birthday_reward_enabled")]
+        public bool BirthdayRewardEnabled { get; set; } = true;
+
+        [JsonPropertyName("birthday_reward_type")]
+        public string BirthdayRewardType { get; set; } = "FreeDrink";
+
+        [JsonPropertyName("birthday_reward_value")]
+        public double BirthdayRewardValue { get; set; } = 20.0;
+
+        [JsonPropertyName("birthday_reward_title")]
+        public string BirthdayRewardTitle { get; set; } = "هدية عيد ميلادك من ROMA Cafe!";
+
+        [JsonPropertyName("inactivity_reminder_days")]
+        public int InactivityReminderDays { get; set; } = 14;
+
+        [JsonPropertyName("inactivity_reminder_message")]
+        public string InactivityReminderMessage { get; set; } = "اشتقنالك في ROMA Cafe! تفضل زورنا واستمتع بأطيب المشروبات والأجواء.";
+
+        [JsonPropertyName("vapid_public_key")]
+        public string VapidPublicKey { get; set; } = string.Empty;
+    }
+
+    public sealed class LoyaltyCustomer
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("card_code")]
+        public string CardCode { get; set; } = string.Empty;
+
+        [JsonPropertyName("full_name")]
+        public string FullName { get; set; } = string.Empty;
+
+        [JsonPropertyName("phone")]
+        public string Phone { get; set; } = string.Empty;
+
+        [JsonPropertyName("birth_date")]
+        public string? BirthDate { get; set; }
+
+        [JsonPropertyName("points")]
+        public int Points { get; set; }
+
+        [JsonPropertyName("stamps")]
+        public int Stamps { get; set; }
+
+        [JsonPropertyName("total_visits")]
+        public int TotalVisits { get; set; }
+
+        [JsonPropertyName("total_spent")]
+        public double TotalSpent { get; set; }
+
+        [JsonPropertyName("tier")]
+        public string Tier { get; set; } = "Bronze";
+
+        [JsonPropertyName("auto_discount_type")]
+        public string AutoDiscountType { get; set; } = "None"; // None, Percent, Fixed
+
+        [JsonPropertyName("auto_discount_value")]
+        public double AutoDiscountValue { get; set; } = 0.0;
+
+        [JsonPropertyName("last_visit_at")]
+        public DateTimeOffset? LastVisitAt { get; set; }
+
+        [JsonPropertyName("is_active")]
+        public bool IsActive { get; set; } = true;
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
+
+        [JsonIgnore]
+        public string TierArabic => Tier switch
+        {
+            "VIP" => "VIP",
+            "Gold" => "ذهبي",
+            "Silver" => "فضي",
+            _ => "برونزي"
+        };
+
+        [JsonIgnore]
+        public bool HasAutoDiscount =>
+            !string.Equals(AutoDiscountType, "None", StringComparison.OrdinalIgnoreCase) &&
+            AutoDiscountValue > 0.001;
+
+        [JsonIgnore]
+        public string AutoDiscountBadgeText => AutoDiscountType switch
+        {
+            "Percent" when AutoDiscountValue > 0 => $"خصم دائم {AutoDiscountValue:0.##}%",
+            "Fixed" when AutoDiscountValue > 0 => $"خصم دائم {AutoDiscountValue:0.##} ₪",
+            _ => string.Empty
+        };
+
+        [JsonIgnore]
+        public string Initials
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(FullName)) return "R";
+                var parts = FullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2)
+                    return $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant();
+                return parts[0][0].ToString().ToUpperInvariant();
+            }
+        }
+
+        [JsonIgnore]
+        public string LastVisitDisplay => LastVisitAt.HasValue
+            ? LastVisitAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : "لا توجد زيارات بعد";
+
+        [JsonIgnore]
+        public string BirthDateDisplay => string.IsNullOrWhiteSpace(BirthDate) ? "غير محدد" : BirthDate;
+    }
+
+    public sealed class CustomerReward
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("customer_id")]
+        public long CustomerId { get; set; }
+
+        [JsonPropertyName("title")]
+        public string Title { get; set; } = string.Empty;
+
+        [JsonPropertyName("reward_type")]
+        public string RewardType { get; set; } = "FreeDrink";
+
+        [JsonPropertyName("reward_value")]
+        public double RewardValue { get; set; }
+
+        [JsonPropertyName("source")]
+        public string Source { get; set; } = "Manual";
+
+        [JsonPropertyName("notes")]
+        public string Notes { get; set; } = string.Empty;
+
+        [JsonPropertyName("status")]
+        public string Status { get; set; } = "Available"; // Available, Redeemed, Expired, Revoked
+
+        [JsonPropertyName("expires_at")]
+        public DateTimeOffset? ExpiresAt { get; set; }
+
+        [JsonPropertyName("redeemed_at")]
+        public DateTimeOffset? RedeemedAt { get; set; }
+
+        [JsonPropertyName("created_by")]
+        public string CreatedBy { get; set; } = "System";
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
+
+        [JsonIgnore]
+        public bool IsAvailable => string.Equals(Status, "Available", StringComparison.OrdinalIgnoreCase) &&
+                                   (!ExpiresAt.HasValue || ExpiresAt.Value > DateTimeOffset.UtcNow);
+
+        [JsonIgnore]
+        public string TypeDisplay => RewardType switch
+        {
+            "FreeDrink" => RewardValue > 0 ? $"مشروب مجاني (حتى {RewardValue:0.##} ₪)" : "مشروب مجاني",
+            "PercentDiscount" => $"خصم {RewardValue:0.##}%",
+            "FixedDiscount" => $"خصم {RewardValue:0.##} ₪",
+            _ => RewardValue > 0 ? $"هدية خاصة ({RewardValue:0.##} ₪)" : "هدية خاصة"
+        };
+
+        [JsonIgnore]
+        public string StatusDisplay => Status switch
+        {
+            "Available" => "متاحة الآن",
+            "Redeemed" => "تم الاستخدام",
+            "Expired" => "منتهية الصلاحية",
+            "Revoked" => "ملغاة",
+            _ => Status
+        };
+
+        [JsonIgnore]
+        public string SummaryLine => $"{Title} — {TypeDisplay}";
+    }
+
+    public sealed class LoyaltyPurchasedItem
+    {
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+
+        [JsonPropertyName("size")]
+        public string Size { get; set; } = string.Empty;
+
+        [JsonPropertyName("qty")]
+        public int Quantity { get; set; } = 1;
+
+        [JsonPropertyName("price")]
+        public double UnitPrice { get; set; }
+
+        [JsonIgnore]
+        public double LineTotal => Math.Round(UnitPrice * Math.Max(1, Quantity), 2);
+    }
+
+    public sealed class LoyaltyTransaction
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("customer_id")]
+        public long CustomerId { get; set; }
+
+        [JsonPropertyName("tx_type")]
+        public string TxType { get; set; } = string.Empty;
+
+        [JsonPropertyName("points_delta")]
+        public int PointsDelta { get; set; }
+
+        [JsonPropertyName("stamps_delta")]
+        public int StampsDelta { get; set; }
+
+        [JsonPropertyName("order_total")]
+        public double OrderTotal { get; set; }
+
+        [JsonPropertyName("order_id")]
+        public long? OrderId { get; set; }
+
+        [JsonPropertyName("table_number")]
+        public int? TableNumber { get; set; }
+
+        [JsonPropertyName("items_json")]
+        public JsonElement? ItemsJsonElement { get; set; }
+
+        [JsonPropertyName("items_summary")]
+        public string ItemsSummary { get; set; } = string.Empty;
+
+        [JsonPropertyName("scanned_at")]
+        public DateTimeOffset? ScannedAt { get; set; }
+
+        [JsonPropertyName("notes")]
+        public string Notes { get; set; } = string.Empty;
+
+        [JsonPropertyName("created_by")]
+        public string CreatedBy { get; set; } = string.Empty;
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
+
+        /// <summary>
+        /// Allows unit tests or internal callers to set raw JSON string directly alongside Supabase JSONB deserialization.
+        /// </summary>
+        [JsonIgnore]
+        public string ItemsJsonRaw
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(_manualItemsJsonRaw)) return _manualItemsJsonRaw;
+                if (ItemsJsonElement.HasValue && ItemsJsonElement.Value.ValueKind == JsonValueKind.Array)
+                    return ItemsJsonElement.Value.GetRawText();
+                return "[]";
+            }
+            set => _manualItemsJsonRaw = value ?? "[]";
+        }
+        private string? _manualItemsJsonRaw;
+
+        [JsonIgnore]
+        public DateTimeOffset? EffectiveAttendanceTime => ScannedAt ?? CreatedAt;
+
+        [JsonIgnore]
+        public string CreatedAtDisplay => EffectiveAttendanceTime.HasValue
+            ? EffectiveAttendanceTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : string.Empty;
+
+        [JsonIgnore]
+        public string ItemsOrNotesDisplay => !string.IsNullOrWhiteSpace(ItemsSummary)
+            ? $"{Notes} — {ItemsSummary}"
+            : Notes;
+
+        [JsonIgnore]
+        public string TxTypeArabic => TxType switch
+        {
+            "OrderEarn" => "زيارة / طلب",
+            "RewardRedeemed" => "استخدام هدية",
+            "RewardEarned" => "فتح مكافأة",
+            "BirthdayGift" => "هدية ميلاد",
+            "ManualAdjust" => "تعديل يدوي",
+            _ => TxType
+        };
+
+        [JsonIgnore]
+        public string DeltaSummary
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (PointsDelta != 0) parts.Add($"{(PointsDelta > 0 ? "+" : "")}{PointsDelta} نقطة");
+                if (StampsDelta != 0) parts.Add($"{(StampsDelta > 0 ? "+" : "")}{StampsDelta} ختم");
+                if (OrderTotal > 0) parts.Add($"{OrderTotal:F2} ₪");
+                return parts.Count > 0 ? string.Join(" • ", parts) : "—";
+            }
+        }
+    }
+
+    public sealed class LoyaltyNotification
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("customer_id")]
+        public long? CustomerId { get; set; }
+
+        [JsonPropertyName("title")]
+        public string Title { get; set; } = string.Empty;
+
+        [JsonPropertyName("body")]
+        public string Body { get; set; } = string.Empty;
+
+        [JsonPropertyName("notif_type")]
+        public string NotifType { get; set; } = "Offer";
+
+        [JsonPropertyName("is_read")]
+        public bool IsRead { get; set; }
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
+
+        [JsonIgnore]
+        public string? ResolvedCustomerName { get; set; }
+
+        [JsonIgnore]
+        public string ScopeDisplay => CustomerId.HasValue
+            ? (!string.IsNullOrWhiteSpace(ResolvedCustomerName) ? ResolvedCustomerName : $"عضو #{CustomerId.Value}")
+            : "جميع الأعضاء";
+
+        [JsonIgnore]
+        public string CreatedAtDisplay => CreatedAt.HasValue
+            ? CreatedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : string.Empty;
+    }
+
+    public sealed record LoyaltyCustomerDetail(
+        LoyaltyCustomer Customer,
+        LoyaltySettings Settings,
+        List<CustomerReward> Rewards,
+        List<LoyaltyTransaction> Transactions);
+
+    public sealed record LoyaltyEarnCalculation(int PointsEarned, int StampsEarned);
+
+    public sealed record OrderDiscountBreakdown(
+        double ManualDiscount,
+        double AutoDiscount,
+        double RewardDiscount,
+        double TotalDiscount,
+        double NetTotal,
+        string AppliedAutoDiscountCustomerName = "");
+
+    public sealed record CustomerFavoriteItem(
+        string ItemName,
+        int TotalQuantity,
+        int OrderCount,
+        double TotalSpent)
+    {
+        public string SummaryDisplay => $"{ItemName} ({TotalQuantity}×)";
+    }
+
+    public sealed record CustomerConsumptionAnalytics(
+        List<CustomerFavoriteItem> TopItems,
+        string PeakAttendancePeriod,
+        string MostFrequentWeekday,
+        double AverageSpendPerVisit,
+        string FirstVisitDisplay,
+        string LastScanDisplay);
+
+    public sealed record LoyaltyOrderAwardResult(
+        bool Ok,
+        int PointsEarned,
+        int StampsEarned,
+        int NewPoints,
+        int NewStamps,
+        string Tier,
+        int UnlockedCount,
+        string? UnlockedTitle,
+        string? RedeemedTitle,
+        string? NotificationTitle,
+        string? NotificationBody,
+        string? ErrorMessage = null);
+
+    public sealed class OrderLoyaltyAttachment
+    {
+        public LoyaltyCustomer Customer { get; set; } = new();
+        public CustomerReward? SelectedReward { get; set; }
+        public double RewardDiscountAmount { get; set; }
+        public double AutoDiscountAmount { get; set; }
+        public DateTimeOffset ScannedAt { get; set; } = DateTimeOffset.UtcNow;
+
+        public string BannerLine
+        {
+            get
+            {
+                var extras = new List<string>();
+                if (Customer.HasAutoDiscount) extras.Add(Customer.AutoDiscountBadgeText);
+                if (SelectedReward != null) extras.Add($"هدية: {SelectedReward.Title}");
+                string suffix = extras.Count > 0 ? $" • {string.Join(" + ", extras)}" : string.Empty;
+                return $"{Customer.FullName} ({Customer.CardCode}){suffix}";
+            }
+        }
+    }
+
+    public sealed class DeferredDebtLoyaltyEntry
+    {
+        public long CustomerId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string CardCode { get; set; } = string.Empty;
+        public double ShareTotal { get; set; }
+        public int TableNumber { get; set; }
+        public List<OrderItem> Items { get; set; } = new();
+        public string ScannedAtIso { get; set; } = string.Empty;
+    }
+
+    public sealed class PendingLoyaltyAwardRecord
+    {
+        public long Id { get; set; }
+        public string IdempotencyKey { get; set; } = string.Empty;
+        public long CustomerId { get; set; }
+        public string CustomerName { get; set; } = string.Empty;
+        public double OrderTotal { get; set; }
+        public long OrderId { get; set; }
+        public int TableNumber { get; set; }
+        public string CashierName { get; set; } = string.Empty;
+        public long? RedeemedRewardId { get; set; }
+        public string ItemsJson { get; set; } = "[]";
+        public string ItemsSummary { get; set; } = string.Empty;
+        public string ScannedAtIso { get; set; } = string.Empty;
+        public string? VisitNote { get; set; }
+        public bool RedeemOnly { get; set; }
+        public int Attempts { get; set; }
+    }
+}

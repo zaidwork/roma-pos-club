@@ -1,0 +1,16 @@
+<UserControl x:Class="DoubleShoter.Views.CoffeeIllustration"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <!-- Perfectly circular ROMA Cafe logo emblem -->
+        <Image Source="/maine logo.png"
+               Stretch="Uniform"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
+               RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.Effect>
+                <DropShadowEffect Color="#000000" BlurRadius="10" ShadowDepth="1" Opacity="0.45"/>
+            </Image.Effect>
+        </Image>
+    </Grid>
+</UserControl>
