@@ -870,13 +870,53 @@ namespace DoubleShoter.ViewModels
                 prod.CustomerDescription = (ProdCustomerDescription ?? string.Empty).Trim();
 
                 DatabaseHelper.SaveProduct(prod);
+                var savedSnapshot = new Product
+                {
+                    Id = prod.Id,
+                    NameAr = prod.NameAr,
+                    CategoryId = prod.CategoryId,
+                    Price = prod.Price,
+                    Unit = prod.Unit,
+                    ModifiersJson = prod.ModifiersJson,
+                    SizesJson = prod.SizesJson,
+                    RecipeJson = prod.RecipeJson,
+                    IsArchived = prod.IsArchived,
+                    ImagePath = prod.ImagePath,
+                    RedeemPointsCost = prod.RedeemPointsCost,
+                    IsVisibleOnCustomerMenu = prod.IsVisibleOnCustomerMenu,
+                    IsBestSellerOnCustomerMenu = prod.IsBestSellerOnCustomerMenu,
+                    CustomerDescription = prod.CustomerDescription
+                };
                 ClearProductForm();
                 LoadData();
-                MessageBox.Show("تم حفظ المنتج بنجاح.");
+                _ = SyncSavedProductToCustomerMenuAsync(savedSnapshot);
+                MessageBox.Show("تم حفظ المنتج بنجاح — جاري تحديث منيو الزبائن تلقائياً في الخلفية.");
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"خطأ أثناء حفظ المنتج: {ex.Message}", "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async System.Threading.Tasks.Task SyncSavedProductToCustomerMenuAsync(Product snapshot)
+        {
+            try
+            {
+                var (ok, msg) = await DoubleShoter.Services.CustomerMenuService.Instance.PublishSingleProductToCustomerMenuAsync(snapshot);
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    CustomerMenuSyncStatus = msg;
+                    if (ok) ToastManager.ShowSuccess(msg, "منيو الزبائن");
+                    else ToastManager.ShowWarning(msg, "منيو الزبائن");
+                });
+            }
+            catch (Exception ex)
+            {
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    CustomerMenuSyncStatus = $"تعذر المزامنة التلقائية: {ex.Message}";
+                    ToastManager.ShowWarning(CustomerMenuSyncStatus, "منيو الزبائن");
+                });
             }
         }
 
@@ -999,7 +1039,16 @@ namespace DoubleShoter.ViewModels
                 {
                     prod.IsArchived = true;
                     DatabaseHelper.SaveProduct(prod);
+                    var archivedSnapshot = new Product
+                    {
+                        Id = prod.Id,
+                        NameAr = prod.NameAr,
+                        CategoryId = prod.CategoryId,
+                        IsArchived = true,
+                        IsVisibleOnCustomerMenu = false
+                    };
                     LoadData();
+                    _ = SyncSavedProductToCustomerMenuAsync(archivedSnapshot);
                 }
                 catch (Exception ex)
                 {

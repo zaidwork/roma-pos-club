@@ -2016,5 +2016,26 @@ namespace DoubleShoter.Tests
             Assert.Contains("\"is_best_seller\":true", json);
             Assert.Contains("Sprite", json);
         }
+
+        [Fact]
+        public async System.Threading.Tasks.Task CustomerMenuService_SingleProductAutoPublish_ValidatesIdAndCarriesRedeemPoints()
+        {
+            var xl = new Product
+            {
+                Id = 158,
+                CategoryId = 13,
+                NameAr = "اكس ال",
+                Price = 6.0,
+                RedeemPointsCost = 15,
+                IsVisibleOnCustomerMenu = true
+            };
+            var payload = DoubleShoter.Services.CustomerMenuService.BuildCustomerMenuPayload(xl, "https://example.com/xl.jpg");
+            Assert.Contains("\"redeem_points\":15", JsonSerializer.Serialize(payload));
+            Assert.Contains("\"pos_product_id\":158", JsonSerializer.Serialize(payload));
+
+            var invalid = await DoubleShoter.Services.CustomerMenuService.Instance
+                .PublishSingleProductToCustomerMenuAsync(new Product { Id = 0, NameAr = "جديد" });
+            Assert.False(invalid.Ok);
+        }
     }
 }

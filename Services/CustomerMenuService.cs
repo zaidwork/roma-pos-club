@@ -255,6 +255,113 @@ namespace DoubleShoter.Services
             public double? discount_price { get; set; }
         }
 
+        public async Task<(bool Ok, string Message)> PublishSingleProductToCustomerMenuAsync(Product prod, CancellationToken ct = default)
+        {
+            var (baseUrl, anonKey) = GetEndpoint();
+            if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(anonKey))
+            {
+                return (false, "إعدادات سحابة منيو الزبائن غير مكتملة.");
+            }
+            if (prod == null || prod.Id <= 0)
+            {
+                return (false, "معرف المنتج غير صالح للنشر.");
+            }
+
+            try
+            {
+                if (prod.IsArchived || !prod.IsVisibleOnCustomerMenu)
+                {
+                    using var delReq = CreateRequest(HttpMethod.Delete, $"/rest/v1/menu_items?pos_product_id=eq.{prod.Id}", anonKey);
+                    using var delResp = await _http.SendAsync(delReq, ct).ConfigureAwait(false);
+                    if (!delResp.IsSuccessStatusCode)
+                    {
+                        string err = await delResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                        return (false, $"تعذر إخفاء «{prod.NameAr}» من منيو الزبائن: {err}");
+                    }
+                    await BumpMenuVersionAsync(anonKey, ct).ConfigureAwait(false);
+                    return (true, $"تم إخفاء «{prod.NameAr}» من منيو الزبائن فوراً.");
+                }
+
+                ExistingMenuItemDto? existing = null;
+                using (var getReq = CreateRequest(HttpMethod.Get, $"/rest/v1/menu_items?pos_product_id=eq.{prod.Id}&select=id,pos_product_id,name,image_url,discount_price&limit=1", anonKey))
+                using (var getResp = await _http.SendAsync(getReq, ct).ConfigureAwait(false))
+                {
+                    if (getResp.IsSuccessStatusCode)
+                    {
+                        string raw = await getResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                        existing = (JsonSerializer.Deserialize<List<ExistingMenuItemDto>>(raw, JsonOpts) ?? new()).FirstOrDefault();
+                    }
+                }
+
+                string? imageUrl = null;
+                string existingImg = (existing?.image_url ?? string.Empty).Trim();
+                string localRaw = (prod.ImagePath ?? string.Empty).Trim();
+
+                if (localRaw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    localRaw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    imageUrl = localRaw;
+                }
+                else if (existingImg.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase) ||
+                         existingImg.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                         existingImg.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    imageUrl = existingImg;
+                }
+                else if (!string.IsNullOrWhiteSpace(localRaw))
+                {
+                    string? resolvedLocal = ImageCacheHelper.ResolveLocalFilePath(localRaw);
+                    if (resolvedLocal != null && File.Exists(resolvedLocal))
+                    {
+                        string ext = Path.GetExtension(resolvedLocal).ToLowerInvariant();
+                        if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
+                        string objName = $"pos_images/{Path.GetFileNameWithoutExtension(resolvedLocal)}{ext}";
+                        imageUrl = await UploadLocalImageAsync(resolvedLocal, objName, anonKey, ct).ConfigureAwait(false);
+                    }
+                }
+
+                var payload = BuildCustomerMenuPayload(
+                    prod,
+                    imageUrl,
+                    existing?.id,
+                    existing?.name,
+                    existing?.discount_price);
+
+                if (existing != null && !string.IsNullOrWhiteSpace(existing.id))
+                {
+                    payload.Remove("id");
+                    using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                    using var patchReq = CreateRequest(new HttpMethod("PATCH"), $"/rest/v1/menu_items?id=eq.{Uri.EscapeDataString(existing.id)}", anonKey, content);
+                    patchReq.Headers.TryAddWithoutValidation("Prefer", "return=minimal");
+                    using var patchResp = await _http.SendAsync(patchReq, ct).ConfigureAwait(false);
+                    if (!patchResp.IsSuccessStatusCode)
+                    {
+                        string err = await patchResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                        return (false, $"فشل تحديث «{prod.NameAr}» في منيو الزبائن: {err}");
+                    }
+                }
+                else
+                {
+                    using var content = new StringContent(JsonSerializer.Serialize(new[] { payload }), Encoding.UTF8, "application/json");
+                    using var postReq = CreateRequest(HttpMethod.Post, "/rest/v1/menu_items?on_conflict=pos_product_id", anonKey, content);
+                    postReq.Headers.TryAddWithoutValidation("Prefer", "resolution=merge-duplicates,return=minimal");
+                    using var postResp = await _http.SendAsync(postReq, ct).ConfigureAwait(false);
+                    if (!postResp.IsSuccessStatusCode)
+                    {
+                        string err = await postResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                        return (false, $"فشل إضافة «{prod.NameAr}» إلى منيو الزبائن: {err}");
+                    }
+                }
+
+                await BumpMenuVersionAsync(anonKey, ct).ConfigureAwait(false);
+                return (true, $"تم تحديث «{prod.NameAr}» في منيو الزبائن فوراً!");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"تعذر مزامنة «{prod.NameAr}» مع منيو الزبائن: {ex.Message}");
+            }
+        }
+
         public async Task<CustomerMenuPublishResult> PublishPosMenuToCustomerMenuAsync(CancellationToken ct = default)
         {
             var (baseUrl, anonKey) = GetEndpoint();
