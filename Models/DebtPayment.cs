@@ -13,6 +13,10 @@ namespace DoubleShoter.Models
         public string? Notes { get; set; }
         public string PaidAt { get; set; } = string.Empty;
 
+        public string PaidAtDisplay => DateTime.TryParse(PaidAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dt)
+            ? dt.ToString("MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : PaidAt;
+
         public string PaymentMethodAr => PaymentMethod == "Cash" ? "نقداً (كاش)" : "بطاقة";
     }
 }

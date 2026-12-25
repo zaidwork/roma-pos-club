@@ -965,11 +965,11 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
                                                 <TextBlock Text="كل مبلغ (₪):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                <TextBox Text="{Binding SettingCurrencyUnit, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Height="44" Padding="10,4"/>
+                                                <TextBox Text="{Binding SettingCurrencyUnit, UpdateSourceTrigger=LostFocus}" MinHeight="44" Height="44" Padding="10,4"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="يمنح (نقاط):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                <TextBox Text="{Binding SettingPointsPerCurrency, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Height="44" Padding="10,4"/>
+                                                <TextBox Text="{Binding SettingPointsPerCurrency, UpdateSourceTrigger=LostFocus}" MinHeight="44" Height="44" Padding="10,4"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
                                                 <TextBlock Text="الهدف لفتح مكافأة:" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
@@ -993,7 +993,7 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
                                                 <TextBlock Text="الحد الأدنى للفاتورة لاحتساب ختم (₪):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                                <TextBox Text="{Binding SettingStampMinOrder, UpdateSourceTrigger=PropertyChanged}" MinHeight="44" Height="44" Padding="10,4"/>
+                                                <TextBox Text="{Binding SettingStampMinOrder, UpdateSourceTrigger=LostFocus}" MinHeight="44" Height="44" Padding="10,4"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="عدد الأختام المطلوب لفتح مكافأة:" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>

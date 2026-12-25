@@ -312,6 +312,7 @@ namespace DoubleShoter.Models
         {
             "OrderEarn" => "زيارة / طلب",
             "RewardRedeemed" => "استخدام هدية",
+            "PointsRedeemed" => "استبدال نقاط",
             "RewardEarned" => "فتح مكافأة",
             "BirthdayGift" => "هدية ميلاد",
             "ManualAdjust" => "تعديل يدوي",
@@ -383,7 +384,8 @@ namespace DoubleShoter.Models
         double RewardDiscount,
         double TotalDiscount,
         double NetTotal,
-        string AppliedAutoDiscountCustomerName = "");
+        string AppliedAutoDiscountCustomerName = "",
+        double PointsRedemptionDiscount = 0);
 
     public sealed record CustomerFavoriteItem(
         string ItemName,
@@ -422,6 +424,9 @@ namespace DoubleShoter.Models
         public CustomerReward? SelectedReward { get; set; }
         public double RewardDiscountAmount { get; set; }
         public double AutoDiscountAmount { get; set; }
+        public int PointsToSpend { get; set; }
+        public string? PointsRedeemedProductName { get; set; }
+        public double PointsRedemptionDiscountAmount { get; set; }
         public DateTimeOffset ScannedAt { get; set; } = DateTimeOffset.UtcNow;
 
         public string BannerLine
@@ -431,6 +436,8 @@ namespace DoubleShoter.Models
                 var extras = new List<string>();
                 if (Customer.HasAutoDiscount) extras.Add(Customer.AutoDiscountBadgeText);
                 if (SelectedReward != null) extras.Add($"هدية: {SelectedReward.Title}");
+                if (PointsToSpend > 0 && !string.IsNullOrWhiteSpace(PointsRedeemedProductName))
+                    extras.Add($"مجاني بالنقاط: {PointsRedeemedProductName} ({PointsToSpend} نقطة)");
                 string suffix = extras.Count > 0 ? $" • {string.Join(" + ", extras)}" : string.Empty;
                 return $"{Customer.FullName} ({Customer.CardCode}){suffix}";
             }
@@ -464,6 +471,8 @@ namespace DoubleShoter.Models
         public string ScannedAtIso { get; set; } = string.Empty;
         public string? VisitNote { get; set; }
         public bool RedeemOnly { get; set; }
+        public int PointsSpent { get; set; }
+        public string? RedeemedItemName { get; set; }
         public int Attempts { get; set; }
     }
 }

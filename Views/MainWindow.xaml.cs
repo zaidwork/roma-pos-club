@@ -10,11 +10,12 @@ namespace DoubleShoter.Views
 
         // ── Preview WebView2 state (for display in the panel) ─────────────
         private bool _previewInitialized = false;
+        private volatile bool _isClosing = false;
         private readonly System.Threading.SemaphoreSlim _previewInitLock = new(1, 1);
         private System.Windows.Threading.DispatcherTimer? _titleTimer;
 
         // ── Global USB/2D/Bluetooth Barcode Scanner Listener (Dual-Channel + Arabic-layout + No-Enter safe!) ──
-        private readonly Helpers.DualChannelBarcodeScanner _barcodeScanner = new(maxInterKeyMs: 250, dedupCooldownMs: 650);
+        private readonly Helpers.DualChannelBarcodeScanner _barcodeScanner = new(maxInterKeyMs: 95, dedupCooldownMs: 650);
         private readonly System.Diagnostics.Stopwatch _scannerClock = System.Diagnostics.Stopwatch.StartNew();
         private readonly System.Windows.Threading.DispatcherTimer _scannerIdleTimer;
 
@@ -49,10 +50,17 @@ namespace DoubleShoter.Views
                 }
             }
 
-            if (DataContext is ViewModels.MainViewModel vm)
+            // On Login screen, suppress routing & clear any accidental barcode burst in PasswordBox
+            if (DataContext is not ViewModels.MainViewModel vm || !vm.IsLoggedIn)
             {
-                vm.HandleGlobalBarcodeScanned(cardCode);
+                if (System.Windows.Input.Keyboard.FocusedElement is PasswordBox focusedPwd)
+                {
+                    focusedPwd.Clear();
+                }
+                return;
             }
+
+            vm.HandleGlobalBarcodeScanned(cardCode);
         }
 
         private void ScannerIdleTimer_Tick(object? sender, System.EventArgs e)
@@ -81,34 +89,46 @@ namespace DoubleShoter.Views
 
         private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (DataContext is not ViewModels.MainViewModel vm || !vm.IsLoggedIn) return;
+            if (DataContext is not ViewModels.MainViewModel vm) return;
 
             long nowMs = _scannerClock.ElapsedMilliseconds;
             var actualKey = Helpers.BarcodeScannerBuffer.ResolveActualKey(e);
             if (_barcodeScanner.FeedKeyDown(actualKey, System.Windows.Input.Keyboard.Modifiers, nowMs))
             {
                 _scannerIdleTimer.Stop();
-                e.Handled = true;
+                if (vm.IsLoggedIn)
+                {
+                    e.Handled = true;
+                }
                 return;
             }
 
-            ArmScannerIdleTimer();
+            if (vm.IsLoggedIn)
+            {
+                ArmScannerIdleTimer();
+            }
         }
 
         private void MainWindow_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
         {
-            if (DataContext is not ViewModels.MainViewModel vm || !vm.IsLoggedIn) return;
+            if (DataContext is not ViewModels.MainViewModel vm) return;
             if (string.IsNullOrEmpty(e.Text)) return;
 
             long nowMs = _scannerClock.ElapsedMilliseconds;
             if (_barcodeScanner.FeedTextInput(e.Text, nowMs))
             {
                 _scannerIdleTimer.Stop();
-                e.Handled = true;
+                if (vm.IsLoggedIn)
+                {
+                    e.Handled = true;
+                }
                 return;
             }
 
-            ArmScannerIdleTimer();
+            if (vm.IsLoggedIn)
+            {
+                ArmScannerIdleTimer();
+            }
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -162,6 +182,7 @@ namespace DoubleShoter.Views
 
         private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
         {
+            _isClosing = true;
             try
             {
                 _scannerIdleTimer.Stop();
@@ -192,12 +213,22 @@ namespace DoubleShoter.Views
 
         private async System.Threading.Tasks.Task InitializePreviewAsync()
         {
-            if (_previewInitialized) return;
+            if (_previewInitialized || _isClosing) return;
 
-            await _previewInitLock.WaitAsync();
+            bool acquired = false;
             try
             {
-                if (_previewInitialized) return;
+                await _previewInitLock.WaitAsync();
+                acquired = true;
+            }
+            catch (System.ObjectDisposedException)
+            {
+                return;
+            }
+
+            try
+            {
+                if (_previewInitialized || _isClosing) return;
 
                 string cacheFolder = System.IO.Path.Combine(
                     DoubleShoter.Helpers.AppPaths.AppDataFolder, "WebView2Cache");
@@ -289,7 +320,10 @@ namespace DoubleShoter.Views
             }
             finally
             {
-                try { _previewInitLock.Release(); } catch { }
+                if (acquired && !_isClosing)
+                {
+                    try { _previewInitLock.Release(); } catch (System.ObjectDisposedException) { } catch { }
+                }
             }
         }
 

@@ -80,12 +80,14 @@ export default function App() {
   const [loading, setLoading] = useState(() => Boolean(getSavedToken()) && !readCachedPortal());
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('card'); // 'card' | 'rewards' | 'notifs' | 'history'
-  const [pushSubscribed, setPushSubscribed] = useState(() => Boolean(readCachedPortal()?.has_push_subscription));
+  const [pushSubscribed, setPushSubscribed] = useState(false);
   const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
   const [toastMsg, setToastMsg] = useState('');
 
   const lastFetchAtRef = useRef(0);
   const inFlightRef = useRef(false);
+  const abortControllerRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -93,37 +95,50 @@ export default function App() {
   }, []);
 
   const loadPortal = useCallback(async (activeToken, { silent = false, force = false } = {}) => {
-    if (!activeToken || inFlightRef.current) return;
+    if (!activeToken) return;
+    if (inFlightRef.current && !force) return;
     const now = Date.now();
     if (!force && now - lastFetchAtRef.current < 4000) return;
+
+    if (abortControllerRef.current) {
+      try { abortControllerRef.current.abort(); } catch { }
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++requestIdRef.current;
 
     inFlightRef.current = true;
     if (!silent) setLoading(true);
     else setRefreshing(true);
 
     try {
-      const res = await fetchCustomerPortal(activeToken);
+      const res = await fetchCustomerPortal(activeToken, { signal: controller.signal });
+      if (reqId !== requestIdRef.current) return;
       lastFetchAtRef.current = Date.now();
       if (!res?.ok) {
         saveToken('');
         writeCachedPortal(null);
         setToken('');
         setPortal(null);
+        setActiveTab('card');
+        setPushSubscribed(false);
         return;
       }
       setPortal(res);
-      setPushSubscribed(Boolean(res.has_push_subscription));
       writeCachedPortal(res);
       setIsOffline(false);
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return;
       // Keep last cached portal state so barcode works 100% offline in the cafe!
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setIsOffline(true);
       }
     } finally {
-      inFlightRef.current = false;
-      setLoading(false);
-      setRefreshing(false);
+      if (reqId === requestIdRef.current) {
+        inFlightRef.current = false;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
@@ -184,21 +199,53 @@ export default function App() {
   }, [token, loadPortal]);
 
   const handleAuthenticated = (newToken, customer) => {
+    requestIdRef.current++;
+    if (abortControllerRef.current) {
+      try { abortControllerRef.current.abort(); } catch { }
+      abortControllerRef.current = null;
+    }
+    inFlightRef.current = false;
+    lastFetchAtRef.current = 0;
+    setActiveTab('card');
+    setPushSubscribed(false);
     saveToken(newToken);
     setToken(newToken);
     const initial = { ok: true, customer, settings: {}, rewards: [], transactions: [], notifications: [] };
-    setPortal((prev) => prev || initial);
+    setPortal(initial);
     writeCachedPortal(initial);
   };
 
   const handleLogout = async () => {
     const oldToken = token;
+    requestIdRef.current++;
+    if (abortControllerRef.current) {
+      try { abortControllerRef.current.abort(); } catch { }
+      abortControllerRef.current = null;
+    }
+    inFlightRef.current = false;
+    lastFetchAtRef.current = 0;
+
+    let endpoint = null;
+    try {
+      if ('serviceWorker' in navigator && 'PushManager' in window) {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg?.pushManager?.getSubscription();
+        if (sub) {
+          endpoint = sub.endpoint || null;
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+    } catch {
+      // ignore push cleanup errors
+    }
+
     saveToken('');
     writeCachedPortal(null);
     setToken('');
     setPortal(null);
+    setActiveTab('card');
     setPushSubscribed(false);
-    if (oldToken) await logoutCustomer(oldToken);
+    if (oldToken) await logoutCustomer(oldToken, endpoint);
   };
 
   const handleShareCardLink = async () => {
@@ -280,6 +327,34 @@ export default function App() {
       <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#E6C49F] gap-3">
         <Coffee className="w-10 h-10 animate-bounce" />
         <p className="text-sm font-extrabold">جاري تحميل بطاقة ROMA Club...</p>
+      </div>
+    );
+  }
+
+  if (!loading && !portal) {
+    return (
+      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#FAF5EE] px-6 text-center gap-4">
+        <Coffee className="w-12 h-12 text-[#E6C49F]" />
+        <h2 className="text-lg font-black">تعذر تحميل بيانات البطاقة حالياً</h2>
+        <p className="text-xs text-[#E6C49F]/80 max-w-xs leading-relaxed">
+          تحقق من اتصالك بالإنترنت وأعد المحاولة لعرض باركود بطاقتك ورصيد نقاطك.
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => loadPortal(token, { silent: false, force: true })}
+            className="px-5 py-2.5 rounded-xl bg-[#E6C49F] text-[#270811] text-sm font-black active:scale-95 transition-transform"
+          >
+            إعادة المحاولة
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-4 py-2.5 rounded-xl bg-[#35111B] border border-[#E6C49F]/30 text-[#E6C49F] text-sm font-bold active:scale-95 transition-transform"
+          >
+            تسجيل الخروج
+          </button>
+        </div>
       </div>
     );
   }

@@ -267,14 +267,25 @@ namespace DoubleShoter.Services
             };
         }
 
+        public static List<Product> GetRedeemableProductsForCustomer(int customerPoints, IEnumerable<Product>? catalog)
+        {
+            if (customerPoints <= 0 || catalog == null) return new List<Product>();
+            return catalog
+                .Where(p => p != null && !p.IsArchived && p.RedeemPointsCost > 0 && p.RedeemPointsCost <= customerPoints)
+                .OrderBy(p => p.RedeemPointsCost)
+                .ThenBy(p => p.NameAr, StringComparer.CurrentCulture)
+                .ToList();
+        }
+
         public static OrderDiscountBreakdown ComputeCombinedOrderDiscounts(
             double subtotal,
             double manualDiscount,
-            IReadOnlyList<OrderLoyaltyAttachment>? attachments)
+            IReadOnlyList<OrderLoyaltyAttachment>? attachments,
+            double redeemedProductDiscount = 0)
         {
             if (!double.IsFinite(subtotal) || subtotal <= 0)
             {
-                return new OrderDiscountBreakdown(0, 0, 0, 0, 0, string.Empty);
+                return new OrderDiscountBreakdown(0, 0, 0, 0, 0, string.Empty, 0);
             }
 
             double cleanSubtotal = Math.Round(subtotal, 2);
@@ -312,14 +323,34 @@ namespace DoubleShoter.Services
                 }
             }
 
+            double pointsRedeemDisc = 0;
+            if (double.IsFinite(redeemedProductDiscount) && redeemedProductDiscount > 0)
+            {
+                pointsRedeemDisc = Math.Round(Math.Min(remaining, redeemedProductDiscount), 2);
+                remaining = Math.Max(0, Math.Round(remaining - pointsRedeemDisc, 2));
+            }
+            else if (attachments != null && attachments.Count > 0 && remaining > 0)
+            {
+                foreach (var att in attachments)
+                {
+                    if (att.PointsToSpend <= 0 || att.PointsRedemptionDiscountAmount <= 0 || remaining <= 0) continue;
+                    double pDisc = Math.Round(Math.Min(remaining, att.PointsRedemptionDiscountAmount), 2);
+                    if (pDisc > 0)
+                    {
+                        pointsRedeemDisc = Math.Round(pointsRedeemDisc + pDisc, 2);
+                        remaining = Math.Max(0, Math.Round(remaining - pDisc, 2));
+                    }
+                }
+            }
+
             double cleanManual = double.IsFinite(manualDiscount) && manualDiscount > 0
                 ? Math.Round(Math.Min(remaining, manualDiscount), 2)
                 : 0;
 
-            double totalDiscount = Math.Round(Math.Min(cleanSubtotal, autoDiscount + rewardDiscount + cleanManual), 2);
+            double totalDiscount = Math.Round(Math.Min(cleanSubtotal, autoDiscount + rewardDiscount + pointsRedeemDisc + cleanManual), 2);
             double netTotal = Math.Round(Math.Max(0, cleanSubtotal - totalDiscount), 2);
 
-            return new OrderDiscountBreakdown(cleanManual, autoDiscount, rewardDiscount, totalDiscount, netTotal, autoCustomerName);
+            return new OrderDiscountBreakdown(cleanManual, autoDiscount, rewardDiscount, totalDiscount, netTotal, autoCustomerName, pointsRedeemDisc);
         }
 
         public static (List<LoyaltyPurchasedItem> Items, string Summary) BuildOrderItemsSnapshot(IEnumerable<OrderItem>? items)
@@ -811,6 +842,8 @@ namespace DoubleShoter.Services
             string? visitNote = null,
             string? idempotencyKey = null,
             bool redeemOnly = false,
+            int pointsSpent = 0,
+            string? redeemedItemName = null,
             CancellationToken ct = default)
         {
             if (!IsConfigured())
@@ -834,7 +867,9 @@ namespace DoubleShoter.Services
                 scanned_at = (scannedAt ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
                 visit_note = string.IsNullOrWhiteSpace(visitNote) ? null : visitNote.Trim(),
                 idempotency_key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim(),
-                redeem_only = redeemOnly
+                redeem_only = redeemOnly,
+                points_spent = Math.Max(0, pointsSpent),
+                redeemed_item_name = string.IsNullOrWhiteSpace(redeemedItemName) ? null : redeemedItemName.Trim()
             }, ct).ConfigureAwait(false);
 
             if (doc == null)
@@ -907,6 +942,8 @@ namespace DoubleShoter.Services
             DateTimeOffset? scannedAt = null,
             string? visitNote = null,
             bool redeemOnly = false,
+            int pointsSpent = 0,
+            string? redeemedItemName = null,
             CancellationToken ct = default)
         {
             var (itemsSnapshot, itemsSummary) = BuildOrderItemsSnapshot(purchasedItems);
@@ -926,7 +963,9 @@ namespace DoubleShoter.Services
                 ItemsSummary = itemsSummary,
                 ScannedAtIso = scannedIso,
                 VisitNote = visitNote,
-                RedeemOnly = redeemOnly
+                RedeemOnly = redeemOnly,
+                PointsSpent = Math.Max(0, pointsSpent),
+                RedeemedItemName = string.IsNullOrWhiteSpace(redeemedItemName) ? null : redeemedItemName.Trim()
             };
 
             try
@@ -955,6 +994,8 @@ namespace DoubleShoter.Services
                 visitNote,
                 idempotencyKey,
                 redeemOnly,
+                rec.PointsSpent,
+                rec.RedeemedItemName,
                 ct).ConfigureAwait(false);
 
             if (res.Ok)
@@ -1028,6 +1069,8 @@ namespace DoubleShoter.Services
                             rec.VisitNote,
                             rec.IdempotencyKey,
                             rec.RedeemOnly,
+                            rec.PointsSpent,
+                            rec.RedeemedItemName,
                             ct).ConfigureAwait(false);
 
                         if (res.Ok)

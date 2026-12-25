@@ -24,9 +24,18 @@ namespace DoubleShoter.Views
         public string DisplayLabel { get; init; } = string.Empty;
     }
 
+    public sealed class PointsProductRedeemOption
+    {
+        public Product? Product { get; init; }
+        public double EffectivePrice { get; init; }
+        public string DisplayLabel { get; init; } = string.Empty;
+    }
+
     public partial class CustomerScanDialog : Window
     {
         private readonly List<LoyaltyTargetOption> _targets;
+        private readonly List<Product> _redeemableCatalog;
+        private readonly List<OrderItem> _currentOrderItems;
         private LoyaltyCustomerDetail? _currentDetail;
         private readonly Helpers.DualChannelBarcodeScanner _dialogScanner = new(maxInterKeyMs: 250, dedupCooldownMs: 650);
         private readonly System.Diagnostics.Stopwatch _scannerClock = System.Diagnostics.Stopwatch.StartNew();
@@ -37,13 +46,22 @@ namespace DoubleShoter.Views
 
         public LoyaltyCustomer? SelectedCustomer => _currentDetail?.Customer;
         public CustomerReward? SelectedReward { get; private set; }
+        public Product? SelectedPointsRedeemProduct { get; private set; }
+        public double SelectedPointsRedeemPrice { get; private set; }
         public LoyaltyTargetOption? SelectedTarget { get; private set; }
         public bool OpenCustomerProfileRequested { get; private set; } = false;
 
-        public CustomerScanDialog(string? initialScanOrQuery, List<LoyaltyTargetOption> targets, LoyaltyTargetOption? defaultTarget = null)
+        public CustomerScanDialog(
+            string? initialScanOrQuery,
+            List<LoyaltyTargetOption> targets,
+            LoyaltyTargetOption? defaultTarget = null,
+            IEnumerable<Product>? redeemableProducts = null,
+            IEnumerable<OrderItem>? currentOrderItems = null)
         {
             InitializeComponent();
             _targets = targets ?? new List<LoyaltyTargetOption>();
+            _redeemableCatalog = redeemableProducts?.ToList() ?? new List<Product>();
+            _currentOrderItems = currentOrderItems?.ToList() ?? new List<OrderItem>();
 
             _scannerIdleTimer = new System.Windows.Threading.DispatcherTimer
             {
@@ -223,6 +241,8 @@ namespace DoubleShoter.Views
             await LookupAsync(SearchBox.Text);
         }
 
+        private int _lookupGeneration = 0;
+
         private async Task LookupAsync(string? query)
         {
             if (string.IsNullOrWhiteSpace(query))
@@ -231,6 +251,7 @@ namespace DoubleShoter.Views
                 return;
             }
 
+            int gen = System.Threading.Interlocked.Increment(ref _lookupGeneration);
             string cleanQuery = query.Trim();
 
             // 1. INSTANT 0ms RENDER from in-memory cache (eliminates waiting on repeated customer scans!)
@@ -262,12 +283,17 @@ namespace DoubleShoter.Views
                 }
 
                 var detail = await LoyaltyService.Instance.LookupCustomerByScanOrQueryAsync(cleanQuery);
+                if (gen != System.Threading.Volatile.Read(ref _lookupGeneration)) return;
                 if (detail == null)
                 {
                     if (cached == null)
                     {
                         _currentDetail = null;
                         StatusText.Text = $"لم يتم العثور على زبون مطابق لـ ({cleanQuery}). تأكد من تسجيل الزبون في تطبيق ROMA Club.";
+                    }
+                    else
+                    {
+                        StatusText.Text = "تم عرض البيانات المحفوظة محلياً (لم يتم تحديث الرصيد من السحابة).";
                     }
                     return;
                 }
@@ -277,9 +303,14 @@ namespace DoubleShoter.Views
             }
             catch (Exception ex)
             {
+                if (gen != System.Threading.Volatile.Read(ref _lookupGeneration)) return;
                 if (cached == null)
                 {
                     StatusText.Text = $"تعذر الاتصال بسحابة الزبائن: {ex.Message}";
+                }
+                else
+                {
+                    StatusText.Text = "تم عرض البيانات المحفوظة محلياً (تعذر الاتصال بالسحابة حالياً).";
                 }
             }
         }
@@ -347,6 +378,44 @@ namespace DoubleShoter.Views
             BindBtn.IsEnabled = _targets.Count > 0;
             OpenProfileBtn.IsEnabled = true;
 
+            // Populate direct free-item redemption by points (strictly items affordable by current points)
+            var affordable = LoyaltyService.GetRedeemableProductsForCustomer(c.Points, _redeemableCatalog);
+            if (affordable.Count > 0)
+            {
+                var orderProdIds = _currentOrderItems.Select(i => i.ProductId).ToHashSet();
+                var ordered = affordable
+                    .OrderByDescending(p => orderProdIds.Contains(p.Id))
+                    .ThenBy(p => p.RedeemPointsCost)
+                    .ToList();
+
+                var redeemOptions = new List<PointsProductRedeemOption>
+                {
+                    new() { Product = null, EffectivePrice = 0, DisplayLabel = "بدون استبدال نقاط بمنتج الآن" }
+                };
+                foreach (var p in ordered)
+                {
+                    var inCart = _currentOrderItems.FirstOrDefault(i => i.ProductId == p.Id);
+                    double effPrice = inCart != null && inCart.Price > 0 ? inCart.Price : p.Price;
+                    string tag = inCart != null ? " [موجود بالطلب]" : "";
+                    redeemOptions.Add(new PointsProductRedeemOption
+                    {
+                        Product = p,
+                        EffectivePrice = Math.Round(Math.Max(0, effPrice), 2),
+                        DisplayLabel = $"🎁 {p.NameAr}{tag} — {p.RedeemPointsCost} نقطة (بدلاً من {effPrice:F2} ₪)"
+                    });
+                }
+
+                PointsRedeemHeaderText.Text = $"🎁 متاح للزبون {affordable.Count} صنف مجاني بنقاطه ({c.Points} نقطة):";
+                PointsRedeemCombo.ItemsSource = redeemOptions;
+                PointsRedeemCombo.SelectedIndex = 0;
+                PointsRedeemPanel.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                PointsRedeemCombo.ItemsSource = null;
+                PointsRedeemPanel.Visibility = Visibility.Collapsed;
+            }
+
             if (_targets.Count == 0)
             {
                 StatusText.Text = "✅ تم التعرف على الزبون! افتح طاولة أو طلباً سفرياً أولاً للربط، أو افتح ملف الزبون مباشرة.";
@@ -365,6 +434,16 @@ namespace DoubleShoter.Views
             }
 
             SelectedReward = (RewardsCombo.SelectedItem as RewardChoiceOption)?.Reward;
+            if (PointsRedeemCombo.SelectedItem is PointsProductRedeemOption prodOpt && prodOpt.Product != null)
+            {
+                SelectedPointsRedeemProduct = prodOpt.Product;
+                SelectedPointsRedeemPrice = prodOpt.EffectivePrice;
+            }
+            else
+            {
+                SelectedPointsRedeemProduct = null;
+                SelectedPointsRedeemPrice = 0;
+            }
             DialogResult = true;
             Close();
         }

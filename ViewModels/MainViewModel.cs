@@ -329,12 +329,16 @@ namespace DoubleShoter.ViewModels
             // Start at Login screen
             NavigateToLogin();
 
-            // Pull-first unified cloud sync on launch (NEVER blindly overwrites cloud with fresh PC defaults!)
-            _ = Task.Run(async () =>
+            // Start cloud sync STRICTLY AFTER DatabaseHelper.InitializeDatabase() completes
+            // (prevents startup races against table creation & DB self-healing!)
+            try
             {
-                await Task.Delay(1200);
-                await DoubleShoter.Services.SupabaseSyncService.Instance.SyncAllDomainsNowAsync();
-            });
+                DoubleShoter.Services.SupabaseSyncService.Instance.Start();
+            }
+            catch { }
+
+            // Clean up any old downloaded OTA installers on startup
+            _ = Task.Run(() => DoubleShoter.Services.AutoUpdateService.CleanupCachedInstallersOnStartup());
 
             // Subscribe to live cloud sync status & unified domain updates
             _isCloudConnected = DoubleShoter.Services.SupabaseSyncService.Instance.IsConnected;
@@ -472,14 +476,28 @@ namespace DoubleShoter.ViewModels
 
             Application.Current?.Dispatcher.BeginInvoke(async () =>
             {
-                if (CurrentViewModel is not POSViewModel posVm)
+                try
                 {
-                    posVm = new POSViewModel(this);
-                    CurrentViewModel = posVm;
-                    await Task.Delay(250);
-                }
+                    // If user is already inside LoyaltyView, route scan into its search instead of hijacking navigation!
+                    if (CurrentViewModel is LoyaltyViewModel loyaltyVm)
+                    {
+                        loyaltyVm.SearchQuery = cardCode;
+                        return;
+                    }
 
-                await posVm.OpenCustomerScanWithCodeAsync(cardCode);
+                    if (CurrentViewModel is not POSViewModel posVm)
+                    {
+                        posVm = new POSViewModel(this);
+                        CurrentViewModel = posVm;
+                        await posVm.InitialLoadTask;
+                    }
+
+                    await posVm.OpenCustomerScanWithCodeAsync(cardCode);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"HandleGlobalBarcodeScanned error: {ex.Message}");
+                }
             });
         }
 
@@ -726,16 +744,22 @@ namespace DoubleShoter.ViewModels
                         return;
                     }
 
-                    double discrepancy = Math.Round(endingCash - expectedEndingCash, 2);
-                    DatabaseHelper.CloseShift(ActiveShift.Id, endingCash, expectedEndingCash, discrepancy);
-                    
-                    string discMsg = Math.Abs(discrepancy) < 0.01 ? "متطابق تماماً" : 
-                                     discrepancy < 0 ? $"عجز بقيمة {Math.Abs(discrepancy):F2} ₪" : 
-                                                       $"زيادة بقيمة {discrepancy:F2} ₪";
+                    double preDiscrepancy = Math.Round(endingCash - expectedEndingCash, 2);
+                    var (closedOk, exactExpected, exactDiscrepancy) = DatabaseHelper.CloseShift(ActiveShift.Id, endingCash, expectedEndingCash, preDiscrepancy);
+                    if (!closedOk)
+                    {
+                        MessageBox.Show("تم إغلاق هذه الوردية مسبقاً من جهاز آخر أو تغيرت حالتها.", "الوردية مغلقة مسبقاً", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK, MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
+                        ActiveShift = DatabaseHelper.GetActiveShift();
+                        return;
+                    }
+
+                    string discMsg = Math.Abs(exactDiscrepancy) < 0.01 ? "متطابق تماماً" :
+                                     exactDiscrepancy < 0 ? $"عجز بقيمة {Math.Abs(exactDiscrepancy):F2} ₪" :
+                                                          $"زيادة بقيمة {exactDiscrepancy:F2} ₪";
 
                     string shiftOwner = string.IsNullOrWhiteSpace(ActiveShiftCashierName) ? (CurrentUser?.Username ?? "موظف") : ActiveShiftCashierName;
                     string closedBy = CurrentUser?.Username ?? "موظف";
-                    DatabaseHelper.LogAction(CurrentUser?.Id ?? 1, closedBy, "إغلاق الوردية", $"تم إغلاق الوردية رقم {ActiveShift.Id} (صاحب الوردية: {shiftOwner}، أُغلقت بواسطة: {closedBy}). المدة: {durationText}. المتوقع: {expectedEndingCash:F2} ₪، الفعلي: {endingCash:F2} ₪، الفارق: {discrepancy:F2} ₪ ({discMsg})");
+                    DatabaseHelper.LogAction(CurrentUser?.Id ?? 1, closedBy, "إغلاق الوردية", $"تم إغلاق الوردية رقم {ActiveShift.Id} (صاحب الوردية: {shiftOwner}، أُغلقت بواسطة: {closedBy}). المدة: {durationText}. المتوقع: {exactExpected:F2} ₪، الفعلي: {endingCash:F2} ₪، الفارق: {exactDiscrepancy:F2} ₪ ({discMsg})");
 
                     // Run archiving and database optimization in background task silently
                     Task.Run(() =>
@@ -756,7 +780,7 @@ namespace DoubleShoter.ViewModels
                         MessageBox.Show($"تم إغلاق الوردية بنجاح.\n\n" +
                                         $"⏱️ مدة الوردية: {durationText}\n" +
                                         $"الرصيد الفعلي: {endingCash:F2} ₪\n" +
-                                        $"الرصيد المتوقع: {expectedEndingCash:F2} ₪\n" +
+                                        $"الرصيد المتوقع: {exactExpected:F2} ₪\n" +
                                         $"الفارق: {discMsg}\n\n" +
                                         $"سيتم تسجيل خروجك الآن.");
                     }

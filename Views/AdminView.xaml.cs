@@ -43,6 +43,7 @@ namespace DoubleShoter.Views
 
                     ProductsListGrid.Margin = new Thickness(0, 0, 0, 15);
                     ProductDetailsForm.Margin = new Thickness(0, 15, 0, 0);
+                    if (ProductsTabScrollViewer != null) ProductsTabScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
                 }
 
                 // --- TAB 2: CATEGORIES ---
@@ -119,6 +120,27 @@ namespace DoubleShoter.Views
                     Grid.SetColumn(SettingsToolsColumn, 0);
                     SettingsToolsColumn.Margin = new Thickness(0, 14, 0, 0);
                 }
+
+                if (SettingsBottomRowGrid != null)
+                {
+                    SettingsBotCol0.Width = new GridLength(1, GridUnitType.Star);
+                    SettingsBotSpacer1.Width = new GridLength(0);
+                    SettingsBotCol1.Width = new GridLength(0);
+                    SettingsBotSpacer2.Width = new GridLength(0);
+                    SettingsBotCol2.Width = new GridLength(0);
+                    SettingsBotRow0.Height = GridLength.Auto;
+                    SettingsBotRow1.Height = GridLength.Auto;
+                    SettingsBotRow2.Height = GridLength.Auto;
+
+                    Grid.SetRow(SettingsCardAudio, 0);
+                    Grid.SetColumn(SettingsCardAudio, 0);
+                    Grid.SetRow(SettingsCardWeather, 1);
+                    Grid.SetColumn(SettingsCardWeather, 0);
+                    Grid.SetRow(SettingsCardBackup, 2);
+                    Grid.SetColumn(SettingsCardBackup, 0);
+                    SettingsCardWeather.Margin = new Thickness(0, 14, 0, 0);
+                    SettingsCardBackup.Margin = new Thickness(0, 14, 0, 0);
+                }
             }
             else
             {
@@ -135,6 +157,7 @@ namespace DoubleShoter.Views
 
                     ProductsListGrid.Margin = new Thickness(0, 0, 15, 0);
                     ProductDetailsForm.Margin = new Thickness(10, 0, 0, 0);
+                    if (ProductsTabScrollViewer != null) ProductsTabScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 }
 
                 // --- TAB 2: CATEGORIES ---
@@ -210,6 +233,27 @@ namespace DoubleShoter.Views
                     Grid.SetRow(SettingsToolsColumn, 0);
                     Grid.SetColumn(SettingsToolsColumn, 2);
                     SettingsToolsColumn.Margin = new Thickness(0);
+                }
+
+                if (SettingsBottomRowGrid != null)
+                {
+                    SettingsBotCol0.Width = new GridLength(1, GridUnitType.Star);
+                    SettingsBotSpacer1.Width = new GridLength(16);
+                    SettingsBotCol1.Width = new GridLength(1, GridUnitType.Star);
+                    SettingsBotSpacer2.Width = new GridLength(16);
+                    SettingsBotCol2.Width = new GridLength(1, GridUnitType.Star);
+                    SettingsBotRow0.Height = GridLength.Auto;
+                    SettingsBotRow1.Height = new GridLength(0);
+                    SettingsBotRow2.Height = new GridLength(0);
+
+                    Grid.SetRow(SettingsCardAudio, 0);
+                    Grid.SetColumn(SettingsCardAudio, 0);
+                    Grid.SetRow(SettingsCardWeather, 0);
+                    Grid.SetColumn(SettingsCardWeather, 2);
+                    Grid.SetRow(SettingsCardBackup, 0);
+                    Grid.SetColumn(SettingsCardBackup, 4);
+                    SettingsCardWeather.Margin = new Thickness(0);
+                    SettingsCardBackup.Margin = new Thickness(0);
                 }
             }
 

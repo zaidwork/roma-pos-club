@@ -1,6 +1,6 @@
-// ROMA Club Customer PWA Service Worker v4.3 (0ms Static Cache + Offline Barcode + Real Web Push)
-const CACHE_NAME = 'roma-club-v4.3';
-const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png', '/logo.png'];
+// ROMA Club Customer PWA Service Worker v4.5 (0ms Static Cache + Offline Cold-Start + Real Web Push)
+const CACHE_NAME = 'roma-club-v4.5';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png', '/icon-192.png', '/logo.png', '/badge.png'];
 const APP_URL = 'https://romaclub.netlify.app/';
 
 self.addEventListener('install', (event) => {
@@ -47,21 +47,53 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline fallback for HTML / manifest
+  // Network-first with dual ('/' & '/index.html') cache sync + asset prefetch for offline cold-start
+  const isNavigation =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html' ||
+    event.request.headers.get('accept')?.includes('text/html');
+
   event.respondWith(
     fetch(event.request)
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone).catch(() => {}));
+          const cloneForReq = res.clone();
+          const cloneForIndex = isNavigation ? res.clone() : null;
+          const cloneForRoot = isNavigation ? res.clone() : null;
+          const cloneForAssets = isNavigation ? res.clone() : null;
+
+          caches.open(CACHE_NAME).then((c) => {
+            c.put(event.request, cloneForReq).catch(() => {});
+            if (isNavigation) {
+              if (cloneForIndex) c.put('/index.html', cloneForIndex).catch(() => {});
+              if (cloneForRoot) c.put('/', cloneForRoot).catch(() => {});
+              if (cloneForAssets) {
+                cloneForAssets.text().then((html) => {
+                  const assetMatches = html.match(/\/assets\/[^"'\s<>]+\.(?:js|css)/g) || [];
+                  assetMatches.forEach((assetUrl) => {
+                    c.match(assetUrl).then((hit) => {
+                      if (!hit) {
+                        fetch(assetUrl).then((ar) => {
+                          if (ar && ar.status === 200 && ar.type === 'basic') {
+                            c.put(assetUrl, ar.clone()).catch(() => {});
+                          }
+                        }).catch(() => {});
+                      }
+                    }).catch(() => {});
+                  });
+                }).catch(() => {});
+              }
+            }
+          });
         }
         return res;
       })
       .catch(async () => {
         const cached = await caches.match(event.request);
         if (cached) return cached;
-        if (event.request.headers.get('accept')?.includes('text/html')) {
-          return (await caches.match('/index.html')) || Response.error();
+        if (isNavigation) {
+          return (await caches.match('/index.html')) || (await caches.match('/')) || Response.error();
         }
         return Response.error();
       })
@@ -75,7 +107,7 @@ self.addEventListener('push', (event) => {
     body: 'لديك تحديث جديد في بطاقة ROMA Club!',
     url: APP_URL,
     icon: '/icon.png',
-    badge: '/icon.png',
+    badge: '/badge.png',
     tag: 'roma-club',
   };
 
@@ -93,7 +125,7 @@ self.addEventListener('push', (event) => {
       self.registration.showNotification(data.title, {
         body: data.body,
         icon: data.icon || '/icon.png',
-        badge: data.badge || '/icon.png',
+        badge: data.badge || '/badge.png',
         tag: data.tag || 'roma-club',
         renotify: true,
         dir: 'rtl',

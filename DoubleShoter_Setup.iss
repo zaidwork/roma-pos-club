@@ -7,7 +7,7 @@
 #define MyAppName "Roma Cafe"
 #define MyAppTitle "Roma Cafe POS"
 #ifndef MyAppVersion
-  #define MyAppVersion "4.2.5"
+  #define MyAppVersion "4.3.0"
 #endif
 #define MyAppPublisher "ROMA Cafe"
 #define MyAppContact "zaidbashardaraghmeh@gmail.com"
@@ -54,7 +54,7 @@ UsePreviousTasks=yes
 UsePreviousLanguage=yes
 UpdateUninstallLogAppName=yes
 CloseApplications=yes
-CloseApplicationsFilter=*.exe
+CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
 AppMutex=Global\RomaCafeMutex,RomaCafeMutex
 
@@ -80,7 +80,7 @@ Type: files; Name: "{app}\roma_cafe.db"
 
 [Files]
 ; Main published binaries, clean official images, ICON.ico, LICENSE.txt, and roma_menu.json from PublishOutput
-Source: ".\PublishOutput\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: ".\PublishOutput\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ICON.ico"

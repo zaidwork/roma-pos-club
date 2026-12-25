@@ -125,9 +125,24 @@ namespace DoubleShoter.Helpers
             }
         }
 
-        public static void Attach(int orderId, LoyaltyCustomer customer, CustomerReward? reward, double manualDiscountBaseline)
+        public static void Attach(
+            int orderId,
+            LoyaltyCustomer customer,
+            CustomerReward? reward,
+            double manualDiscountBaseline,
+            int pointsToSpend = 0,
+            string? pointsRedeemedProductName = null,
+            double pointsRedemptionDiscountAmount = 0)
         {
             if (orderId <= 0 || customer == null) return;
+
+            int cleanPoints = Math.Max(0, pointsToSpend);
+            string? cleanProdName = cleanPoints > 0 && !string.IsNullOrWhiteSpace(pointsRedeemedProductName)
+                ? pointsRedeemedProductName.Trim()
+                : null;
+            double cleanProdDisc = cleanPoints > 0 && double.IsFinite(pointsRedemptionDiscountAmount) && pointsRedemptionDiscountAmount > 0
+                ? Math.Round(pointsRedemptionDiscountAmount, 2)
+                : 0;
 
             lock (_syncLock)
             {
@@ -142,6 +157,9 @@ namespace DoubleShoter.Helpers
                 {
                     existing.Customer = customer;
                     existing.SelectedReward = reward;
+                    existing.PointsToSpend = cleanPoints;
+                    existing.PointsRedeemedProductName = cleanProdName;
+                    existing.PointsRedemptionDiscountAmount = cleanProdDisc;
                 }
                 else
                 {
@@ -149,6 +167,9 @@ namespace DoubleShoter.Helpers
                     {
                         Customer = customer,
                         SelectedReward = reward,
+                        PointsToSpend = cleanPoints,
+                        PointsRedeemedProductName = cleanProdName,
+                        PointsRedemptionDiscountAmount = cleanProdDisc,
                         ScannedAt = DateTimeOffset.UtcNow
                     });
                 }
@@ -245,27 +266,45 @@ namespace DoubleShoter.Helpers
         }
 
         /// <summary>
-        /// Migrates attached customer cards when MergeTables merges sourceOrderId into targetOrderId,
-        /// preserving customers from both tables without duplicates.
+        /// Migrates attached customer cards AND manual discount baselines when MergeTables merges
+        /// sourceOrderId into targetOrderId, preserving discounts even when only one table has a loyalty card.
         /// </summary>
-        public static void MigrateOrder(int sourceOrderId, int targetOrderId)
+        public static void MigrateOrder(int sourceOrderId, int targetOrderId, double sourceManualDiscount = 0, double targetManualDiscount = 0)
         {
             if (sourceOrderId <= 0 || targetOrderId <= 0 || sourceOrderId == targetOrderId) return;
+
+            double cleanSrcManual = double.IsFinite(sourceManualDiscount) && sourceManualDiscount > 0 ? Math.Round(sourceManualDiscount, 2) : 0;
+            double cleanTgtManual = double.IsFinite(targetManualDiscount) && targetManualDiscount > 0 ? Math.Round(targetManualDiscount, 2) : 0;
 
             lock (_syncLock)
             {
                 EnsureHydratedLocked();
-                if (!_states.TryRemove(sourceOrderId, out var sourceState) || sourceState.Attachments.Count == 0)
+                bool hasSource = _states.TryRemove(sourceOrderId, out var sourceState) && sourceState.Attachments.Count > 0;
+                bool hasTarget = _states.TryGetValue(targetOrderId, out var existingTarget) && existingTarget.Attachments.Count > 0;
+
+                if (!hasSource && !hasTarget)
                 {
+                    return;
+                }
+
+                if (!hasSource && hasTarget)
+                {
+                    existingTarget!.ManualDiscountBaseline = Math.Round(existingTarget.ManualDiscountBaseline + cleanSrcManual, 2);
+                    PersistLocked();
                     return;
                 }
 
                 var targetState = _states.GetOrAdd(targetOrderId, _ => new OrderLoyaltyState
                 {
-                    ManualDiscountBaseline = 0
+                    ManualDiscountBaseline = cleanTgtManual
                 });
 
-                targetState.ManualDiscountBaseline = Math.Round(targetState.ManualDiscountBaseline + sourceState.ManualDiscountBaseline, 2);
+                if (!hasTarget)
+                {
+                    targetState.ManualDiscountBaseline = Math.Max(targetState.ManualDiscountBaseline, cleanTgtManual);
+                }
+
+                targetState.ManualDiscountBaseline = Math.Round(targetState.ManualDiscountBaseline + sourceState!.ManualDiscountBaseline, 2);
                 foreach (var att in sourceState.Attachments)
                 {
                     if (!targetState.Attachments.Any(t => t.Customer.Id == att.Customer.Id))

@@ -915,7 +915,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding Timestamp, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="155">
+                                    <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding TimeDisplay}" Width="155">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="VerticalAlignment" Value="Center"/>

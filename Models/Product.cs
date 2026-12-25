@@ -55,6 +55,18 @@ namespace DoubleShoter.Models
         public string RecipeJson { get; set; } = "{}"; // JSON dictionary mapping ingredientId (int) to double quantity
         public string? ImagePath { get; set; }
 
+        // Customer Mobile Menu & Per-Product Loyalty Redemption (isolated from POS sales logic)
+        public int RedeemPointsCost { get; set; } = 0; // 0 = hidden on customer menu & not redeemable directly
+        public bool IsVisibleOnCustomerMenu { get; set; } = true;
+        public bool IsBestSellerOnCustomerMenu { get; set; } = false;
+        public string CustomerDescription { get; set; } = string.Empty;
+
+        [JsonIgnore]
+        public bool HasRedeemPoints => RedeemPointsCost > 0;
+
+        [JsonIgnore]
+        public string RedeemPointsDisplay => RedeemPointsCost > 0 ? $"🎁 {RedeemPointsCost} نقطة" : "—";
+
         [JsonIgnore]
         public List<ProductSize> Sizes
         {

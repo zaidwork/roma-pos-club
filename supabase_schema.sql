@@ -620,8 +620,11 @@ BEGIN
 END;
 $$;
 
--- 5D. Logout Customer
-CREATE OR REPLACE FUNCTION public.logout_roma_customer(p_token TEXT)
+-- 5D. Logout Customer (also removes THIS device's Web Push subscription so the next user never gets prior customer alerts!)
+CREATE OR REPLACE FUNCTION public.logout_roma_customer(
+    p_token TEXT,
+    p_endpoint TEXT DEFAULT NULL
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -629,9 +632,23 @@ SET search_path = ''
 AS $$
 DECLARE
     v_token_hash TEXT;
+    v_customer_id BIGINT;
 BEGIN
     IF p_token IS NOT NULL AND LENGTH(TRIM(p_token)) >= 16 THEN
         v_token_hash := encode(extensions.digest(convert_to(TRIM(p_token), 'UTF8'), 'sha256'::text), 'hex');
+
+        IF p_endpoint IS NOT NULL AND LENGTH(TRIM(p_endpoint)) > 0 THEN
+            SELECT customer_id INTO v_customer_id
+            FROM public.roma_customer_sessions
+            WHERE token_hash = v_token_hash AND expires_at > NOW()
+            LIMIT 1;
+
+            IF v_customer_id IS NOT NULL THEN
+                DELETE FROM public.roma_push_subscriptions
+                WHERE customer_id = v_customer_id AND endpoint = TRIM(p_endpoint);
+            END IF;
+        END IF;
+
         DELETE FROM public.roma_customer_sessions WHERE token_hash = v_token_hash;
     END IF;
     RETURN jsonb_build_object('ok', true);
@@ -758,6 +775,7 @@ $$;
 -- 5H. Atomic Order Award & Reward Redemption RPC (called by POS on payment, split payment & paid debt!)
 DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT);
 DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT);
+DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN);
 
 CREATE OR REPLACE FUNCTION public.award_loyalty_for_order(
     p_customer_id BIGINT,
@@ -771,7 +789,9 @@ CREATE OR REPLACE FUNCTION public.award_loyalty_for_order(
     p_scanned_at TIMESTAMPTZ DEFAULT NULL,
     p_visit_note TEXT DEFAULT NULL,
     p_idempotency_key TEXT DEFAULT NULL,
-    p_redeem_only BOOLEAN DEFAULT FALSE
+    p_redeem_only BOOLEAN DEFAULT FALSE,
+    p_points_spent INT DEFAULT 0,
+    p_redeemed_item_name TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -783,6 +803,8 @@ DECLARE
     v_cust RECORD;
     v_points_earned INT := 0;
     v_stamps_earned INT := 0;
+    v_points_spent INT := GREATEST(0, COALESCE(p_points_spent, 0));
+    v_redeemed_item TEXT := NULLIF(LEFT(TRIM(COALESCE(p_redeemed_item_name, '')), 120), '');
     v_new_points INT;
     v_new_stamps INT;
     v_new_visits INT;
@@ -821,6 +843,36 @@ BEGIN
             'new_stamps', v_cust.stamps,
             'tier', v_cust.tier,
             'unlocked_count', 0
+        );
+    END IF;
+
+    -- 0. Atomically verify and deduct direct product points redemption if supplied
+    IF v_points_spent > 0 THEN
+        IF v_cust.points < v_points_spent THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'INSUFFICIENT_POINTS', 'current_points', v_cust.points);
+        END IF;
+
+        v_new_points := v_cust.points - v_points_spent;
+        UPDATE public.roma_customers
+        SET points = v_new_points,
+            updated_at = NOW()
+        WHERE id = p_customer_id;
+        v_cust.points := v_new_points;
+
+        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
+        VALUES (
+            p_customer_id,
+            'PointsRedeemed',
+            -v_points_spent,
+            COALESCE(p_order_total, 0),
+            p_order_id,
+            p_table_number,
+            v_effective_items,
+            v_effective_summary,
+            v_effective_scanned,
+            'استبدال ' || v_points_spent::TEXT || ' نقطة مقابل: ' || COALESCE(v_redeemed_item, 'منتج مجاني'),
+            COALESCE(p_cashier_name, 'كاشير'),
+            CASE WHEN COALESCE(p_redeem_only, FALSE) AND p_redeemed_reward_id IS NULL THEN v_idem ELSE NULL END
         );
     END IF;
 
@@ -949,6 +1001,11 @@ BEGIN
     IF v_unlocked_count > 0 THEN
         v_notif_title := '🎉 مبروك يا ' || v_cust.full_name || '! فتحت هدية جديدة';
         v_notif_body := 'حصلت على: ' || v_settings.auto_reward_title || ' في ROMA Cafe! يمكنك استخدامها في زيارتك القادمة.';
+    ELSIF v_points_spent > 0 THEN
+        v_notif_title := '🎁 تم استبدال نقاطك بنجاح في ROMA Cafe';
+        v_notif_body := 'تم خصم ' || v_points_spent::TEXT || ' نقطة مقابل ' || COALESCE(v_redeemed_item, 'منتج مجاني') ||
+            CASE WHEN v_points_earned > 0 THEN ' وإضافة +' || v_points_earned::TEXT || ' نقطة' ELSE '' END ||
+            ' (رصيدك الحالي: ' || v_new_points::TEXT || ' نقطة).';
     ELSE
         v_notif_title := 'شكراً لزيارتك ROMA Cafe ☕';
         v_notif_body := 'تم تحديث كرتك: ' ||
@@ -1098,9 +1155,9 @@ REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM PU
 REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) TO service_role;
 
-REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN) TO service_role;
+REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) TO service_role;
 
 REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT) FROM anon, authenticated;

@@ -75,7 +75,7 @@ namespace DoubleShoter.DataAccess
 
             foreach (var kvp in deductions)
             {
-                using var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = stockLevel - @deduction WHERE id = @id", connection, transaction);
+                using var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = MAX(0, stockLevel - @deduction) WHERE id = @id", connection, transaction);
                 cmd.Parameters.AddWithValue("@deduction", kvp.Value);
                 cmd.Parameters.AddWithValue("@id", kvp.Key);
                 cmd.ExecuteNonQuery();
@@ -342,6 +342,12 @@ namespace DoubleShoter.DataAccess
                 AddColumnIfNotExists(connection, "users", "evaluationNotes", "TEXT NULL");
                 AddColumnIfNotExists(connection, "debts", "loyaltyJson", "TEXT NULL");
                 AddColumnIfNotExists(connection, "debts", "loyaltyAwarded", "INTEGER DEFAULT 0");
+                AddColumnIfNotExists(connection, "products", "redeemPoints", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfNotExists(connection, "products", "isVisibleOnMenu", "INTEGER NOT NULL DEFAULT 1");
+                AddColumnIfNotExists(connection, "products", "isBestSeller", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfNotExists(connection, "products", "customerDescription", "TEXT NOT NULL DEFAULT ''");
+                AddColumnIfNotExists(connection, "pending_loyalty_awards", "pointsSpent", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfNotExists(connection, "pending_loyalty_awards", "redeemedItemName", "TEXT NULL");
 
                 using (var shiftIdxCmd = new SqliteCommand("CREATE INDEX IF NOT EXISTS idx_orders_shiftId ON orders(shiftId);", connection))
                 {
@@ -1058,6 +1064,10 @@ namespace DoubleShoter.DataAccess
                     }
 
                     tx.Commit();
+                    if (HasLocalBusinessData())
+                    {
+                        MarkDomainDirty("menu");
+                    }
                 }
                 catch
                 {
@@ -1235,6 +1245,7 @@ namespace DoubleShoter.DataAccess
                 }
 
                 transaction.Commit();
+                // NOTE: 'users' is strictly local per device (never synced), so changing a local PIN must NOT mark business domains dirty!
             }
             catch
             {
@@ -1286,6 +1297,7 @@ namespace DoubleShoter.DataAccess
                 }
 
                 transaction.Commit();
+                // NOTE: 'users' is strictly local per device (never synced).
             }
             catch
             {
@@ -1514,7 +1526,8 @@ namespace DoubleShoter.DataAccess
                 if (!includeArchived)
                 {
                     sql = @"
-                        SELECT p.id, p.nameAr, p.categoryId, p.price, p.unit, p.modifiersJson, p.isArchived, p.recipeJson, p.imagePath, p.sizesJson 
+                        SELECT p.id, p.nameAr, p.categoryId, p.price, p.unit, p.modifiersJson, p.isArchived, p.recipeJson, p.imagePath, p.sizesJson,
+                               COALESCE(p.redeemPoints, 0), COALESCE(p.isVisibleOnMenu, 1), COALESCE(p.isBestSeller, 0), COALESCE(p.customerDescription, '')
                         FROM products p
                         LEFT JOIN categories c ON p.categoryId = c.id
                         WHERE p.isArchived = 0 AND (c.isArchived IS NULL OR c.isArchived = 0)
@@ -1523,7 +1536,8 @@ namespace DoubleShoter.DataAccess
                 else
                 {
                     sql = @"
-                        SELECT p.id, p.nameAr, p.categoryId, p.price, p.unit, p.modifiersJson, p.isArchived, p.recipeJson, p.imagePath, p.sizesJson 
+                        SELECT p.id, p.nameAr, p.categoryId, p.price, p.unit, p.modifiersJson, p.isArchived, p.recipeJson, p.imagePath, p.sizesJson,
+                               COALESCE(p.redeemPoints, 0), COALESCE(p.isVisibleOnMenu, 1), COALESCE(p.isBestSeller, 0), COALESCE(p.customerDescription, '')
                         FROM products p
                         LEFT JOIN categories c ON p.categoryId = c.id
                         ORDER BY CASE WHEN c.nameAr LIKE '%ثلاج%' THEN 0 ELSE 1 END, p.id ASC";
@@ -1544,7 +1558,11 @@ namespace DoubleShoter.DataAccess
                             IsArchived = reader.GetInt32(6) == 1,
                             RecipeJson = reader.GetString(7),
                             ImagePath = reader.IsDBNull(8) ? null : reader.GetString(8),
-                            SizesJson = reader.IsDBNull(9) ? "[]" : reader.GetString(9)
+                            SizesJson = reader.IsDBNull(9) ? "[]" : reader.GetString(9),
+                            RedeemPointsCost = reader.IsDBNull(10) ? 0 : Math.Max(0, reader.GetInt32(10)),
+                            IsVisibleOnCustomerMenu = reader.IsDBNull(11) || reader.GetInt32(11) != 0,
+                            IsBestSellerOnCustomerMenu = !reader.IsDBNull(12) && reader.GetInt32(12) != 0,
+                            CustomerDescription = reader.IsDBNull(13) ? string.Empty : reader.GetString(13)
                         });
                     }
                 }
@@ -1563,8 +1581,8 @@ namespace DoubleShoter.DataAccess
                     {
                         long prodId = prod.Id;
                         string sql = prod.Id == 0 
-                            ? "INSERT INTO products (nameAr, categoryId, price, unit, modifiersJson, isArchived, recipeJson, imagePath, sizesJson) VALUES (@name, @cat, @price, @unit, @mods, @archived, @recipe, @imagePath, @sizesJson); SELECT last_insert_rowid();" 
-                            : "UPDATE products SET nameAr = @name, categoryId = @cat, price = @price, unit = @unit, modifiersJson = @mods, isArchived = @archived, recipeJson = @recipe, imagePath = @imagePath, sizesJson = @sizesJson WHERE id = @id";
+                            ? "INSERT INTO products (nameAr, categoryId, price, unit, modifiersJson, isArchived, recipeJson, imagePath, sizesJson, redeemPoints, isVisibleOnMenu, isBestSeller, customerDescription) VALUES (@name, @cat, @price, @unit, @mods, @archived, @recipe, @imagePath, @sizesJson, @redeemPoints, @isVisibleOnMenu, @isBestSeller, @customerDescription); SELECT last_insert_rowid();" 
+                            : "UPDATE products SET nameAr = @name, categoryId = @cat, price = @price, unit = @unit, modifiersJson = @mods, isArchived = @archived, recipeJson = @recipe, imagePath = @imagePath, sizesJson = @sizesJson, redeemPoints = @redeemPoints, isVisibleOnMenu = @isVisibleOnMenu, isBestSeller = @isBestSeller, customerDescription = @customerDescription WHERE id = @id";
                         using (var cmd = new SqliteCommand(sql, connection, transaction))
                         {
                             if (prod.Id != 0)
@@ -1580,6 +1598,10 @@ namespace DoubleShoter.DataAccess
                             cmd.Parameters.AddWithValue("@recipe", prod.RecipeJson);
                             cmd.Parameters.AddWithValue("@imagePath", (object?)prod.ImagePath ?? DBNull.Value);
                             cmd.Parameters.AddWithValue("@sizesJson", prod.SizesJson ?? "[]");
+                            cmd.Parameters.AddWithValue("@redeemPoints", Math.Max(0, prod.RedeemPointsCost));
+                            cmd.Parameters.AddWithValue("@isVisibleOnMenu", prod.IsVisibleOnCustomerMenu ? 1 : 0);
+                            cmd.Parameters.AddWithValue("@isBestSeller", prod.IsBestSellerOnCustomerMenu ? 1 : 0);
+                            cmd.Parameters.AddWithValue("@customerDescription", (prod.CustomerDescription ?? string.Empty).Trim());
                             
                             if (prod.Id == 0)
                             {
@@ -1917,7 +1939,7 @@ namespace DoubleShoter.DataAccess
             return null;
         }
 
-        public static void CloseTableAndPay(int tableId, int orderId, string paymentMethod, int cashierId, int? debtorId = null, string? debtNotes = null, string? deferredDebtLoyaltyJson = null)
+        public static bool CloseTableAndPay(int tableId, int orderId, string paymentMethod, int cashierId, int? debtorId = null, string? debtNotes = null, string? deferredDebtLoyaltyJson = null)
         {
             if (string.Equals(paymentMethod, "Debt", StringComparison.OrdinalIgnoreCase) && !debtorId.HasValue)
             {
@@ -1949,7 +1971,7 @@ namespace DoubleShoter.DataAccess
                 {
                     // Already closed/cancelled — do NOT double-deduct inventory or insert duplicate debt!
                     transaction.Rollback();
-                    return;
+                    return false;
                 }
 
                 // 2. Read items & total to deduct inventory once and record debt
@@ -1987,8 +2009,9 @@ namespace DoubleShoter.DataAccess
                 // 4. Reset table status to Free (if tableId > 0)
                 if (tableId > 0)
                 {
-                    using var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @tableId", connection, transaction);
+                    using var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @tableId AND (currentOrderId = @orderId OR currentOrderId IS NULL)", connection, transaction);
                     cmd.Parameters.AddWithValue("@tableId", tableId);
+                    cmd.Parameters.AddWithValue("@orderId", orderId);
                     cmd.ExecuteNonQuery();
                 }
 
@@ -1997,6 +2020,7 @@ namespace DoubleShoter.DataAccess
                     MarkDomainDirty("tables", "orders", "inventory", "debts");
                 else
                     MarkDomainDirty("tables", "orders", "inventory");
+                return true;
             }
             catch
             {
@@ -2060,19 +2084,30 @@ namespace DoubleShoter.DataAccess
                         throw new InvalidOperationException($"الطاولة المستهدفة ({targetTableNum}) مشغولة بالفعل. استخدم دمج الطاولات بدلاً من النقل.");
                 }
 
-                // 1. Move active order to target table (must still be Active)
-                using (var cmd = new SqliteCommand("UPDATE orders SET tableId = @targetTableId WHERE id = @orderId AND status = 'Active'", connection, transaction))
+                // Verify source table actually owns the source order (prevents freeing a newer order on stale UI!)
+                using (var checkSrc = new SqliteCommand("SELECT currentOrderId FROM tables WHERE id = @sourceTableId", connection, transaction))
+                {
+                    checkSrc.Parameters.AddWithValue("@sourceTableId", sourceTableId);
+                    var srcOrdObj = checkSrc.ExecuteScalar();
+                    if (srcOrdObj == null || srcOrdObj == DBNull.Value || Convert.ToInt32(srcOrdObj) != orderId)
+                        throw new InvalidOperationException("الطلب المصدر لم يعد مرتبطاً بهذه الطاولة.");
+                }
+
+                // 1. Move active order to target table (must still be Active and belong to sourceTableId)
+                using (var cmd = new SqliteCommand("UPDATE orders SET tableId = @targetTableId WHERE id = @orderId AND tableId = @sourceTableId AND status = 'Active'", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@targetTableId", targetTableId);
                     cmd.Parameters.AddWithValue("@orderId", orderId);
+                    cmd.Parameters.AddWithValue("@sourceTableId", sourceTableId);
                     if (cmd.ExecuteNonQuery() != 1)
-                        throw new InvalidOperationException("الطلب المصدر لم يعد نشطاً.");
+                        throw new InvalidOperationException("الطلب المصدر لم يعد نشطاً على هذه الطاولة.");
                 }
 
                 // 2. Free source table
-                using (var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @sourceTableId", connection, transaction))
+                using (var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @sourceTableId AND currentOrderId = @orderId", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@sourceTableId", sourceTableId);
+                    cmd.Parameters.AddWithValue("@orderId", orderId);
                     cmd.ExecuteNonQuery();
                 }
 
@@ -2115,16 +2150,25 @@ namespace DoubleShoter.DataAccess
             using var transaction = connection.BeginTransaction();
             try
             {
+                // Verify source table actually owns sourceOrderId before merging
+                using (var checkSrcTbl = new SqliteCommand("SELECT currentOrderId FROM tables WHERE id = @sourceTableId", connection, transaction))
+                {
+                    checkSrcTbl.Parameters.AddWithValue("@sourceTableId", sourceTableId);
+                    var srcOrdObj = checkSrcTbl.ExecuteScalar();
+                    if (srcOrdObj == null || srcOrdObj == DBNull.Value || Convert.ToInt32(srcOrdObj) != sourceOrderId)
+                        throw new InvalidOperationException("طلب الطاولة المصدر تغيّر أو نُقل مسبقاً.");
+                }
+
                 // 1. Read source order (including discount & status!)
                 string sourceItemsJson = "[]";
                 string sourceNotes = "";
                 double sourceDiscount = 0;
-                using (var cmd = new SqliteCommand("SELECT itemsJson, notes, discount, status FROM orders WHERE id = @sourceOrderId", connection, transaction))
+                using (var cmd = new SqliteCommand("SELECT itemsJson, notes, discount, status, tableId FROM orders WHERE id = @sourceOrderId", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@sourceOrderId", sourceOrderId);
                     using var reader = cmd.ExecuteReader();
-                    if (!reader.Read() || !string.Equals(reader.GetString(3), "Active", StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("طلب الطاولة المصدر غير نشط.");
+                    if (!reader.Read() || !string.Equals(reader.GetString(3), "Active", StringComparison.OrdinalIgnoreCase) || reader.GetInt32(4) != sourceTableId)
+                        throw new InvalidOperationException("طلب الطاولة المصدر غير نشط على هذه الطاولة.");
                     sourceItemsJson = reader.GetString(0);
                     sourceNotes = reader.IsDBNull(1) ? "" : reader.GetString(1);
                     sourceDiscount = reader.IsDBNull(2) ? 0 : reader.GetDouble(2);
@@ -2203,9 +2247,10 @@ namespace DoubleShoter.DataAccess
                 }
 
                 // 6. Free source table
-                using (var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @sourceTableId", connection, transaction))
+                using (var cmd = new SqliteCommand("UPDATE tables SET status = 'Free', currentOrderId = NULL WHERE id = @sourceTableId AND currentOrderId = @sourceOrderId", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@sourceTableId", sourceTableId);
+                    cmd.Parameters.AddWithValue("@sourceOrderId", sourceOrderId);
                     cmd.ExecuteNonQuery();
                 }
 
@@ -2307,20 +2352,23 @@ namespace DoubleShoter.DataAccess
             return list;
         }
 
-        public static void CancelTakeawayOrder(int orderId)
+        public static bool CancelTakeawayOrder(int orderId)
         {
-            using (var connection = new SqliteConnection(ConnectionString))
+            using var connection = OpenConnection();
+            string completedAtStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+            int affected;
+            using (var cmd = new SqliteCommand("UPDATE orders SET status = 'Cancelled', completedAt = @completedAt WHERE id = @orderId AND tableId = 0 AND status = 'Active'", connection))
             {
-                connection.Open();
-                string completedAtStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-                using (var cmd = new SqliteCommand("UPDATE orders SET status = 'Cancelled', completedAt = @completedAt WHERE id = @orderId AND tableId = 0", connection))
-                {
-                    cmd.Parameters.AddWithValue("@completedAt", completedAtStr);
-                    cmd.Parameters.AddWithValue("@orderId", orderId);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.Parameters.AddWithValue("@completedAt", completedAtStr);
+                cmd.Parameters.AddWithValue("@orderId", orderId);
+                affected = cmd.ExecuteNonQuery();
             }
-            MarkDomainDirty("orders");
+            if (affected > 0)
+            {
+                MarkDomainDirty("orders");
+                return true;
+            }
+            return false;
         }
         #endregion
 
@@ -2424,7 +2472,7 @@ namespace DoubleShoter.DataAccess
             }
         }
 
-        public static void CloseShift(int shiftId, double endingCash, double expectedCash, double shortageOverage)
+        public static (bool Success, double ExpectedCash, double Discrepancy) CloseShift(int shiftId, double endingCash, double expectedCash, double shortageOverage)
         {
             if (!double.IsFinite(endingCash) || endingCash < 0)
                 throw new ArgumentException("المبلغ الختامي غير صالح.", nameof(endingCash));
@@ -2438,7 +2486,8 @@ namespace DoubleShoter.DataAccess
                 // Recompute expectedCash atomically at commit time (prevents TOCTOU window during cash counting!)
                 string startTime = "";
                 double startingCash = 0;
-                using (var getShift = new SqliteCommand("SELECT startTime, startingCash FROM shifts WHERE id = @id", connection, transaction))
+                string status = "";
+                using (var getShift = new SqliteCommand("SELECT startTime, startingCash, status FROM shifts WHERE id = @id", connection, transaction))
                 {
                     getShift.Parameters.AddWithValue("@id", shiftId);
                     using var r = getShift.ExecuteReader();
@@ -2446,6 +2495,13 @@ namespace DoubleShoter.DataAccess
                         throw new InvalidOperationException("لم يتم العثور على الوردية المطلوبة.");
                     startTime = r.GetString(0);
                     startingCash = r.GetDouble(1);
+                    status = r.GetString(2);
+                }
+
+                if (!string.Equals(status, "Open", StringComparison.OrdinalIgnoreCase))
+                {
+                    transaction.Rollback();
+                    return (false, expectedCash, shortageOverage);
                 }
 
                 double cashSales = 0, debtCash = 0, expenses = 0;
@@ -2473,6 +2529,7 @@ namespace DoubleShoter.DataAccess
                 double exactExpected = Math.Round(startingCash + cashSales + debtCash - expenses, 2);
                 double exactShortage = Math.Round(endingCash - exactExpected, 2);
 
+                int affected;
                 using (var cmd = new SqliteCommand(@"
                     UPDATE shifts 
                     SET status = 'Closed', endTime = @end, endingCash = @cash, expectedCash = @expectedCash, shortageOverage = @shortageOverage 
@@ -2483,11 +2540,18 @@ namespace DoubleShoter.DataAccess
                     cmd.Parameters.AddWithValue("@expectedCash", exactExpected);
                     cmd.Parameters.AddWithValue("@shortageOverage", exactShortage);
                     cmd.Parameters.AddWithValue("@id", shiftId);
-                    cmd.ExecuteNonQuery();
+                    affected = cmd.ExecuteNonQuery();
+                }
+
+                if (affected == 0)
+                {
+                    transaction.Rollback();
+                    return (false, exactExpected, exactShortage);
                 }
 
                 transaction.Commit();
                 MarkDomainDirty("shifts");
+                return (true, exactExpected, exactShortage);
             }
             catch
             {
@@ -2617,6 +2681,7 @@ namespace DoubleShoter.DataAccess
                 }
 
                 transaction.Commit();
+                MarkDomainDirty("tables", "orders", "inventory", "shifts", "expenses", "debts", "audit_logs");
             }
             catch
             {
@@ -2796,6 +2861,70 @@ namespace DoubleShoter.DataAccess
         }
 
         #region Expenses (Petty Cash)
+        private static bool RecalculateClosedShiftSnapshotInternal(SqliteConnection connection, SqliteTransaction transaction, int shiftId)
+        {
+            if (shiftId <= 0) return false;
+            string status = "";
+            string startTime = "";
+            string endTime = "";
+            double startingCash = 0;
+            double endingCash = 0;
+            using (var cmd = new SqliteCommand("SELECT status, startTime, COALESCE(endTime, ''), startingCash, COALESCE(endingCash, 0.0) FROM shifts WHERE id = @sid;", connection, transaction))
+            {
+                cmd.Parameters.AddWithValue("@sid", shiftId);
+                using var r = cmd.ExecuteReader();
+                if (!r.Read()) return false;
+                status = r.GetString(0);
+                startTime = r.GetString(1);
+                endTime = r.GetString(2);
+                startingCash = r.GetDouble(3);
+                endingCash = r.GetDouble(4);
+            }
+            if (!string.Equals(status, "Closed", StringComparison.OrdinalIgnoreCase)) return false;
+
+            double cashSales = 0, debtCash = 0, expenses = 0;
+            using (var c1 = new SqliteCommand(@"
+                SELECT COALESCE(SUM(total), 0.0) FROM orders
+                WHERE status = 'Completed' AND paymentMethod = 'Cash'
+                  AND (shiftId = @sid OR (shiftId IS NULL AND @end != '' AND completedAt >= @start AND completedAt <= @end))", connection, transaction))
+            {
+                c1.Parameters.AddWithValue("@sid", shiftId);
+                c1.Parameters.AddWithValue("@start", startTime);
+                c1.Parameters.AddWithValue("@end", endTime);
+                cashSales = Convert.ToDouble(c1.ExecuteScalar() ?? 0.0);
+            }
+            using (var c2 = new SqliteCommand("SELECT COALESCE(SUM(amountPaid), 0.0) FROM debt_payments WHERE shiftId = @sid AND paymentMethod = 'Cash'", connection, transaction))
+            {
+                c2.Parameters.AddWithValue("@sid", shiftId);
+                debtCash = Convert.ToDouble(c2.ExecuteScalar() ?? 0.0);
+            }
+            using (var c3 = new SqliteCommand("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE shiftId = @sid", connection, transaction))
+            {
+                c3.Parameters.AddWithValue("@sid", shiftId);
+                expenses = Convert.ToDouble(c3.ExecuteScalar() ?? 0.0);
+            }
+
+            double exactExpected = Math.Round(startingCash + cashSales + debtCash - expenses, 2);
+            double exactShortage = Math.Round(endingCash - exactExpected, 2);
+
+            using (var upd = new SqliteCommand("UPDATE shifts SET expectedCash = @exp, shortageOverage = @sh WHERE id = @sid;", connection, transaction))
+            {
+                upd.Parameters.AddWithValue("@exp", exactExpected);
+                upd.Parameters.AddWithValue("@sh", exactShortage);
+                upd.Parameters.AddWithValue("@sid", shiftId);
+                upd.ExecuteNonQuery();
+            }
+            return true;
+        }
+
+        private static bool IsShiftOpenInternal(SqliteConnection connection, SqliteTransaction transaction, int shiftId)
+        {
+            if (shiftId <= 0) return false;
+            using var cmd = new SqliteCommand("SELECT status FROM shifts WHERE id = @sid LIMIT 1;", connection, transaction);
+            cmd.Parameters.AddWithValue("@sid", shiftId);
+            return string.Equals(cmd.ExecuteScalar()?.ToString(), "Open", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static void AddExpense(int shiftId, double amount, string description, int? inventoryItemId = null, double quantity = 0)
         {
             if (!double.IsFinite(amount) || amount <= 0)
@@ -2807,8 +2936,8 @@ namespace DoubleShoter.DataAccess
             using var transaction = connection.BeginTransaction();
             try
             {
-                // If shiftId <= 0, ONLY attach to an Open shift — never corrupt a Closed shift!
-                if (shiftId <= 0)
+                // Verify provided shiftId is actually Open; never silently book a new expense onto a Closed shift!
+                if (shiftId <= 0 || !IsShiftOpenInternal(connection, transaction, shiftId))
                 {
                     int? openShiftId = GetActiveShiftIdInternal(connection, transaction);
                     if (!openShiftId.HasValue)
@@ -2957,26 +3086,31 @@ namespace DoubleShoter.DataAccess
                 {
                     try
                     {
-                        // 1. Get the expense details to see if we need to revert inventory stock
+                        // 1. Get the expense details to see if we need to revert inventory stock / update closed shift
                         int? inventoryItemId = null;
                         double quantity = 0;
-                        using (var cmd = new SqliteCommand("SELECT inventoryItemId, quantity FROM expenses WHERE id = @id", connection, transaction))
+                        int shiftId = 0;
+                        bool found = false;
+                        using (var cmd = new SqliteCommand("SELECT inventoryItemId, quantity, shiftId FROM expenses WHERE id = @id", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@id", expenseId);
                             using (var reader = cmd.ExecuteReader())
                             {
                                 if (reader.Read())
                                 {
+                                    found = true;
                                     inventoryItemId = reader.IsDBNull(0) ? (int?)null : reader.GetInt32(0);
                                     quantity = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
+                                    shiftId = reader.IsDBNull(2) ? 0 : reader.GetInt32(2);
                                 }
                             }
                         }
+                        if (!found) { transaction.Rollback(); return; }
 
-                        // 2. Revert inventory stock if needed
+                        // 2. Revert inventory stock if needed (never negative)
                         if (inventoryItemId.HasValue && inventoryItemId.Value > 0 && quantity > 0)
                         {
-                            using (var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = stockLevel - @qty WHERE id = @id", connection, transaction))
+                            using (var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = MAX(0, stockLevel - @qty) WHERE id = @id", connection, transaction))
                             {
                                 cmd.Parameters.AddWithValue("@qty", quantity);
                                 cmd.Parameters.AddWithValue("@id", inventoryItemId.Value);
@@ -2991,10 +3125,13 @@ namespace DoubleShoter.DataAccess
                             cmd.ExecuteNonQuery();
                         }
 
-
+                        bool shiftUpdated = RecalculateClosedShiftSnapshotInternal(connection, transaction, shiftId);
 
                         transaction.Commit();
-                        MarkDomainDirty("expenses", "inventory");
+                        if (shiftUpdated)
+                            MarkDomainDirty("expenses", "inventory", "shifts");
+                        else
+                            MarkDomainDirty("expenses", "inventory");
                     }
                     catch
                     {
@@ -3007,6 +3144,12 @@ namespace DoubleShoter.DataAccess
 
         public static void UpdateExpense(int expenseId, double amount, string description, int? inventoryItemId = null, double quantity = 0)
         {
+            if (!double.IsFinite(amount) || amount <= 0)
+                throw new ArgumentException("مبلغ المصروف يجب أن يكون رقماً موجباً.", nameof(amount));
+            if (!double.IsFinite(quantity) || quantity < 0)
+                throw new ArgumentException("الكمية يجب أن تكون صفراً أو موجبة.", nameof(quantity));
+            amount = Math.Round(amount, 2);
+
             using (var connection = new SqliteConnection(ConnectionString))
             {
                 connection.Open();
@@ -3017,36 +3160,26 @@ namespace DoubleShoter.DataAccess
                         // 1. Retrieve current/old expense values to revert old inventory stock
                         int? oldInventoryItemId = null;
                         double oldQuantity = 0;
-                        string createdAt = "";
                         int shiftId = 0;
-                        using (var cmd = new SqliteCommand("SELECT inventoryItemId, quantity, createdAt, shiftId FROM expenses WHERE id = @id", connection, transaction))
+                        bool found = false;
+                        using (var cmd = new SqliteCommand("SELECT inventoryItemId, quantity, shiftId FROM expenses WHERE id = @id", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@id", expenseId);
                             using (var reader = cmd.ExecuteReader())
                             {
                                 if (reader.Read())
                                 {
+                                    found = true;
                                     oldInventoryItemId = reader.IsDBNull(0) ? (int?)null : reader.GetInt32(0);
                                     oldQuantity = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
-                                    createdAt = reader.GetString(2);
-                                    shiftId = reader.GetInt32(3);
+                                    shiftId = reader.IsDBNull(2) ? 0 : reader.GetInt32(2);
                                 }
                             }
                         }
+                        if (!found) { transaction.Rollback(); return; }
 
-                        // 2. Revert old inventory stock if it existed
-                        if (oldInventoryItemId.HasValue && oldInventoryItemId.Value > 0 && oldQuantity > 0)
-                        {
-                            // Deduct the old quantity from inventory
-                            using (var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = stockLevel - @deduction WHERE id = @id", connection, transaction))
-                            {
-                                cmd.Parameters.AddWithValue("@deduction", oldQuantity);
-                                cmd.Parameters.AddWithValue("@id", oldInventoryItemId.Value);
-                                cmd.ExecuteNonQuery();
-                            }
-                        }
-
-                        // 3. Update the expense record in DB
+                        // 2. Update the expense record first & verify row exists (prevents phantom stock inflation!)
+                        int affected;
                         using (var cmd = new SqliteCommand(@"
                             UPDATE expenses 
                             SET amount = @amount, description = @description, inventoryItemId = @inventoryItemId, quantity = @quantity 
@@ -3057,7 +3190,19 @@ namespace DoubleShoter.DataAccess
                             cmd.Parameters.AddWithValue("@inventoryItemId", (object?)inventoryItemId ?? DBNull.Value);
                             cmd.Parameters.AddWithValue("@quantity", quantity);
                             cmd.Parameters.AddWithValue("@id", expenseId);
-                            cmd.ExecuteNonQuery();
+                            affected = cmd.ExecuteNonQuery();
+                        }
+                        if (affected == 0) { transaction.Rollback(); return; }
+
+                        // 3. Revert old inventory stock (clamped at 0)
+                        if (oldInventoryItemId.HasValue && oldInventoryItemId.Value > 0 && oldQuantity > 0)
+                        {
+                            using (var cmd = new SqliteCommand("UPDATE inventory SET stockLevel = MAX(0, stockLevel - @deduction) WHERE id = @id", connection, transaction))
+                            {
+                                cmd.Parameters.AddWithValue("@deduction", oldQuantity);
+                                cmd.Parameters.AddWithValue("@id", oldInventoryItemId.Value);
+                                cmd.ExecuteNonQuery();
+                            }
                         }
 
                         // 4. Apply new inventory stock if it is linked
@@ -3071,10 +3216,13 @@ namespace DoubleShoter.DataAccess
                             }
                         }
 
-
+                        bool shiftUpdated = RecalculateClosedShiftSnapshotInternal(connection, transaction, shiftId);
 
                         transaction.Commit();
-                        MarkDomainDirty("expenses", "inventory");
+                        if (shiftUpdated)
+                            MarkDomainDirty("expenses", "inventory", "shifts");
+                        else
+                            MarkDomainDirty("expenses", "inventory");
                     }
                     catch
                     {
@@ -3241,12 +3389,57 @@ namespace DoubleShoter.DataAccess
                 else
                 {
                     // Final split payment finished!
-                    // If this was a custom-amount split (virtual ProductId=0), deduct real remaining items from original order once!
+                    // Deduct ANY remaining real items from originalOrder not already deducted in paidItems
+                    // (fixes mixed custom-amount + item split leaking inventory for undeducted items!)
+                    var origRealItems = (JsonSerializer.Deserialize<List<OrderItem>>(originalItemsJson) ?? new List<OrderItem>())
+                        .Where(i => i.ProductId > 0).ToList();
                     if (!hasRealPaidItems)
                     {
-                        var origRealItems = (JsonSerializer.Deserialize<List<OrderItem>>(originalItemsJson) ?? new List<OrderItem>())
-                            .Where(i => i.ProductId > 0).ToList();
                         DeductInventoryForItems(connection, transaction, origRealItems);
+                    }
+                    else
+                    {
+                        var remainingToDeduct = new List<OrderItem>();
+                        var paidPool = paidItems.Where(i => i.ProductId > 0)
+                            .Select(p => new OrderItem
+                            {
+                                ProductId = p.ProductId,
+                                NameAr = p.NameAr,
+                                SelectedSize = p.SelectedSize,
+                                Modifiers = p.Modifiers,
+                                Price = p.Price,
+                                Quantity = p.Quantity
+                            }).ToList();
+
+                        foreach (var orig in origRealItems)
+                        {
+                            int need = orig.Quantity;
+                            foreach (var p in paidPool.Where(x => x.ProductId == orig.ProductId && x.Quantity > 0 &&
+                                (x.SelectedSize ?? "") == (orig.SelectedSize ?? "") &&
+                                (x.Modifiers ?? "") == (orig.Modifiers ?? "")))
+                            {
+                                int used = Math.Min(need, p.Quantity);
+                                p.Quantity -= used;
+                                need -= used;
+                                if (need == 0) break;
+                            }
+                            if (need > 0)
+                            {
+                                remainingToDeduct.Add(new OrderItem
+                                {
+                                    ProductId = orig.ProductId,
+                                    NameAr = orig.NameAr,
+                                    SelectedSize = orig.SelectedSize,
+                                    Modifiers = orig.Modifiers,
+                                    Price = orig.Price,
+                                    Quantity = need
+                                });
+                            }
+                        }
+                        if (remainingToDeduct.Count > 0)
+                        {
+                            DeductInventoryForItems(connection, transaction, remainingToDeduct);
+                        }
                     }
 
                     // Mark original order SplitClosed with total = 0 so revenue & expectedCash are NEVER double-counted!
@@ -3266,7 +3459,10 @@ namespace DoubleShoter.DataAccess
                 }
 
                 transaction.Commit();
-                MarkDomainDirty("tables", "orders", "inventory");
+                if (string.Equals(paymentMethod, "Debt", StringComparison.OrdinalIgnoreCase) && debtorId.HasValue)
+                    MarkDomainDirty("tables", "orders", "inventory", "debts");
+                else
+                    MarkDomainDirty("tables", "orders", "inventory");
                 return (int)newOrderId;
             }
             catch
@@ -3278,6 +3474,52 @@ namespace DoubleShoter.DataAccess
         #endregion
         #endregion
 
+        private static Dictionary<string, long> SnapshotCurrentCloudRevisions()
+        {
+            var revs = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(DbPath)) return revs;
+                using var conn = new SqliteConnection($"Data Source={DbPath};Mode=ReadOnly;Pooling=False");
+                conn.Open();
+                foreach (var d in SyncDomainNames)
+                {
+                    revs[d] = ReadMetaLongInternal(conn, null, $"cloud_rev_{d}");
+                }
+            }
+            catch { }
+            return revs;
+        }
+
+        private static void RestoreRevisionsAndMarkAllDirty(Dictionary<string, long> preRestoreRevs)
+        {
+            try
+            {
+                using var conn = new SqliteConnection($"Data Source={DbPath};Pooling=False");
+                conn.Open();
+                using var tx = conn.BeginTransaction();
+                foreach (var d in SyncDomainNames)
+                {
+                    long preRev = preRestoreRevs.TryGetValue(d, out var pr) ? pr : 0;
+                    long restoredRev = ReadMetaLongInternal(conn, tx, $"cloud_rev_{d}");
+                    long maxRev = Math.Max(preRev, restoredRev);
+                    SetMetaInternal(conn, tx, $"cloud_rev_{d}", maxRev.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    SetMetaInternal(conn, tx, $"cloud_dirty_{d}", "1");
+                    long nextSeq = ReadMetaLongInternal(conn, tx, $"cloud_mut_seq_{d}") + 1;
+                    SetMetaInternal(conn, tx, $"cloud_mut_seq_{d}", nextSeq.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                tx.Commit();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"RestoreRevisionsAndMarkAllDirty warning: {ex.Message}");
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+            }
+        }
+
         #region Backup and Restore
         public static void BackupDatabase(string targetPath)
         {
@@ -3285,12 +3527,19 @@ namespace DoubleShoter.DataAccess
             SqliteConnection.ClearAllPools();
             if (File.Exists(DbPath))
             {
-                using (var source = new SqliteConnection(ConnectionString))
-                using (var destination = new SqliteConnection($"Data Source={targetPath}"))
+                try
                 {
-                    source.Open();
-                    destination.Open();
-                    source.BackupDatabase(destination);
+                    using (var source = new SqliteConnection($"Data Source={DbPath};Pooling=False"))
+                    using (var destination = new SqliteConnection($"Data Source={targetPath};Pooling=False"))
+                    {
+                        source.Open();
+                        destination.Open();
+                        source.BackupDatabase(destination);
+                    }
+                }
+                finally
+                {
+                    SqliteConnection.ClearAllPools();
                 }
             }
             else
@@ -3306,13 +3555,22 @@ namespace DoubleShoter.DataAccess
 
             if (File.Exists(sourcePath))
             {
-                using (var source = new SqliteConnection($"Data Source={sourcePath}"))
-                using (var destination = new SqliteConnection(ConnectionString))
+                var preRevs = SnapshotCurrentCloudRevisions();
+                try
                 {
-                    source.Open();
-                    destination.Open();
-                    source.BackupDatabase(destination);
+                    using (var source = new SqliteConnection($"Data Source={sourcePath};Pooling=False"))
+                    using (var destination = new SqliteConnection($"Data Source={DbPath};Pooling=False"))
+                    {
+                        source.Open();
+                        destination.Open();
+                        source.BackupDatabase(destination);
+                    }
                 }
+                finally
+                {
+                    SqliteConnection.ClearAllPools();
+                }
+                RestoreRevisionsAndMarkAllDirty(preRevs);
             }
             else
             {
@@ -3328,18 +3586,19 @@ namespace DoubleShoter.DataAccess
             
             try
             {
-                // 1. Backup SQLite database file using SQLite API
+                // 1. Backup SQLite database file using SQLite API (Pooling=False prevents locked temp handles!)
                 if (File.Exists(DbPath))
                 {
                     string dbDest = Path.Combine(tempDir, "double_shoter.db");
                     SqliteConnection.ClearAllPools();
-                    using (var source = new SqliteConnection(ConnectionString))
-                    using (var destination = new SqliteConnection($"Data Source={dbDest}"))
+                    using (var source = new SqliteConnection($"Data Source={DbPath};Pooling=False"))
+                    using (var destination = new SqliteConnection($"Data Source={dbDest};Pooling=False"))
                     {
                         source.Open();
                         destination.Open();
                         source.BackupDatabase(destination);
                     }
+                    SqliteConnection.ClearAllPools();
                 }
                 
                 // 1.5. Copy app_settings.json file if it exists
@@ -3373,10 +3632,11 @@ namespace DoubleShoter.DataAccess
             }
             finally
             {
+                SqliteConnection.ClearAllPools();
                 // 4. Delete temp directory
                 if (Directory.Exists(tempDir))
                 {
-                    Directory.Delete(tempDir, true);
+                    try { Directory.Delete(tempDir, true); } catch { }
                 }
             }
         }
@@ -3385,6 +3645,7 @@ namespace DoubleShoter.DataAccess
         {
             // Clear connection pools to unlock database file
             SqliteConnection.ClearAllPools();
+            var preRevs = SnapshotCurrentCloudRevisions();
             
             // Extract zip to a temporary folder
             string tempDir = Path.Combine(Path.GetTempPath(), "DoubleShoterRestore_" + Guid.NewGuid().ToString("N"));
@@ -3394,17 +3655,19 @@ namespace DoubleShoter.DataAccess
             {
                 ZipFile.ExtractToDirectory(sourceZipPath, tempDir);
                 
-                // 1. Restore Database file
+                // 1. Restore Database file (Pooling=False prevents locked temp handles!)
                 string tempDbPath = Path.Combine(tempDir, "double_shoter.db");
                 if (File.Exists(tempDbPath))
                 {
-                    using (var source = new SqliteConnection($"Data Source={tempDbPath}"))
-                    using (var destination = new SqliteConnection(ConnectionString))
+                    using (var source = new SqliteConnection($"Data Source={tempDbPath};Pooling=False"))
+                    using (var destination = new SqliteConnection($"Data Source={DbPath};Pooling=False"))
                     {
                         source.Open();
                         destination.Open();
                         source.BackupDatabase(destination);
                     }
+                    SqliteConnection.ClearAllPools();
+                    RestoreRevisionsAndMarkAllDirty(preRevs);
                 }
                 
                 // 1.5. Restore app_settings.json file if it exists
@@ -3434,10 +3697,11 @@ namespace DoubleShoter.DataAccess
             }
             finally
             {
+                SqliteConnection.ClearAllPools();
                 // Clean up temp directory
                 if (Directory.Exists(tempDir))
                 {
-                    Directory.Delete(tempDir, true);
+                    try { Directory.Delete(tempDir, true); } catch { }
                 }
             }
         }
@@ -3528,9 +3792,10 @@ namespace DoubleShoter.DataAccess
             // Clear connection pools to unlock database file
             SqliteConnection.ClearAllPools();
 
-            // 2. Restore Database (verify integrity BEFORE overwriting live DB!)
+            // 2. Restore Database (verify integrity BEFORE overwriting live DB, and preserve max cloud revisions!)
             if (!string.IsNullOrEmpty(backupData.DatabaseBase64))
             {
+                var preRevs = SnapshotCurrentCloudRevisions();
                 byte[] dbBytes = Convert.FromBase64String(backupData.DatabaseBase64);
                 string tempDbFile = Path.Combine(Path.GetTempPath(), "temp_restore_" + Guid.NewGuid().ToString("N") + ".db");
                 try
@@ -3556,9 +3821,12 @@ namespace DoubleShoter.DataAccess
                         destination.Open();
                         source.BackupDatabase(destination);
                     }
+                    SqliteConnection.ClearAllPools();
+                    RestoreRevisionsAndMarkAllDirty(preRevs);
                 }
                 finally
                 {
+                    SqliteConnection.ClearAllPools();
                     if (File.Exists(tempDbFile))
                     {
                         try { File.Delete(tempDbFile); } catch { }
@@ -3694,7 +3962,13 @@ namespace DoubleShoter.DataAccess
                             throw new InvalidOperationException("لا يمكن حذف مدين لديه ديون مستحقة غير مسددة.");
                         }
 
-                        // Delete payments and debts first (clean cascading manually)
+                        // Delete allocations, payments and debts first (clean cascading manually)
+                        using (var cmd = new SqliteCommand("DELETE FROM debt_payment_allocations WHERE paymentId IN (SELECT id FROM debt_payments WHERE debtorId = @debtorId) OR debtId IN (SELECT id FROM debts WHERE debtorId = @debtorId);", connection, transaction))
+                        {
+                            cmd.Parameters.AddWithValue("@debtorId", debtorId);
+                            cmd.ExecuteNonQuery();
+                        }
+
                         using (var cmd = new SqliteCommand("DELETE FROM debt_payments WHERE debtorId = @debtorId", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@debtorId", debtorId);
@@ -3809,8 +4083,8 @@ namespace DoubleShoter.DataAccess
             using var transaction = connection.BeginTransaction();
             try
             {
-                // Auto-resolve active open shift if shiftId not supplied so cash drawer reconciliation stays accurate
-                if (!shiftId.HasValue || shiftId.Value <= 0)
+                // Verify supplied shiftId is actually Open; never silently book a payment onto a Closed shift!
+                if (!shiftId.HasValue || shiftId.Value <= 0 || !IsShiftOpenInternal(connection, transaction, shiftId.Value))
                 {
                     shiftId = GetActiveShiftIdInternal(connection, transaction);
                 }
@@ -3976,9 +4250,10 @@ namespace DoubleShoter.DataAccess
             {
                 int debtorId = 0;
                 int? debtId = null;
+                int shiftId = 0;
                 double amountPaid = 0;
 
-                using (var cmd = new SqliteCommand("SELECT debtorId, debtId, amountPaid FROM debt_payments WHERE id = @id", connection, transaction))
+                using (var cmd = new SqliteCommand("SELECT debtorId, debtId, amountPaid, COALESCE(shiftId, 0) FROM debt_payments WHERE id = @id", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@id", paymentId);
                     using var reader = cmd.ExecuteReader();
@@ -3987,6 +4262,7 @@ namespace DoubleShoter.DataAccess
                         debtorId = reader.GetInt32(0);
                         debtId = reader.IsDBNull(1) ? (int?)null : reader.GetInt32(1);
                         amountPaid = reader.GetDouble(2);
+                        shiftId = reader.GetInt32(3);
                     }
                     else
                     {
@@ -4016,10 +4292,12 @@ namespace DoubleShoter.DataAccess
                     cmd.ExecuteNonQuery();
                 }
 
+                var revertedDebtIds = new List<int>();
                 if (allocations.Count > 0)
                 {
                     foreach (var alloc in allocations)
                     {
+                        revertedDebtIds.Add(alloc.DebtId);
                         using var cmd = new SqliteCommand(@"
                             UPDATE debts
                             SET remainingAmount = MIN(amount, ROUND(remainingAmount + @revertAmount, 2)),
@@ -4032,6 +4310,7 @@ namespace DoubleShoter.DataAccess
                 }
                 else if (debtId.HasValue)
                 {
+                    revertedDebtIds.Add(debtId.Value);
                     using var cmd = new SqliteCommand(@"
                         UPDATE debts 
                         SET remainingAmount = MIN(amount, ROUND(remainingAmount + @amountPaid, 2)),
@@ -4061,6 +4340,7 @@ namespace DoubleShoter.DataAccess
                     foreach (var debt in paidDebts)
                     {
                         if (remainingRevert <= 0.001) break;
+                        revertedDebtIds.Add(debt.Id);
                         double revertCapacity = debt.Original - debt.Remaining;
                         double revertAmount = Math.Round(Math.Min(remainingRevert, revertCapacity), 2);
                         using var cmd = new SqliteCommand(@"
@@ -4075,8 +4355,32 @@ namespace DoubleShoter.DataAccess
                     }
                 }
 
+                // Cancel any STILL-PENDING (unsent) offline loyalty award rows for reverted debts,
+                // and reset loyaltyAwarded = 0 ONLY if a pending queue row was actually deleted
+                // (never reset if points were already flushed to Supabase, preventing double awards!).
+                foreach (int rDebtId in revertedDebtIds.Distinct())
+                {
+                    int deletedPending;
+                    using (var delQ = new SqliteCommand("DELETE FROM pending_loyalty_awards WHERE idempotencyKey LIKE @prefix;", connection, transaction))
+                    {
+                        delQ.Parameters.AddWithValue("@prefix", $"debtpaid_{rDebtId}_%");
+                        deletedPending = delQ.ExecuteNonQuery();
+                    }
+                    if (deletedPending > 0)
+                    {
+                        using var resetLa = new SqliteCommand("UPDATE debts SET loyaltyAwarded = 0 WHERE id = @did;", connection, transaction);
+                        resetLa.Parameters.AddWithValue("@did", rDebtId);
+                        resetLa.ExecuteNonQuery();
+                    }
+                }
+
+                bool shiftUpdated = RecalculateClosedShiftSnapshotInternal(connection, transaction, shiftId);
+
                 transaction.Commit();
-                MarkDomainDirty("debts");
+                if (shiftUpdated)
+                    MarkDomainDirty("debts", "shifts");
+                else
+                    MarkDomainDirty("debts");
             }
             catch
             {
@@ -4349,6 +4653,7 @@ namespace DoubleShoter.DataAccess
                     try
                     {
                         // 1. Debt Payments (never archive general payments for debtors who still have active Pending debts!)
+                        int archivedCount = 0;
                         using (var cmd = new SqliteCommand(@"
                             INSERT OR IGNORE INTO archive.debt_payments (id, debtorId, debtId, amountPaid, paymentMethod, notes, paidAt, shiftId)
                             SELECT id, debtorId, debtId, amountPaid, paymentMethod, notes, paidAt, shiftId
@@ -4359,12 +4664,16 @@ namespace DoubleShoter.DataAccess
                                   OR (dp.debtId IS NULL AND NOT EXISTS (SELECT 1 FROM main.debts d WHERE d.debtorId = dp.debtorId AND d.status != 'Paid'))
                               );
 
+                            DELETE FROM main.debt_payment_allocations
+                            WHERE paymentId IN (SELECT id FROM archive.debt_payments)
+                               OR debtId IN (SELECT id FROM main.debts WHERE status = 'Paid' AND createdAt < @cutoff);
+
                             DELETE FROM main.debt_payments
                             WHERE id IN (SELECT id FROM archive.debt_payments) AND paidAt < @cutoff;
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
                         // 2. Debts
@@ -4379,7 +4688,7 @@ namespace DoubleShoter.DataAccess
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
                         // 3. Expenses
@@ -4394,7 +4703,7 @@ namespace DoubleShoter.DataAccess
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
                         // 4. Orders (explicit column list including notes & shiftId, and includes Merged/SplitClosed)
@@ -4421,22 +4730,24 @@ namespace DoubleShoter.DataAccess
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
-                        // 5. Shifts
+                        // 5. Shifts (never delete a shift still referenced by a retained debt_payment!)
                         using (var cmd = new SqliteCommand(@"
                             INSERT OR IGNORE INTO archive.shifts (id, cashierId, startTime, endTime, startingCash, endingCash, status, expectedCash, shortageOverage)
                             SELECT id, cashierId, startTime, endTime, startingCash, endingCash, status, expectedCash, shortageOverage
                             FROM main.shifts
-                            WHERE status = 'Closed' AND endTime < @cutoff;
+                            WHERE status = 'Closed' AND endTime < @cutoff
+                              AND id NOT IN (SELECT DISTINCT shiftId FROM main.debt_payments WHERE shiftId IS NOT NULL);
 
                             DELETE FROM main.shifts
-                            WHERE status = 'Closed' AND endTime < @cutoff;
+                            WHERE status = 'Closed' AND endTime < @cutoff
+                              AND id NOT IN (SELECT DISTINCT shiftId FROM main.debt_payments WHERE shiftId IS NOT NULL);
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
                         // 6. Audit Logs
@@ -4451,10 +4762,14 @@ namespace DoubleShoter.DataAccess
                         ", connection, transaction))
                         {
                             cmd.Parameters.AddWithValue("@cutoff", cutoffDate);
-                            cmd.ExecuteNonQuery();
+                            archivedCount += cmd.ExecuteNonQuery();
                         }
 
                         transaction.Commit();
+                        if (archivedCount > 0)
+                        {
+                            MarkDomainDirty("debts", "expenses", "orders", "shifts", "audit_logs");
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -4529,10 +4844,10 @@ namespace DoubleShoter.DataAccess
                 using var cmd = new SqliteCommand(@"
                     INSERT OR IGNORE INTO pending_loyalty_awards
                         (idempotencyKey, customerId, customerName, orderTotal, orderId, tableNumber, cashierName,
-                         redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, attempts, createdAt)
+                         redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, pointsSpent, redeemedItemName, attempts, createdAt)
                     VALUES
                         (@idem, @cid, @cname, @total, @oid, @tnum, @cashier,
-                         @rid, @itemsJson, @itemsSummary, @scannedAt, @visitNote, @redeemOnly, 0, @createdAt);", conn, existingTx);
+                         @rid, @itemsJson, @itemsSummary, @scannedAt, @visitNote, @redeemOnly, @pointsSpent, @redeemedItemName, 0, @createdAt);", conn, existingTx);
                 cmd.Parameters.AddWithValue("@idem", rec.IdempotencyKey.Trim());
                 cmd.Parameters.AddWithValue("@cid", rec.CustomerId);
                 cmd.Parameters.AddWithValue("@cname", rec.CustomerName ?? string.Empty);
@@ -4548,6 +4863,8 @@ namespace DoubleShoter.DataAccess
                     : rec.ScannedAtIso);
                 cmd.Parameters.AddWithValue("@visitNote", (object?)rec.VisitNote ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@redeemOnly", rec.RedeemOnly ? 1 : 0);
+                cmd.Parameters.AddWithValue("@pointsSpent", Math.Max(0, rec.PointsSpent));
+                cmd.Parameters.AddWithValue("@redeemedItemName", (object?)rec.RedeemedItemName ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@createdAt", DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
                 cmd.ExecuteNonQuery();
             }
@@ -4563,7 +4880,8 @@ namespace DoubleShoter.DataAccess
             using var conn = OpenConnection();
             using var cmd = new SqliteCommand(@"
                 SELECT id, idempotencyKey, customerId, customerName, orderTotal, orderId, tableNumber, cashierName,
-                       redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, attempts
+                       redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, attempts,
+                       COALESCE(pointsSpent, 0), redeemedItemName
                 FROM pending_loyalty_awards
                 ORDER BY id ASC
                 LIMIT @lim;", conn);
@@ -4587,7 +4905,9 @@ namespace DoubleShoter.DataAccess
                     ScannedAtIso = r.IsDBNull(11) ? string.Empty : r.GetString(11),
                     VisitNote = r.IsDBNull(12) ? null : r.GetString(12),
                     RedeemOnly = r.GetInt32(13) != 0,
-                    Attempts = r.GetInt32(14)
+                    Attempts = r.GetInt32(14),
+                    PointsSpent = r.IsDBNull(15) ? 0 : Math.Max(0, r.GetInt32(15)),
+                    RedeemedItemName = r.IsDBNull(16) ? null : r.GetString(16)
                 });
             }
             return list;

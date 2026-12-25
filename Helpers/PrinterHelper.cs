@@ -215,11 +215,11 @@ namespace DoubleShoter.Helpers
         }
 
         /// <summary>
-        /// Queries Windows for all currently connected/online physical printers (configured + plugged-in).
+        /// Queries Windows ONCE for all currently connected/online physical printers (configured + plugged-in).
         /// </summary>
         public static List<string> GetConnectedPhysicalPrinters()
         {
-            var installed = GetInstalledPrinters();
+            var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var offline = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             try
@@ -237,11 +237,15 @@ namespace DoubleShoter.Helpers
                     {
                         try
                         {
+                            string name = !string.IsNullOrWhiteSpace(queue.FullName) ? queue.FullName.Trim() : (queue.Name?.Trim() ?? string.Empty);
+                            if (string.IsNullOrWhiteSpace(name)) continue;
+                            installed.Add(name);
+
                             bool isOffline = queue.IsOffline ||
                                              (queue.QueueStatus & System.Printing.PrintQueueStatus.Offline) != 0;
                             if (isOffline)
                             {
-                                if (!string.IsNullOrWhiteSpace(queue.FullName)) offline.Add(queue.FullName.Trim());
+                                offline.Add(name);
                                 if (!string.IsNullOrWhiteSpace(queue.Name)) offline.Add(queue.Name.Trim());
                             }
                         }
@@ -251,7 +255,12 @@ namespace DoubleShoter.Helpers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking printer offline status: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Error enumerating print queues: {ex.Message}");
+            }
+
+            if (installed.Count == 0)
+            {
+                foreach (var p in GetInstalledPrinters()) installed.Add(p);
             }
 
             var configured = new[]
@@ -262,6 +271,76 @@ namespace DoubleShoter.Helpers
             };
 
             return ResolveConnectedPhysicalPrinters(configured, installed, offline);
+        }
+
+        private static bool IsPrimaryCashierPrinter(string printerName, IReadOnlyList<string> allTargets)
+        {
+            string configuredCashier = SettingsHelper.Current.PrinterName?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(configuredCashier))
+                return string.Equals(printerName.Trim(), configuredCashier, StringComparison.OrdinalIgnoreCase);
+            return allTargets.Count > 0 && string.Equals(printerName.Trim(), allTargets[0].Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static byte[] RenderVisualToEscPosBytes(FrameworkElement element, bool openCashDrawer)
+        {
+            double width = element.ActualWidth;
+            if (width <= 0 || double.IsNaN(width)) width = element.Width;
+            if (width <= 0 || double.IsNaN(width)) width = SettingsHelper.Current.ReceiptPaperWidth > 150 ? SettingsHelper.Current.ReceiptPaperWidth : 520;
+
+            double height = element.ActualHeight;
+            if (height <= 0 || double.IsNaN(height))
+            {
+                element.Measure(new Size(width, double.PositiveInfinity));
+                height = element.DesiredSize.Height;
+                element.Arrange(new Rect(0, 0, width, height));
+                element.UpdateLayout();
+            }
+            else
+            {
+                element.Measure(new Size(width, double.PositiveInfinity));
+                double desiredHeight = element.DesiredSize.Height;
+                if (desiredHeight > 0 && Math.Abs(desiredHeight - height) > 1.0)
+                {
+                    height = desiredHeight;
+                    element.Arrange(new Rect(0, 0, width, height));
+                    element.UpdateLayout();
+                }
+            }
+            if (height <= 0 || double.IsNaN(height)) height = 600;
+
+            int finalWidth = (int)Math.Ceiling(width);
+            int finalHeight = (int)Math.Ceiling(height);
+
+            RenderTargetBitmap elementRender = new RenderTargetBitmap(finalWidth, finalHeight, 96, 96, PixelFormats.Pbgra32);
+            elementRender.Render(element);
+
+            RenderTargetBitmap renderTarget = new RenderTargetBitmap(finalWidth, finalHeight, 96, 96, PixelFormats.Pbgra32);
+            DrawingVisual visual = new DrawingVisual();
+            using (DrawingContext context = visual.RenderOpen())
+            {
+                context.DrawRectangle(Brushes.White, null, new Rect(0, 0, finalWidth, finalHeight));
+                if (element.FlowDirection == FlowDirection.RightToLeft && element.IsLoaded)
+                {
+                    context.PushTransform(new ScaleTransform(-1, 1, finalWidth / 2.0, finalHeight / 2.0));
+                    context.DrawImage(elementRender, new Rect(0, 0, finalWidth, finalHeight));
+                    context.Pop();
+                }
+                else
+                {
+                    context.DrawImage(elementRender, new Rect(0, 0, finalWidth, finalHeight));
+                }
+            }
+            renderTarget.Render(visual);
+
+            int darkness = ResolveDarknessThreshold(SettingsHelper.Current.ReceiptPrintDarkness);
+            return ConvertBitmapToEscPos(renderTarget, darkness, openCashDrawer);
+        }
+
+        public static bool OpenCashDrawer(string printerName)
+        {
+            if (string.IsNullOrWhiteSpace(printerName)) return false;
+            byte[] pulse = new byte[] { 0x1B, 0x70, 0x00, 0x19, 0xFA };
+            return SendBytesToPrinter(printerName, pulse);
         }
 
         public sealed record MultiPrintResult(
@@ -296,21 +375,54 @@ namespace DoubleShoter.Helpers
             try
             {
                 var visual = BuildReceiptVisual(tableNumber, orderId, cashierOrWaiterName, items, total, discount, orderNotes, headerBadge);
-                foreach (var printer in targets)
+                if (SettingsHelper.Current.UseDirectPrinting)
                 {
-                    try
+                    // Render ESC/POS bytes ONCE (instead of 2 RenderTargetBitmaps per printer!)
+                    byte[] baseBytes = RenderVisualToEscPosBytes(visual, openCashDrawer: false);
+                    byte[]? drawerBytes = openCashDrawer ? RenderVisualToEscPosBytes(visual, openCashDrawer: true) : null;
+                    var printTasks = targets.Select(printer =>
                     {
-                        bool ok = SettingsHelper.Current.UseDirectPrinting
-                            ? PrintDirectEscPos(visual, printer, openCashDrawer)
-                            : PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}");
+                        bool kickDrawer = openCashDrawer && IsPrimaryCashierPrinter(printer, targets);
+                        byte[] bytesToSend = (kickDrawer && drawerBytes != null) ? drawerBytes : baseBytes;
+                        return System.Threading.Tasks.Task.Run(() =>
+                        {
+                            bool rawOk = SendBytesToPrinter(printer, bytesToSend);
+                            return (printer, rawOk, kickDrawer);
+                        });
+                    }).ToArray();
 
-                        if (ok) succeeded.Add(printer);
-                        else failed.Add(printer);
-                    }
-                    catch (Exception ex)
+                    System.Threading.Tasks.Task.WaitAll(printTasks);
+                    foreach (var t in printTasks)
                     {
-                        failed.Add(printer);
-                        System.Diagnostics.Debug.WriteLine($"Error printing to '{printer}': {ex.Message}");
+                        var (printer, rawOk, kickDrawer) = t.Result;
+                        if (rawOk)
+                        {
+                            succeeded.Add(printer);
+                        }
+                        else
+                        {
+                            bool fallbackOk = PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}", kickDrawer);
+                            if (fallbackOk) succeeded.Add(printer);
+                            else failed.Add(printer);
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (var printer in targets)
+                    {
+                        try
+                        {
+                            bool kickDrawer = openCashDrawer && IsPrimaryCashierPrinter(printer, targets);
+                            bool ok = PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}", kickDrawer);
+                            if (ok) succeeded.Add(printer);
+                            else failed.Add(printer);
+                        }
+                        catch (Exception ex)
+                        {
+                            failed.Add(printer);
+                            System.Diagnostics.Debug.WriteLine($"Error printing to '{printer}': {ex.Message}");
+                        }
                     }
                 }
             }
@@ -430,45 +542,88 @@ namespace DoubleShoter.Helpers
         }
 
         /// <summary>
-        /// Prints visual element via WPF PrintQueue with full Arabic formatting.
+        /// Prints visual element via WPF PrintQueue (supports BOTH local and UNC network printers,
+        /// scales width proportionally to PrintableAreaWidth so 80mm receipts never clip!).
         /// </summary>
-        public static bool PrintViaWpfQueue(FrameworkElement element, string printerName, string docTitle = "ROMA Cafe Receipt")
+        public static bool PrintViaWpfQueue(FrameworkElement element, string printerName, string docTitle = "ROMA Cafe Receipt", bool openCashDrawer = false)
         {
             try
             {
-                PrintDialog printDialog = new PrintDialog();
-                using var printServer = new System.Printing.LocalPrintServer();
-                using var queue = printServer.GetPrintQueue(printerName.Trim());
-                if (queue == null) return false;
+                string cleanName = printerName.Trim();
+                System.Printing.PrintQueue? queue = null;
+                System.Printing.PrintServer? serverToDispose = null;
 
-                printDialog.PrintQueue = queue;
-                double width = element.ActualWidth > 0 ? element.ActualWidth : element.DesiredSize.Width;
-                if (width <= 0 || double.IsNaN(width)) width = SettingsHelper.Current.ReceiptPaperWidth > 150 ? SettingsHelper.Current.ReceiptPaperWidth : 520;
-
-                element.Measure(new Size(width, double.PositiveInfinity));
-                double height = element.DesiredSize.Height;
-                if (height <= 0 || double.IsNaN(height)) height = 600;
-
-                element.Arrange(new Rect(0, 0, width, height));
-                element.UpdateLayout();
-
-                int finalWidth = (int)Math.Ceiling(width);
-                int finalHeight = (int)Math.Ceiling(height);
-
-                RenderTargetBitmap rtb = new RenderTargetBitmap(finalWidth, finalHeight, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(element);
-
-                Image printImage = new Image
+                try
                 {
-                    Source = rtb,
-                    Width = finalWidth,
-                    Height = finalHeight,
-                    FlowDirection = FlowDirection.LeftToRight
-                };
-                printImage.Measure(new Size(finalWidth, finalHeight));
-                printImage.Arrange(new Rect(0, 0, finalWidth, finalHeight));
-                printDialog.PrintVisual(printImage, docTitle);
-                return true;
+                    if (cleanName.StartsWith(@"\\", StringComparison.Ordinal))
+                    {
+                        int lastSlash = cleanName.LastIndexOf('\\');
+                        if (lastSlash > 2)
+                        {
+                            string serverName = cleanName[..lastSlash];
+                            string shareName = cleanName[(lastSlash + 1)..];
+                            serverToDispose = new System.Printing.PrintServer(serverName);
+                            queue = serverToDispose.GetPrintQueue(shareName);
+                        }
+                    }
+                    else
+                    {
+                        serverToDispose = new System.Printing.LocalPrintServer();
+                        queue = serverToDispose.GetPrintQueue(cleanName);
+                    }
+
+                    if (queue == null) return false;
+
+                    PrintDialog printDialog = new PrintDialog { PrintQueue = queue };
+                    double width = element.ActualWidth > 0 ? element.ActualWidth : element.DesiredSize.Width;
+                    if (width <= 0 || double.IsNaN(width)) width = SettingsHelper.Current.ReceiptPaperWidth > 150 ? SettingsHelper.Current.ReceiptPaperWidth : 520;
+
+                    element.Measure(new Size(width, double.PositiveInfinity));
+                    double height = element.DesiredSize.Height;
+                    if (height <= 0 || double.IsNaN(height)) height = 600;
+
+                    element.Arrange(new Rect(0, 0, width, height));
+                    element.UpdateLayout();
+
+                    int finalWidth = (int)Math.Ceiling(width);
+                    int finalHeight = (int)Math.Ceiling(height);
+
+                    RenderTargetBitmap rtb = new RenderTargetBitmap(finalWidth, finalHeight, 96, 96, PixelFormats.Pbgra32);
+                    rtb.Render(element);
+
+                    double targetWidth = finalWidth;
+                    double targetHeight = finalHeight;
+                    double printableWidth = printDialog.PrintableAreaWidth;
+                    if (printableWidth > 50 && targetWidth > printableWidth)
+                    {
+                        double scale = printableWidth / targetWidth;
+                        targetWidth = printableWidth;
+                        targetHeight = Math.Ceiling(finalHeight * scale);
+                    }
+
+                    Image printImage = new Image
+                    {
+                        Source = rtb,
+                        Width = targetWidth,
+                        Height = targetHeight,
+                        Stretch = Stretch.Uniform,
+                        FlowDirection = FlowDirection.LeftToRight
+                    };
+                    printImage.Measure(new Size(targetWidth, targetHeight));
+                    printImage.Arrange(new Rect(0, 0, targetWidth, targetHeight));
+                    printDialog.PrintVisual(printImage, docTitle);
+
+                    if (openCashDrawer)
+                    {
+                        try { OpenCashDrawer(cleanName); } catch { }
+                    }
+                    return true;
+                }
+                finally
+                {
+                    queue?.Dispose();
+                    serverToDispose?.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -851,10 +1006,18 @@ namespace DoubleShoter.Helpers
             // Separator line
             mainStack.Children.Add(CreateDivider(settings.ReceiptDividerStyle, dividerThickness));
 
-            // Totals Calculation (handles 100%-discounted bills accurately!)
-            double finalTotal = (discount > 0.01)
-                ? Math.Max(0, Math.Round(calculatedSubTotal - discount, 2))
-                : (total > 0 ? total : Math.Max(0, calculatedSubTotal));
+            // Totals Calculation (handles 100%-discounted bills AND final custom-amount split receipts without double-subtracting discount!)
+            bool isVirtualCustomSplitReceipt = discount > 0.01 &&
+                items != null && items.Any() && items.All(i => i.ProductId <= 0) &&
+                Math.Abs(calculatedSubTotal - total) < 0.05;
+            double displaySubTotal = isVirtualCustomSplitReceipt
+                ? Math.Round(total + discount, 2)
+                : calculatedSubTotal;
+            double finalTotal = isVirtualCustomSplitReceipt
+                ? Math.Round(Math.Max(0, total), 2)
+                : ((discount > 0.01)
+                    ? Math.Max(0, Math.Round(calculatedSubTotal - discount, 2))
+                    : (total > 0 ? total : Math.Max(0, calculatedSubTotal)));
 
             if (discount > 0.01)
             {
@@ -863,7 +1026,7 @@ namespace DoubleShoter.Helpers
                 subGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 subGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 subGrid.Children.Add(new TextBlock { Text = "المجموع الفرعي:", FontSize = 13.5, FontWeight = baseWeight });
-                var subVal = new TextBlock { Text = $"{calculatedSubTotal:F2} ₪", FontSize = 13.5, FontWeight = baseWeight };
+                var subVal = new TextBlock { Text = $"{displaySubTotal:F2} ₪", FontSize = 13.5, FontWeight = baseWeight };
                 Grid.SetColumn(subVal, 1);
                 subGrid.Children.Add(subVal);
                 mainStack.Children.Add(subGrid);
@@ -1046,6 +1209,14 @@ namespace DoubleShoter.Helpers
                 if (targets.Count == 0) return false;
 
                 var visual = BuildReceiptVisual(tableNumber, orderId, cashierOrWaiterName, items, total, discount, orderNotes, headerBadge);
+                byte[]? baseBytes = null;
+                byte[]? drawerBytes = null;
+                if (SettingsHelper.Current.UseDirectPrinting)
+                {
+                    baseBytes = RenderVisualToEscPosBytes(visual, openCashDrawer: false);
+                    if (openCashDrawer) drawerBytes = RenderVisualToEscPosBytes(visual, openCashDrawer: true);
+                }
+
                 bool anySuccess = false;
                 bool allSuccess = true;
 
@@ -1053,9 +1224,18 @@ namespace DoubleShoter.Helpers
                 {
                     try
                     {
-                        bool ok = SettingsHelper.Current.UseDirectPrinting
-                            ? PrintDirectEscPos(visual, printer, openCashDrawer)
-                            : PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}");
+                        bool kickDrawer = openCashDrawer && IsPrimaryCashierPrinter(printer, targets);
+                        bool ok;
+                        if (SettingsHelper.Current.UseDirectPrinting && baseBytes != null)
+                        {
+                            byte[] toSend = (kickDrawer && drawerBytes != null) ? drawerBytes : baseBytes;
+                            bool rawOk = SendBytesToPrinter(printer, toSend);
+                            ok = rawOk || PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}", kickDrawer);
+                        }
+                        else
+                        {
+                            ok = PrintViaWpfQueue(visual, printer, $"ROMA Cafe Table {tableNumber} Order #{orderId}", kickDrawer);
+                        }
 
                         if (ok) anySuccess = true;
                         else allSuccess = false;
@@ -1082,84 +1262,16 @@ namespace DoubleShoter.Helpers
 
             try
             {
-                // Determine width
-                double width = element.ActualWidth;
-                if (width <= 0 || double.IsNaN(width)) width = element.Width;
-                if (width <= 0 || double.IsNaN(width)) width = SettingsHelper.Current.ReceiptPaperWidth > 150 ? SettingsHelper.Current.ReceiptPaperWidth : 520;
-
-                // Force layout updates if height is not resolved or is 0
-                double height = element.ActualHeight;
-                if (height <= 0 || double.IsNaN(height))
-                {
-                    element.Measure(new Size(width, double.PositiveInfinity));
-                    height = element.DesiredSize.Height;
-                    element.Arrange(new Rect(0, 0, width, height));
-                    element.UpdateLayout();
-                }
-                else
-                {
-                    element.Measure(new Size(width, double.PositiveInfinity));
-                    double desiredHeight = element.DesiredSize.Height;
-                    if (desiredHeight > 0 && Math.Abs(desiredHeight - height) > 1.0)
-                    {
-                        height = desiredHeight;
-                        element.Arrange(new Rect(0, 0, width, height));
-                        element.UpdateLayout();
-                    }
-                }
-
-                if (height <= 0 || double.IsNaN(height)) height = 600;
-
-                int finalWidth = (int)Math.Ceiling(width);
-                int finalHeight = (int)Math.Ceiling(height);
-
-                // 1. Render element to bitmap
-                RenderTargetBitmap elementRender = new RenderTargetBitmap(
-                    finalWidth, 
-                    finalHeight, 
-                    96, 96, 
-                    PixelFormats.Pbgra32);
-                elementRender.Render(element);
-
-                // 2. Solid white background composite
-                RenderTargetBitmap renderTarget = new RenderTargetBitmap(
-                    finalWidth, 
-                    finalHeight, 
-                    96, 96, 
-                    PixelFormats.Pbgra32);
-
-                DrawingVisual visual = new DrawingVisual();
-                using (DrawingContext context = visual.RenderOpen())
-                {
-                    context.DrawRectangle(Brushes.White, null, new Rect(0, 0, finalWidth, finalHeight));
-                    if (element.FlowDirection == FlowDirection.RightToLeft && element.IsLoaded)
-                    {
-                        context.PushTransform(new ScaleTransform(-1, 1, finalWidth / 2.0, finalHeight / 2.0));
-                        context.DrawImage(elementRender, new Rect(0, 0, finalWidth, finalHeight));
-                        context.Pop();
-                    }
-                    else
-                    {
-                        context.DrawImage(elementRender, new Rect(0, 0, finalWidth, finalHeight));
-                    }
-                }
-                renderTarget.Render(visual);
-
-                // 3. Convert Bitmap to ESC/POS monochrome print commands with dynamic darkness threshold (band-chunked!)
-                int darkness = ResolveDarknessThreshold(SettingsHelper.Current.ReceiptPrintDarkness);
-                byte[] printBytes = ConvertBitmapToEscPos(renderTarget, darkness, openCashDrawer);
-
-                // 4. Send raw bytes to printer queue via Unicode WinSpool
+                byte[] printBytes = RenderVisualToEscPosBytes(element, openCashDrawer);
                 bool rawSuccess = SendBytesToPrinter(printerName, printBytes);
                 if (rawSuccess) return true;
 
-                // 5. Fallback to WPF PrintQueue if raw WinSpool is blocked or driver doesn't accept RAW data
-                return PrintViaWpfQueue(element, printerName);
+                return PrintViaWpfQueue(element, printerName, "ROMA Cafe Receipt", openCashDrawer);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error printing ESC/POS for '{printerName}': {ex.Message}");
-                return PrintViaWpfQueue(element, printerName);
+                return PrintViaWpfQueue(element, printerName, "ROMA Cafe Receipt", openCashDrawer);
             }
         }
 

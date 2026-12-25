@@ -16,8 +16,8 @@ namespace DoubleShoter.Services
     /// </summary>
     public partial class SupabaseSyncService
     {
-        private static SupabaseSyncService? _instance;
-        public static SupabaseSyncService Instance => _instance ??= new SupabaseSyncService();
+        private static readonly Lazy<SupabaseSyncService> LazyInstance = new(() => new SupabaseSyncService());
+        public static SupabaseSyncService Instance => LazyInstance.Value;
 
         private readonly HttpClient _http;
         private CancellationTokenSource? _cts;
@@ -71,6 +71,7 @@ namespace DoubleShoter.Services
             {
                 try { _debouncePushCts?.Cancel(); } catch { }
             }
+            IsConnected = false;
         }
 
         /// <summary>
@@ -155,9 +156,10 @@ namespace DoubleShoter.Services
 
         private bool IsConfigured()
         {
-            var url = SettingsHelper.Current.SupabaseUrl;
-            var key = SettingsHelper.Current.SupabaseAnonKey;
-            return SettingsHelper.Current.AutoCloudSync &&
+            var settings = SettingsHelper.Current;
+            var url = settings.SupabaseUrl;
+            var key = settings.SupabaseAnonKey;
+            return settings.AutoCloudSync &&
                    !string.IsNullOrWhiteSpace(url) &&
                    !string.IsNullOrWhiteSpace(key) &&
                    !url.Contains("YOUR-PROJECT", StringComparison.OrdinalIgnoreCase) &&
@@ -166,10 +168,11 @@ namespace DoubleShoter.Services
 
         private HttpRequestMessage CreatePosGatewayRequest(object body)
         {
-            var url = SettingsHelper.Current.SupabaseUrl.TrimEnd('/') + "/functions/v1/roma-pos-api";
+            var settings = SettingsHelper.Current;
+            var url = settings.SupabaseUrl.TrimEnd('/') + "/functions/v1/roma-pos-api";
             var req = new HttpRequestMessage(HttpMethod.Post, url);
-            req.Headers.Add("apikey", SettingsHelper.Current.SupabaseAnonKey);
-            req.Headers.Add("Authorization", "Bearer " + SettingsHelper.Current.SupabaseAnonKey);
+            req.Headers.Add("apikey", settings.SupabaseAnonKey);
+            req.Headers.Add("Authorization", "Bearer " + settings.SupabaseAnonKey);
             req.Headers.Add("x-roma-pos-secret", SettingsHelper.GetPosApiSecret());
 
             string json = JsonSerializer.Serialize(body);

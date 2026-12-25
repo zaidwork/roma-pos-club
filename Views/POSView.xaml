@@ -1587,7 +1587,7 @@
                                                               Background="Transparent" BorderThickness="0" RowHeight="40"
                                                               GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource CoffeeCreamBrush}">
                                                         <DataGrid.Columns>
-                                                            <DataGridTextColumn Header="التاريخ" Binding="{Binding PaidAt, StringFormat={}{0:MM/dd HH:mm}}" Width="95">
+                                                            <DataGridTextColumn Header="التاريخ" Binding="{Binding PaidAtDisplay}" Width="95">
                                                                 <DataGridTextColumn.ElementStyle>
                                                                     <Style TargetType="TextBlock">
                                                                         <Setter Property="VerticalAlignment" Value="Center"/>

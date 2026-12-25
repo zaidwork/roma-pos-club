@@ -21,7 +21,7 @@ export function saveToken(token) {
   }
 }
 
-async function callRpc(fnName, params = {}) {
+async function callRpc(fnName, params = {}, { signal } = {}) {
   const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/${fnName}`, {
     method: 'POST',
     headers: {
@@ -30,6 +30,7 @@ async function callRpc(fnName, params = {}) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(params),
+    signal,
   });
 
   if (!res.ok) {
@@ -68,12 +69,15 @@ export function loginCustomer({ phone, password }) {
   });
 }
 
-export function fetchCustomerPortal(token) {
-  return callRpc('get_roma_customer_portal', { p_token: token });
+export function fetchCustomerPortal(token, opts = {}) {
+  return callRpc('get_roma_customer_portal', { p_token: token }, opts);
 }
 
-export function logoutCustomer(token) {
-  return callRpc('logout_roma_customer', { p_token: token }).catch(() => ({ ok: true }));
+export function logoutCustomer(token, endpoint = null) {
+  return callRpc('logout_roma_customer', {
+    p_token: token,
+    p_endpoint: endpoint || null,
+  }).catch(() => ({ ok: true }));
 }
 
 export function savePushSubscription(token, subscription) {

@@ -112,6 +112,20 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private Category? _prodCategory = null;
         [ObservableProperty] private string _prodUnit = "Pieces"; // Pieces, Grams, ml
         [ObservableProperty] private string _prodModifiersString = string.Empty; // Comma separated
+        [ObservableProperty] private int _prodRedeemPoints = 0;
+        [ObservableProperty] private bool _prodVisibleOnCustomerMenu = true;
+        [ObservableProperty] private bool _prodIsBestSeller = false;
+        [ObservableProperty] private string _prodCustomerDescription = string.Empty;
+
+        // Isolated Customer Mobile Menu (QR Menu) State
+        [ObservableProperty] private string _customerMenuSyncStatus = "جاهز للنشر إلى منيو الزبائن المنفصل.";
+        [ObservableProperty] private bool _isPublishingCustomerMenu = false;
+        [ObservableProperty] private string _customerMenuWifiSsid = string.Empty;
+        [ObservableProperty] private string _customerMenuWifiPassword = string.Empty;
+        [ObservableProperty] private string _customerMenuInstagramUrl = string.Empty;
+        [ObservableProperty] private string _customerMenuFacebookUrl = string.Empty;
+        [ObservableProperty] private string _customerMenuTiktokUrl = string.Empty;
+        [ObservableProperty] private string _customerMenuWhatsappUrl = string.Empty;
         
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(AbsoluteProductImagePath))]
@@ -577,6 +591,10 @@ namespace DoubleShoter.ViewModels
                 ProdCategory = Categories.FirstOrDefault(c => c.Id == value.CategoryId);
                 ProdUnit = value.Unit;
                 ProductImagePath = value.ImagePath;
+                ProdRedeemPoints = Math.Max(0, value.RedeemPointsCost);
+                ProdVisibleOnCustomerMenu = value.IsVisibleOnCustomerMenu;
+                ProdIsBestSeller = value.IsBestSellerOnCustomerMenu;
+                ProdCustomerDescription = value.CustomerDescription ?? string.Empty;
                 
                 // Parse modifiers
                 var mods = JsonSerializer.Deserialize<List<string>>(value.ModifiersJson) ?? new();
@@ -592,6 +610,10 @@ namespace DoubleShoter.ViewModels
                 ProdUnit = "Pieces";
                 ProdModifiersString = string.Empty;
                 ProductImagePath = null;
+                ProdRedeemPoints = 0;
+                ProdVisibleOnCustomerMenu = true;
+                ProdIsBestSeller = false;
+                ProdCustomerDescription = string.Empty;
                 ProdSizes.Clear();
             }
             RefreshRecipeRows();
@@ -621,7 +643,14 @@ namespace DoubleShoter.ViewModels
             {
                 UserName = value.Username;
                 UserPin = value.Pin;
-                UserRole = value.Role;
+                string rawRole = (value.Role ?? string.Empty).Trim();
+                UserRole = rawRole switch
+                {
+                    "Admin" or "مدير النظام" or "مدير" => "Admin",
+                    "Waiter" or "جارسون" or "موظف" => "Waiter",
+                    "Cashier" or "كاشير" => "Cashier",
+                    _ => "Cashier"
+                };
             }
             else
             {
@@ -768,6 +797,10 @@ namespace DoubleShoter.ViewModels
             ProdUnit = "Pieces";
             ProdModifiersString = string.Empty;
             ProductImagePath = null;
+            ProdRedeemPoints = 0;
+            ProdVisibleOnCustomerMenu = true;
+            ProdIsBestSeller = false;
+            ProdCustomerDescription = string.Empty;
             ProdSizes.Clear();
             NewSizeName = string.Empty;
             NewSizePrice = 0;
@@ -831,6 +864,10 @@ namespace DoubleShoter.ViewModels
                 prod.RecipeJson = recipeJson;
                 prod.IsArchived = false;
                 prod.ImagePath = ProductImagePath;
+                prod.RedeemPointsCost = Math.Max(0, ProdRedeemPoints);
+                prod.IsVisibleOnCustomerMenu = ProdVisibleOnCustomerMenu;
+                prod.IsBestSellerOnCustomerMenu = ProdIsBestSeller;
+                prod.CustomerDescription = (ProdCustomerDescription ?? string.Empty).Trim();
 
                 DatabaseHelper.SaveProduct(prod);
                 ClearProductForm();
@@ -840,6 +877,87 @@ namespace DoubleShoter.ViewModels
             catch (Exception ex)
             {
                 MessageBox.Show($"خطأ أثناء حفظ المنتج: {ex.Message}", "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        [RelayCommand]
+        private async System.Threading.Tasks.Task PublishCustomerMenuAsync()
+        {
+            if (IsPublishingCustomerMenu) return;
+            IsPublishingCustomerMenu = true;
+            CustomerMenuSyncStatus = "جاري نشر وتحديث منيو الزبائن...";
+            try
+            {
+                var res = await DoubleShoter.Services.CustomerMenuService.Instance.PublishPosMenuToCustomerMenuAsync();
+                CustomerMenuSyncStatus = res.Message;
+                if (res.Ok)
+                {
+                    ToastManager.ShowSuccess(res.Message, "منيو الزبائن");
+                }
+                else
+                {
+                    ToastManager.ShowError(res.Message, "منيو الزبائن");
+                }
+            }
+            catch (Exception ex)
+            {
+                CustomerMenuSyncStatus = $"تعذر النشر: {ex.Message}";
+                ToastManager.ShowError(CustomerMenuSyncStatus, "منيو الزبائن");
+            }
+            finally
+            {
+                IsPublishingCustomerMenu = false;
+            }
+        }
+
+        [RelayCommand]
+        private async System.Threading.Tasks.Task LoadCustomerMenuSettingsAsync()
+        {
+            try
+            {
+                var s = await DoubleShoter.Services.CustomerMenuService.Instance.LoadCustomerMenuSettingsAsync();
+                if (s == null)
+                {
+                    CustomerMenuSyncStatus = "تعذر قراءة إعدادات منيو الزبائن.";
+                    return;
+                }
+                CustomerMenuWifiSsid = s.WifiSsid;
+                CustomerMenuWifiPassword = s.WifiPassword;
+                CustomerMenuInstagramUrl = s.InstagramUrl;
+                CustomerMenuFacebookUrl = s.FacebookUrl;
+                CustomerMenuTiktokUrl = s.TiktokUrl;
+                CustomerMenuWhatsappUrl = s.WhatsappUrl;
+                CustomerMenuSyncStatus = "تم جلب إعدادات منيو الزبائن بنجاح.";
+            }
+            catch (Exception ex)
+            {
+                CustomerMenuSyncStatus = $"خطأ جلب الإعدادات: {ex.Message}";
+            }
+        }
+
+        [RelayCommand]
+        private async System.Threading.Tasks.Task SaveCustomerMenuSettingsAsync()
+        {
+            try
+            {
+                var s = new DoubleShoter.Services.CustomerMenuSettings
+                {
+                    WifiSsid = CustomerMenuWifiSsid,
+                    WifiPassword = CustomerMenuWifiPassword,
+                    InstagramUrl = CustomerMenuInstagramUrl,
+                    FacebookUrl = CustomerMenuFacebookUrl,
+                    TiktokUrl = CustomerMenuTiktokUrl,
+                    WhatsappUrl = CustomerMenuWhatsappUrl
+                };
+                bool ok = await DoubleShoter.Services.CustomerMenuService.Instance.SaveCustomerMenuSettingsAsync(s);
+                CustomerMenuSyncStatus = ok ? "تم حفظ إعدادات الواي فاي والتواصل وتحديث منيو الزبائن فوراً!" : "فشل حفظ إعدادات منيو الزبائن.";
+                if (ok) ToastManager.ShowSuccess(CustomerMenuSyncStatus, "منيو الزبائن");
+                else ToastManager.ShowError(CustomerMenuSyncStatus, "منيو الزبائن");
+            }
+            catch (Exception ex)
+            {
+                CustomerMenuSyncStatus = $"خطأ الحفظ: {ex.Message}";
+                ToastManager.ShowError(CustomerMenuSyncStatus, "منيو الزبائن");
             }
         }
 
@@ -987,15 +1105,22 @@ namespace DoubleShoter.ViewModels
             {
                 try
                 {
+                    Services.SupabaseSyncService.Instance.Stop();
+                    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                     DatabaseHelper.RestoreFullSystemJson(ofd.FileName);
                     MessageBox.Show("تمت استعادة النسخة الكاملة بنجاح! سيتم الآن إعادة تشغيل التطبيق.", "نجاح العملية", MessageBoxButton.OK, MessageBoxImage.Information);
-                    
-                    // Restart application
+
+                    // Release single-instance mutex BEFORE launching replacement instance so it never exits with "already running"!
+                    if (Application.Current is App app)
+                    {
+                        app.ReleaseSingleInstanceMutexForUpdate();
+                    }
                     System.Diagnostics.Process.Start(Environment.ProcessPath ?? string.Empty);
                     Application.Current.Shutdown();
                 }
                 catch (Exception ex)
                 {
+                    try { Services.SupabaseSyncService.Instance.Start(); } catch { }
                     MessageBox.Show($"خطأ أثناء استعادة البيانات: {ex.Message}", "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
@@ -1067,7 +1192,12 @@ namespace DoubleShoter.ViewModels
                 return;
             }
 
-            SettingsHelper.SetPosApiSecret(candidate);
+            if (!SettingsHelper.SetPosApiSecret(candidate))
+            {
+                PosApiSecretStatus = "تعذر تشفير أو حفظ مفتاح الربط محلياً عبر Windows DPAPI.";
+                ToastManager.ShowWarning(PosApiSecretStatus, "أمان السحابة");
+                return;
+            }
             PosApiSecretInput = string.Empty;
             PosApiSecretStatus = "مفعّل ومحمي بتشفير Windows DPAPI (اتصال Zero-Trust موثّق)";
             _ = Services.LoyaltyService.Instance.WarmCacheAsync();
@@ -1079,13 +1209,22 @@ namespace DoubleShoter.ViewModels
         private async Task SyncMenuToCloudNow()
         {
             // Pull first so a fresh PC always downloads live cafe data before pushing any local changes
-            await Services.SupabaseSyncService.Instance.SyncAllDomainsNowAsync();
+            bool pulled = await Services.SupabaseSyncService.Instance.SyncAllDomainsNowAsync();
+            bool pushed = pulled;
             if (DatabaseHelper.HasLocalBusinessData() || DatabaseHelper.GetCloudDomainRevision("menu") > 0)
             {
                 DatabaseHelper.MarkDomainDirty("menu", "tables", "inventory", "shifts", "orders", "expenses", "debts");
-                await Services.SupabaseSyncService.Instance.SyncAllDomainsNowAsync();
+                pushed = await Services.SupabaseSyncService.Instance.SyncAllDomainsNowAsync();
             }
-            ToastManager.ShowSuccess("تمت المزامنة السحابية الموحدة بنجاح (مع بقاء كلمات السر محلية لكل جهاز)!", "مزامنة سحابية");
+
+            if (pulled && pushed)
+            {
+                ToastManager.ShowSuccess("تمت المزامنة السحابية الموحدة بنجاح (مع بقاء كلمات السر محلية لكل جهاز)!", "مزامنة سحابية");
+            }
+            else
+            {
+                ToastManager.ShowWarning("تعذر إتمام المزامنة السحابية حالياً. تحقق من اتصال الإنترنت وسيتم إعادة المحاولة تلقائياً.", "مزامنة سحابية");
+            }
         }
 
         [RelayCommand]

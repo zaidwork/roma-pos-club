@@ -30,7 +30,7 @@ namespace DoubleShoter.Helpers
         public bool HasCompleteExplicitCardCode =>
             _buffer.Length >= 8 && _fastCharCount >= 4 && !string.IsNullOrEmpty(LoyaltyService.ExtractExplicitCardCode(_buffer.ToString()));
 
-        public BarcodeScannerBuffer(long maxInterKeyMs = 250)
+        public BarcodeScannerBuffer(long maxInterKeyMs = 95)
         {
             _maxInterKeyMs = Math.Max(20, maxInterKeyMs);
         }
@@ -84,7 +84,7 @@ namespace DoubleShoter.Helpers
             {
                 if (ch == '\r' || ch == '\n' || ch == '\t')
                 {
-                    if (FeedTerminator(timestampMs))
+                    if (FeedTerminator(timestampMs, requireExplicitPrefix: ch == '\t'))
                     {
                         dispatched = true;
                     }
@@ -100,17 +100,17 @@ namespace DoubleShoter.Helpers
         /// <summary>
         /// Completes a scan when Enter/Return/Tab/LF is received within the scanner burst window.
         /// </summary>
-        public bool FeedEnter(long timestampMs) => FeedTerminator(timestampMs);
+        public bool FeedEnter(long timestampMs) => FeedTerminator(timestampMs, requireExplicitPrefix: false);
 
-        public bool FeedTerminator(long timestampMs)
+        public bool FeedTerminator(long timestampMs, bool requireExplicitPrefix = false)
         {
-            if (_buffer.Length < 6 || _lastCharTimestampMs < 0 || (timestampMs - _lastCharTimestampMs) > Math.Max(300, _maxInterKeyMs * 2))
+            if (_buffer.Length < 6 || _lastCharTimestampMs < 0 || (timestampMs - _lastCharTimestampMs) > Math.Max(180, _maxInterKeyMs * 2))
             {
                 Reset();
                 return false;
             }
 
-            // Require at least 4 rapid consecutive scanner keystrokes so slow manual typing never hijacks Enter
+            // Require at least 4 rapid consecutive scanner keystrokes so slow manual typing never hijacks Enter/Tab
             if (_fastCharCount < 4)
             {
                 Reset();
@@ -120,7 +120,10 @@ namespace DoubleShoter.Helpers
             string raw = _buffer.ToString();
             Reset();
 
-            string normalized = LoyaltyService.NormalizeCardCode(raw);
+            // Tab terminator strictly requires an explicit RM- prefix so normal PIN/phone typing + Tab never hijacks!
+            string normalized = requireExplicitPrefix
+                ? LoyaltyService.ExtractExplicitCardCode(raw)
+                : LoyaltyService.NormalizeCardCode(raw);
             if (!string.IsNullOrEmpty(normalized))
             {
                 BarcodeScanned?.Invoke(normalized);
@@ -220,7 +223,7 @@ namespace DoubleShoter.Helpers
         public bool HasCompleteExplicitCardCode =>
             _physicalBuffer.HasCompleteExplicitCardCode || _textBuffer.HasCompleteExplicitCardCode;
 
-        public DualChannelBarcodeScanner(long maxInterKeyMs = 250, long dedupCooldownMs = 650)
+        public DualChannelBarcodeScanner(long maxInterKeyMs = 95, long dedupCooldownMs = 650)
         {
             _physicalBuffer = new BarcodeScannerBuffer(maxInterKeyMs);
             _textBuffer = new BarcodeScannerBuffer(maxInterKeyMs);
@@ -244,7 +247,7 @@ namespace DoubleShoter.Helpers
             bool isCtrlJ = key == Key.J && modifiers.HasFlag(ModifierKeys.Control);
             if (key == Key.Return || key == Key.Enter || key == Key.Tab || key == Key.LineFeed || isCtrlJ)
             {
-                return FeedTerminator(timestampMs);
+                return FeedTerminator(timestampMs, requireExplicitPrefix: key == Key.Tab);
             }
 
             // Never wipe scan state on modifier, IME, or Unicode packet keys
@@ -282,18 +285,18 @@ namespace DoubleShoter.Helpers
             return dispatched && _lastEmittedAtMs != beforeEmit;
         }
 
-        public bool FeedTerminator(long timestampMs)
+        public bool FeedTerminator(long timestampMs, bool requireExplicitPrefix = false)
         {
             _latestTimestampMs = timestampMs;
             long beforeEmit = _lastEmittedAtMs;
 
-            if (_physicalBuffer.FeedTerminator(timestampMs))
+            if (_physicalBuffer.FeedTerminator(timestampMs, requireExplicitPrefix))
             {
                 _textBuffer.Reset();
                 return _lastEmittedAtMs != beforeEmit;
             }
 
-            if (_textBuffer.FeedTerminator(timestampMs))
+            if (_textBuffer.FeedTerminator(timestampMs, requireExplicitPrefix))
             {
                 _physicalBuffer.Reset();
                 return _lastEmittedAtMs != beforeEmit;

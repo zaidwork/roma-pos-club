@@ -106,7 +106,7 @@ async function deliverWebPushInternal(
       url: "https://romaclub.netlify.app/",
       tag: tag.trim().slice(0, 48),
       icon: "/icon.png",
-      badge: "/icon.png",
+      badge: "/badge.png",
       timestamp: Date.now(),
     });
 
@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.2.4" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.3.0" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
@@ -191,13 +191,15 @@ Deno.serve(async (req: Request) => {
           customer = data;
         }
         if (!customer) {
-          const safeLike = rawQuery.replace(/[%_]/g, "");
-          const { data } = await admin
-            .from("roma_customers")
-            .select("*")
-            .or(`full_name.ilike.%${safeLike}%,phone.ilike.%${safeLike}%,card_code.ilike.%${safeLike}%`)
-            .limit(1);
-          customer = data?.[0] ?? null;
+          const safeLike = rawQuery.replace(/[%_,().\\]/g, "");
+          if (safeLike.length > 0) {
+            const { data } = await admin
+              .from("roma_customers")
+              .select("*")
+              .or(`full_name.ilike.%${safeLike}%,phone.ilike.%${safeLike}%,card_code.ilike.%${safeLike}%`)
+              .limit(1);
+            customer = data?.[0] ?? null;
+          }
         }
 
         const { data: settings } = await settingsPromise;
@@ -431,6 +433,8 @@ Deno.serve(async (req: Request) => {
       }
 
       case "award_order": {
+        const pointsSpent = Math.max(0, Math.trunc(Number(body?.points_spent ?? 0)));
+        const redeemedItemName = body?.redeemed_item_name ? String(body.redeemed_item_name).trim().slice(0, 120) : null;
         const { data, error } = await admin.rpc("award_loyalty_for_order", {
           p_customer_id: Number(body?.customer_id ?? 0),
           p_order_total: Math.max(0, Number(body?.order_total ?? 0)),
@@ -444,17 +448,28 @@ Deno.serve(async (req: Request) => {
           p_visit_note: body?.visit_note ?? null,
           p_idempotency_key: body?.idempotency_key ? String(body.idempotency_key).trim().slice(0, 120) : null,
           p_redeem_only: Boolean(body?.redeem_only),
+          p_points_spent: pointsSpent,
+          p_redeemed_item_name: redeemedItemName,
         });
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
 
-        if (data?.ok && !data?.duplicate && !data?.redeem_only && data?.notification_body) {
+        if (data?.ok && !data?.duplicate && (!data?.redeem_only || pointsSpent > 0) && data?.notification_body) {
           await deliverWebPushInternal(
             admin,
             Number(body?.customer_id ?? 0),
             null,
             String(data.notification_title ?? "ROMA Cafe"),
             String(data.notification_body),
-            "loyalty-earn"
+            pointsSpent > 0 ? "loyalty-redeem" : "loyalty-earn"
+          );
+        } else if (data?.ok && !data?.duplicate && data?.redeem_only && pointsSpent > 0) {
+          await deliverWebPushInternal(
+            admin,
+            Number(body?.customer_id ?? 0),
+            null,
+            "🎁 تم استبدال نقاطك في ROMA Cafe",
+            `تم خصم ${pointsSpent} نقطة مقابل ${redeemedItemName || "منتج مجاني"} (رصيدك: ${data.new_points ?? 0} نقطة).`,
+            "loyalty-redeem"
           );
         }
         return jsonRes(data ?? { ok: false });

@@ -309,18 +309,32 @@ namespace DoubleShoter.Views
                 }
             }
 
-            SubTotal = sub;
+            bool isVirtualCustomReceipt = OriginalDiscount > 0.01 &&
+                SelectionItems.Count > 0 &&
+                SelectionItems.All(s => (s.OriginalItem?.ProductId ?? 0) <= 0) &&
+                Math.Abs(sub - OriginalOrderTotal) < 0.05;
 
-            // Calculate proportional discount (works even for 100% discounted orders where OriginalOrderTotal == 0)
-            double calculatedDiscount = 0;
-            double originalGross = OriginalOrderTotal + OriginalDiscount;
-            if (originalGross > 0 && OriginalDiscount > 0)
+            if (isVirtualCustomReceipt)
             {
-                double ratio = Math.Min(1.0, sub / originalGross);
-                calculatedDiscount = Math.Round(OriginalDiscount * ratio, 2);
+                SubTotal = Math.Round(OriginalOrderTotal + OriginalDiscount, 2);
+                _discount = Math.Round(OriginalDiscount, 2);
+                Total = Math.Round(Math.Max(0, OriginalOrderTotal), 2);
             }
-            _discount = calculatedDiscount;
-            Total = Math.Max(0, Math.Round(SubTotal - _discount, 2));
+            else
+            {
+                SubTotal = sub;
+
+                // Calculate proportional discount (works even for 100% discounted orders where OriginalOrderTotal == 0)
+                double calculatedDiscount = 0;
+                double originalGross = OriginalOrderTotal + OriginalDiscount;
+                if (originalGross > 0 && OriginalDiscount > 0)
+                {
+                    double ratio = Math.Min(1.0, sub / originalGross);
+                    calculatedDiscount = Math.Round(OriginalDiscount * ratio, 2);
+                }
+                _discount = calculatedDiscount;
+                Total = Math.Max(0, Math.Round(SubTotal - _discount, 2));
+            }
 
             SelectionSummaryText = $"تم تحديد ({count} من {SelectionItems.Count}) صنف | المجموع: {Total:F2} ₪";
 

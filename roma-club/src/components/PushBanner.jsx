@@ -10,7 +10,7 @@ export default function PushBanner({
   onSubscribedChange,
   compact = false,
 }) {
-  const [subscribed, setSubscribed] = useState(Boolean(initialSubscribed));
+  const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -26,12 +26,42 @@ export default function PushBanner({
   const pushSupported =
     isSecure && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+  // Determine THIS device's actual push subscription state (never lock out a 2nd phone via global initialSubscribed!)
   useEffect(() => {
-    if (initialSubscribed) {
-      setSubscribed(true);
-      onSubscribedChange?.(true);
+    if (!pushSupported) {
+      setSubscribed(false);
+      onSubscribedChange?.(false);
+      return;
     }
-  }, [initialSubscribed, onSubscribedChange]);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const currentPerm = Notification.permission;
+        if (!cancelled) setPermState(currentPerm);
+        if (currentPerm !== 'granted') {
+          if (!cancelled) {
+            setSubscribed(false);
+            onSubscribedChange?.(false);
+          }
+          return;
+        }
+        const reg = await navigator.serviceWorker.ready;
+        const localSub = await reg.pushManager.getSubscription();
+        if (!cancelled) {
+          const hasLocal = Boolean(localSub);
+          setSubscribed(hasLocal);
+          onSubscribedChange?.(hasLocal);
+        }
+      } catch {
+        if (!cancelled) setSubscribed(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pushSupported, token, onSubscribedChange]);
 
   // Capture Android/Desktop native PWA install prompt
   useEffect(() => {

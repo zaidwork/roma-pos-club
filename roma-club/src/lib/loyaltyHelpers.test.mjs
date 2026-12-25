@@ -144,3 +144,40 @@ test('isRewardAvailable rejects expired rewards even when status is still Availa
   assert.equal(isRewardAvailable({ status: 'Redeemed', expires_at: '2026-12-30T00:00:00.000Z' }, now), false);
   assert.equal(isRewardAvailable({ status: 'Expired', expires_at: null }, now), false);
 });
+
+test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-device push, and caches /index.html properly', () => {
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /AbortController/, 'App.jsx must abort stale loadPortal requests');
+  assert.match(appSrc, /unsubscribe\s*\(/, 'handleLogout must unsubscribe Web Push on the device');
+  assert.match(appSrc, /setActiveTab\(\s*'card'\s*\)/, 'handleLogout must reset activeTab to card');
+
+  const supabaseSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'lib', 'supabase.js'), 'utf8');
+  assert.match(supabaseSrc, /p_endpoint/, 'logoutCustomer must send p_endpoint to backend');
+
+  const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
+  assert.match(schemaSql, /logout_roma_customer\([^)]*p_endpoint/, 'logout_roma_customer SQL RPC must accept p_endpoint');
+
+  const pushBannerSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'PushBanner.jsx'), 'utf8');
+  assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
+
+  const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
+  assert.match(swSrc, /roma-club-v4\.5/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
+
+  const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
+  assert.match(edgeSrc, /\[%_,\(\)\.\\\]|\[%,\(\)\._\\\]|replace\(\/\[/, 'roma-pos-api must sanitize PostgREST .or() filter chars');
+});
+
+test('brand icons and transparent notification badge are properly configured for ROMA Club', () => {
+  for (const rel of ['icon.png', 'icon-192.png', 'logo.png', 'badge.png']) {
+    assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
+  }
+  const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
+  assert.match(swSrc, /roma-club-v4\.5/);
+  assert.match(swSrc, /\/badge\.png/);
+
+  const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
+  const srcs = manifestSrc.icons.map((i) => i.src);
+  assert.ok(srcs.includes('/icon-192.png'), 'manifest.json must reference /icon-192.png');
+  assert.ok(srcs.includes('/icon.png'), 'manifest.json must reference /icon.png');
+});

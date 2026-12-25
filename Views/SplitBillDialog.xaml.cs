@@ -41,7 +41,8 @@ namespace DoubleShoter.Views
         private readonly List<OrderLoyaltyAttachment> _initialTableAttachments;
         private readonly HashSet<long> _preAttachedCustomerIds;
         private readonly List<SplitCustomerOption> _customerOptions = new();
-        private readonly DualChannelBarcodeScanner _splitScanner = new(maxInterKeyMs: 250, dedupCooldownMs: 650);
+        private readonly DualChannelBarcodeScanner _splitScanner = new(maxInterKeyMs: 95, dedupCooldownMs: 650);
+        private int _lookupGeneration = 0;
         private readonly System.Diagnostics.Stopwatch _scannerClock = System.Diagnostics.Stopwatch.StartNew();
         private readonly System.Windows.Threading.DispatcherTimer _scannerIdleTimer;
 
@@ -166,6 +167,16 @@ namespace DoubleShoter.Views
         private void OnSplitBarcodeScanned(string cardCode)
         {
             _scannerIdleTimer.Stop();
+            // Strip accidental barcode burst digits injected into CustomAmountTextBox
+            if (Keyboard.FocusedElement is TextBox focusedTextBox)
+            {
+                string cleaned = DualChannelBarcodeScanner.StripScannedSuffix(focusedTextBox.Text, cardCode);
+                if (!string.Equals(cleaned, focusedTextBox.Text, StringComparison.Ordinal))
+                {
+                    focusedTextBox.Text = cleaned;
+                    focusedTextBox.CaretIndex = cleaned.Length;
+                }
+            }
             Dispatcher.BeginInvoke(async () => await LookupAndAttachSplitCustomerAsync(cardCode));
         }
 
@@ -183,6 +194,8 @@ namespace DoubleShoter.Views
 
         private async System.Threading.Tasks.Task LookupAndAttachSplitCustomerAsync(string query)
         {
+            int gen = System.Threading.Interlocked.Increment(ref _lookupGeneration);
+
             // 0ms instant attach from memory cache while live refresh runs
             var cached = LoyaltyService.Instance.TryGetCachedScanDetail(query);
             if (cached != null)
@@ -198,9 +211,11 @@ namespace DoubleShoter.Views
             try
             {
                 var detail = await LoyaltyService.Instance.LookupCustomerByScanOrQueryAsync(query);
+                if (gen != System.Threading.Volatile.Read(ref _lookupGeneration)) return;
                 if (detail == null)
                 {
                     if (cached == null) SplitLoyaltyInfoText.Text = $"لم يتم العثور على زبون مطابق لـ ({query}).";
+                    else SplitLoyaltyInfoText.Text = "تعذر تحديث بيانات الزبون من السحابة — تم استخدام آخر رصيد محفوظ.";
                     return;
                 }
 
@@ -209,6 +224,7 @@ namespace DoubleShoter.Views
             }
             catch (Exception ex)
             {
+                if (gen != System.Threading.Volatile.Read(ref _lookupGeneration)) return;
                 if (cached == null) SplitLoyaltyInfoText.Text = $"تعذر الاتصال بالسحابة: {ex.Message}";
             }
         }
@@ -351,6 +367,11 @@ namespace DoubleShoter.Views
             }
 
             double paidTotal = Math.Round(Math.Max(0, cleanPaid - paidDiscount), 2);
+            if (hasPreviousPartialCredits && originalOrderTotal >= 0)
+            {
+                // Cap paidTotal at remaining order balance so mixed custom + item splits never overcharge!
+                paidTotal = Math.Round(Math.Min(paidTotal, originalOrderTotal), 2);
+            }
             double remainingManual = Math.Max(0, Math.Round(cleanManual - propManual, 2));
             double rawRemaining = Math.Max(0, Math.Round(cleanAll - cleanPaid, 2));
 
@@ -362,7 +383,7 @@ namespace DoubleShoter.Views
             // Keep consistent ONLY when actual previous custom-amount partial credit lines (ProductId <= 0, Price < 0) exist
             if (hasPreviousPartialCredits && cleanAll > 0 && rawRemaining > 0)
             {
-                double maxRemainingByBalance = Math.Max(0, Math.Round(originalOrderTotal - Math.Max(0, cleanPaid - propManual), 2));
+                double maxRemainingByBalance = Math.Max(0, Math.Round(originalOrderTotal - paidTotal, 2));
                 if (remainingTotal > maxRemainingByBalance + 0.01)
                 {
                     remainingTotal = maxRemainingByBalance;
@@ -602,6 +623,12 @@ namespace DoubleShoter.Views
                         remainingDiscount = 0;
                         RemainingManualBaseline = 0;
                     }
+                    else if (isPreAttached && _order.Discount > 0.01)
+                    {
+                        // Preserve pre-attached VIP/gift discount on the remaining balance when that customer is detached!
+                        remainingDiscount = Math.Round(_order.Discount, 2);
+                        RemainingManualBaseline = Math.Round(_order.Discount, 2);
+                    }
                 }
 
                 // Create a virtual order item for the paid portion
@@ -626,12 +653,22 @@ namespace DoubleShoter.Views
                 });
             }
 
-            // If remaining total is 0 (or close to it), clear the remaining list to mark order as fully completed
-            if (remainingTotal <= 0.01)
+            // If remaining total is 0 (or close to it), clear remainingItemsList ONLY when:
+            // - custom-amount split fully settled the balance, OR
+            // - no real unpaid items remain on the table (prevents unredeemed rewards from giving real items free!)
+            bool hasRealRemainingItems = remainingItemsList.Any(i => i.ProductId > 0);
+            bool isCustomSplit = SplitTabControl.SelectedIndex != 0;
+            bool shouldCloseOrder = remainingTotal <= 0.01 && (isCustomSplit || !hasRealRemainingItems);
+            if (shouldCloseOrder)
             {
                 remainingItemsList.Clear();
                 remainingTotal = 0;
                 remainingDiscount = 0;
+            }
+            else if (remainingTotal <= 0.01 && hasRealRemainingItems)
+            {
+                // Keep real unpaid items on table so the remaining customer's reward is properly redeemed on their own checkout
+                remainingTotal = 0.02;
             }
 
             string paidItemsJson = JsonSerializer.Serialize(paidItemsList);
@@ -923,7 +960,7 @@ namespace DoubleShoter.Views
         {
             if (e.ChangedButton == MouseButton.Left)
             {
-                this.DragMove();
+                try { this.DragMove(); } catch { }
             }
         }
     }

@@ -354,8 +354,11 @@ namespace DoubleShoter.Services
 
                     if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && IsTrustedDownloadUrl(url))
                     {
-                        exeUrl ??= url;
-                        exeSize = size;
+                        if (exeUrl == null)
+                        {
+                            exeUrl = url;
+                            exeSize = size;
+                        }
                     }
                     else if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) && IsTrustedDownloadUrl(url))
                     {
@@ -373,9 +376,13 @@ namespace DoubleShoter.Services
                 using var shaResp = await MetadataHttpClient.SendAsync(shaReq, ct).ConfigureAwait(false);
                 if (shaResp.IsSuccessStatusCode)
                 {
-                    string shaContent = await shaResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                    var match = Sha256LineRegex.Match(shaContent);
-                    if (match.Success) sha256 = match.Groups[1].Value;
+                    string? finalShaUrl = shaResp.RequestMessage?.RequestUri?.AbsoluteUri;
+                    if (string.IsNullOrEmpty(finalShaUrl) || IsTrustedDownloadUrl(finalShaUrl))
+                    {
+                        string shaContent = await shaResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                        var match = Sha256LineRegex.Match(shaContent);
+                        if (match.Success) sha256 = match.Groups[1].Value;
+                    }
                 }
             }
 
@@ -556,17 +563,52 @@ namespace DoubleShoter.Services
             }
             catch { }
 
-            // 4. Launch verified Inno Setup installer in silent auto-relaunch mode
-            var psi = new ProcessStartInfo
+            // 4. Launch verified Inno Setup installer in silent auto-relaunch mode.
+            // If Process.Start fails (e.g., cancelled UAC / AV block), immediately RESTORE sync & mutex!
+            try
             {
-                FileName = fullInstallerPath,
-                Arguments = "/SILENT /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /SP-",
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(fullInstallerPath) ?? updatesRoot
-            };
+                var psi = new ProcessStartInfo
+                {
+                    FileName = fullInstallerPath,
+                    Arguments = "/SILENT /NORESTART /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /SUPPRESSMSGBOXES /SP-",
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(fullInstallerPath) ?? updatesRoot
+                };
 
-            Process.Start(psi);
-            return true;
+                var proc = Process.Start(psi);
+                if (proc == null)
+                {
+                    throw new InvalidOperationException("تعذر بدء عملية مثبّت التحديث.");
+                }
+                return true;
+            }
+            catch
+            {
+                try
+                {
+                    if (Application.Current is App app)
+                    {
+                        app.ReacquireSingleInstanceMutex();
+                    }
+                }
+                catch { }
+                try { SupabaseSyncService.Instance.Start(); } catch { }
+                throw;
+            }
+        }
+
+        public static void CleanupCachedInstallersOnStartup()
+        {
+            try
+            {
+                string dir = Path.Combine(AppPaths.AppDataFolder, "Updates");
+                if (!Directory.Exists(dir)) return;
+                foreach (string file in Directory.GetFiles(dir, "*.exe").Concat(Directory.GetFiles(dir, "*.tmp")))
+                {
+                    try { File.Delete(file); } catch { }
+                }
+            }
+            catch { }
         }
 
         private static void CleanupOldInstallers(string updatesDir, string keepPath)

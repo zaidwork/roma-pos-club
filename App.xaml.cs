@@ -94,15 +94,27 @@ public partial class App : Application
         }
 
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-        
-        // Start non-blocking background cloud sync
+
+        // Cloud sync is started inside MainViewModel right after DatabaseHelper.InitializeDatabase() completes
+        // so background sync NEVER races ahead of table creation or DB self-healing on startup.
+        base.OnStartup(e);
+    }
+
+    public bool ReacquireSingleInstanceMutex()
+    {
+        if (_ownsMutex && _singleInstanceMutex != null) return true;
         try
         {
-            DoubleShoter.Services.SupabaseSyncService.Instance.Start();
+            _singleInstanceMutex?.Dispose();
+            _singleInstanceMutex = new System.Threading.Mutex(true, @"Global\RomaCafeMutex", out bool createdNew);
+            _ownsMutex = createdNew;
+            return createdNew;
         }
-        catch { }
-
-        base.OnStartup(e);
+        catch
+        {
+            _ownsMutex = false;
+            return false;
+        }
     }
 
     public void ReleaseSingleInstanceMutexForUpdate()

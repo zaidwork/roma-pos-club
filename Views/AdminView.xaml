@@ -22,6 +22,7 @@
         <TabControl Grid.Row="1" Background="White" BorderThickness="0" Margin="0,10,0,0" SelectedIndex="0">
             <!-- TAB 1: PRODUCTS -->
             <TabItem Header="📦 المنتجات والوصفات" IsSelected="True">
+                <ScrollViewer x:Name="ProductsTabScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
                 <Grid x:Name="ProductsTabGrid" Margin="15" Loaded="TabGrid_Loaded">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ProductsCol0" Width="*" />    <!-- List of Products -->
@@ -40,13 +41,23 @@
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             
-                            <!-- Header Title + Count Badge -->
-                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-                                <TextBlock Text="قائمة المنتجات والوصفات" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
-                                <Border Background="{StaticResource CoffeeCreamBrush}" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Products.Count, StringFormat={}{0} منتج}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}"/>
-                                </Border>
-                            </StackPanel>
+                            <!-- Header Title + Count Badge + Publish Customer Menu Button -->
+                            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="قائمة المنتجات والوصفات" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
+                                    <Border Background="{StaticResource CoffeeCreamBrush}" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Products.Count, StringFormat={}{0} منتج}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource TouchButtonStyle}" Background="#6B1D2A" Height="36" Padding="12,0"
+                                        Command="{Binding PublishCustomerMenuCommand}" HorizontalAlignment="Right"
+                                        ToolTip="{Binding CustomerMenuSyncStatus}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <materialDesign:PackIcon Kind="CloudUploadOutline" Width="16" Height="16" Margin="0,0,6,0" Foreground="#F3D5B5" VerticalAlignment="Center"/>
+                                        <TextBlock Text="نشر وتحديث منيو الزبائن الآن" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
 
                             <!-- Live Search and Category Filter Bar -->
                             <Grid Grid.Row="1" Margin="0,0,0,12">
@@ -151,6 +162,17 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
 
+                                    <DataGridTextColumn Header="نقاط المجاني" Binding="{Binding RedeemPointsDisplay}" Width="100">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="HorizontalAlignment" Value="Center"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="Foreground" Value="#8C4A00"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+
                                     <DataGridTextColumn Header="الوحدة" Binding="{Binding Unit}" Width="80">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock">
@@ -221,7 +243,7 @@
                                     <TextBox Text="{Binding ProdNameAr, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
                                     <TextBlock Text="السعر (₪):" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
-                                    <TextBox Text="{Binding ProdPrice, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+                                    <TextBox Text="{Binding ProdPrice, UpdateSourceTrigger=LostFocus}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
                                     <TextBlock Text="التصنيف:" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
                                     <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding ProdCategory}" DisplayMemberPath="NameAr" Height="38" Margin="0,0,0,15"/>
@@ -234,7 +256,23 @@
                                     </ComboBox>
 
                                     <TextBlock Text="الإضافات المتاحة (مفصولة بفاصلة ,):" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
-                                    <TextBox Text="{Binding ProdModifiersString, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+                                    <TextBox Text="{Binding ProdModifiersString, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+
+                                    <!-- Isolated Customer Mobile Menu & Free Redemption Points -->
+                                    <Border Background="#FDF8F2" BorderBrush="#E2C799" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="📱 منيو الزبائن ونقاط المجاني (ROMA Club)" FontSize="12.5" FontWeight="Bold" Foreground="#6B1D2A" Margin="0,0,0,8"/>
+
+                                            <TextBlock Text="نقاط الاستبدال المجاني (0 = مخفي في المنيو):" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding ProdRedeemPoints, UpdateSourceTrigger=LostFocus}" Height="36" VerticalContentAlignment="Center" Margin="0,0,0,8" ToolTip="عدد النقاط المطلوب لأخذ هذا الصنف مجاناً (0 لإخفاء شارة النقاط في منيو الزبائن)"/>
+
+                                            <CheckBox IsChecked="{Binding ProdVisibleOnCustomerMenu}" Content="إظهار هذا الصنف في منيو الزبائن (QR Menu)" FontSize="12" Margin="0,0,0,6"/>
+                                            <CheckBox IsChecked="{Binding ProdIsBestSeller}" Content="تمييز الصنف كـ «الأكثر مبيعاً» في منيو الزبائن" FontSize="12" Margin="0,0,0,8"/>
+
+                                            <TextBlock Text="وصف الصنف للزبون (اختياري):" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,4"/>
+                                            <TextBox Text="{Binding ProdCustomerDescription, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center" ToolTip="وصف قصير وجذاب يظهر للزبون في المنيو"/>
+                                        </StackPanel>
+                                    </Border>
 
                                     <TextBlock Text="صورة المنتج:" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
                                     <TextBox Text="{Binding ProductImagePath, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,10" ToolTip="أدخل رابط الصورة (URL) مباشرة أو اختر صورة بالأسفل"/>
@@ -327,7 +365,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Column="0" Text="{Binding NewSizeName, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="اسم الحجم (مثال: M, L, سنجل)" Margin="0,0,5,0" Height="36" VerticalContentAlignment="Center"/>
-                                        <TextBox Grid.Column="1" Text="{Binding NewSizePrice, UpdateSourceTrigger=PropertyChanged}" materialDesign:HintAssist.Hint="السعر ₪" Margin="5,0,5,0" Height="36" VerticalContentAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding NewSizePrice, UpdateSourceTrigger=LostFocus}" materialDesign:HintAssist.Hint="السعر ₪" Margin="5,0,5,0" Height="36" VerticalContentAlignment="Center"/>
                                         <Button Grid.Column="2" Content="+ إضافة" Command="{Binding AddSizeToProductCommand}" Style="{StaticResource TouchButtonStyle}" Background="{StaticResource PrimaryBrush}" Foreground="White" Padding="10,0" Height="36" FontSize="12"/>
                                     </Grid>
                                     <ItemsControl ItemsSource="{Binding ProdSizes}" Margin="0,0,0,15">
@@ -383,6 +421,7 @@
                             </ScrollViewer>
                         </Border>
                     </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <!-- TAB 2: CATEGORIES -->
@@ -664,7 +703,7 @@
                                 <TextBox Text="{Binding InvNameAr, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="الكمية المتوفرة حالياً:" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
-                                <TextBox Text="{Binding InvStockLevel, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+                                <TextBox Text="{Binding InvStockLevel, UpdateSourceTrigger=LostFocus}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
                                 <TextBlock Text="الوحدة:" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
                                 <ComboBox SelectedValue="{Binding InvUnit}" SelectedValuePath="Content" Height="38" Margin="0,0,0,15">
@@ -674,7 +713,7 @@
                                 </ComboBox>
 
                                 <TextBlock Text="الحد الأدنى للتنبيه (تحذير نقص المخزون):" FontSize="13" FontWeight="Bold" Margin="0,0,0,6" Foreground="{StaticResource CoffeeDeepBrush}"/>
-                                <TextBox Text="{Binding InvMinStockLevel, UpdateSourceTrigger=PropertyChanged}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+                                <TextBox Text="{Binding InvMinStockLevel, UpdateSourceTrigger=LostFocus}" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -1094,6 +1133,7 @@
                                             <Border Background="White" CornerRadius="8" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1" Height="44" Margin="0,0,0,14">
                                                 <ComboBox SelectedValue="{Binding UserRole}" SelectedValuePath="Tag" Background="Transparent" BorderThickness="0" Height="42" Padding="10,4">
                                                     <ComboBoxItem Content="كاشير (Cashier)" Tag="Cashier" IsSelected="True"/>
+                                                    <ComboBoxItem Content="جارسون / موظف (Waiter)" Tag="Waiter"/>
                                                     <ComboBoxItem Content="مدير النظام (Admin)" Tag="Admin"/>
                                                 </ComboBox>
                                             </Border>
@@ -1372,15 +1412,20 @@
                         <!-- ══════════════════════════════════════════════════════════════════ -->
                         <Grid x:Name="SettingsBottomRowGrid">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition x:Name="SettingsBotCol0" Width="*"/>
+                                <ColumnDefinition x:Name="SettingsBotSpacer1" Width="16"/>
+                                <ColumnDefinition x:Name="SettingsBotCol1" Width="*"/>
+                                <ColumnDefinition x:Name="SettingsBotSpacer2" Width="16"/>
+                                <ColumnDefinition x:Name="SettingsBotCol2" Width="*"/>
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition x:Name="SettingsBotRow0" Height="Auto"/>
+                                <RowDefinition x:Name="SettingsBotRow1" Height="0"/>
+                                <RowDefinition x:Name="SettingsBotRow2" Height="0"/>
+                            </Grid.RowDefinitions>
 
                             <!-- Card 1: Audio & GPU Performance -->
-                            <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
+                            <Border x:Name="SettingsCardAudio" Grid.Column="0" Grid.Row="0" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1415,7 +1460,7 @@
                             </Border>
 
                             <!-- Card 2: Weather & Location -->
-                            <Border Grid.Column="2" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
+                            <Border x:Name="SettingsCardWeather" Grid.Column="2" Grid.Row="0" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1447,7 +1492,7 @@
                             </Border>
 
                             <!-- Card 3: Database Backup, Restore & Reset -->
-                            <Border Grid.Column="4" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
+                            <Border x:Name="SettingsCardBackup" Grid.Column="4" Grid.Row="0" Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1495,6 +1540,73 @@
                                 </Grid>
                             </Border>
                         </Grid>
+
+                        <!-- Isolated Customer Mobile Menu Settings Card -->
+                        <Border Background="{StaticResource WhiteBrush}" CornerRadius="14" Padding="18" Margin="0,16,0,0" BorderBrush="#E2C799" BorderThickness="1.5">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Background="#FDF3E3" CornerRadius="8" Width="34" Height="34" Margin="0,0,8,0">
+                                            <materialDesign:PackIcon Kind="QrcodeScan" Width="18" Height="18" Foreground="#6B1D2A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="📱 إعدادات منيو الزبائن المنفصل (QR Menu)" FontSize="15" FontWeight="Bold" Foreground="#6B1D2A"/>
+                                            <TextBlock Text="{Binding CustomerMenuSyncStatus}" FontSize="11.5" Foreground="{StaticResource CoffeeWarmBrush}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource TouchButtonStyle}" Background="{StaticResource CoffeeLightTanBrush}" Height="36" Padding="12,0" Margin="0,0,8,0" Command="{Binding LoadCustomerMenuSettingsCommand}">
+                                            <TextBlock Text="جلب الإعدادات" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}"/>
+                                        </Button>
+                                        <Button Style="{StaticResource TouchButtonStyle}" Background="#2D6A4F" Height="36" Padding="12,0" Margin="0,0,8,0" Command="{Binding SaveCustomerMenuSettingsCommand}">
+                                            <TextBlock Text="حفظ الإعدادات" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                        </Button>
+                                        <Button Style="{StaticResource TouchButtonStyle}" Background="#6B1D2A" Height="36" Padding="12,0" Command="{Binding PublishCustomerMenuCommand}">
+                                            <TextBlock Text="نشر وتحديث المنيو الآن" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                        </Button>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="10"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Text="اسم شبكة الواي فاي (Wi-Fi SSID):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuWifiSsid, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Text="كلمة مرور الواي فاي:" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuWifiPassword, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="4">
+                                        <TextBlock Text="رابط واتساب (WhatsApp URL):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuWhatsappUrl, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                        <TextBlock Text="رابط إنستغرام (Instagram URL):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuInstagramUrl, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Text="رابط فيسبوك (Facebook URL):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuFacebookUrl, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="4">
+                                        <TextBlock Text="رابط تيك توك (TikTok URL):" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                        <TextBox Text="{Binding CustomerMenuTiktokUrl, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
 
                     </StackPanel>
                 </ScrollViewer>

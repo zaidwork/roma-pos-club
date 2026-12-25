@@ -179,7 +179,7 @@ namespace DoubleShoter.ViewModels
                                     _posSemaphore.Release();
                                 }
                             }
-                        });
+                        }).Task.Unwrap();
                     }
                 }
                 catch (OperationCanceledException) { }
@@ -235,6 +235,7 @@ namespace DoubleShoter.ViewModels
         private string _cloudConnectionTooltip = "السحابة: جاري الاتصال...";
 
         public static POSViewModel? ActiveInstance { get; private set; }
+        public System.Threading.Tasks.Task InitialLoadTask { get; }
 
         public POSViewModel(MainViewModel mainViewModel)
         {
@@ -243,7 +244,7 @@ namespace DoubleShoter.ViewModels
             _isCloudConnected = DoubleShoter.Services.SupabaseSyncService.Instance.IsConnected;
             _cloudConnectionTooltip = _isCloudConnected ? "السحابة متصلة لحظياً (مزامنة الأجهزة + ROMA Club)" : "السحابة غير متصلة (العمل مستمر محلياً)";
             DoubleShoter.Services.SupabaseSyncService.Instance.ConnectionStatusChanged += OnCloudConnectionChanged;
-            _ = LoadData();
+            InitialLoadTask = LoadData();
         }
 
         private void OnCloudConnectionChanged(bool connected)
@@ -278,8 +279,16 @@ namespace DoubleShoter.ViewModels
             catch { }
         }
 
+        private void CancelNotesDebounce()
+        {
+            try { _notesDebounceCts?.Cancel(); } catch { }
+            try { _notesDebounceCts?.Dispose(); } catch { }
+            _notesDebounceCts = null;
+        }
+
         private void ResetActiveOrderState()
         {
+            CancelNotesDebounce();
             _isLoadingOrder = true;
             try
             {
@@ -428,7 +437,19 @@ namespace DoubleShoter.ViewModels
                 defaultTarget = quickTk;
             }
 
-            var dialog = new DoubleShoter.Views.CustomerScanDialog(scannedCode, targets, defaultTarget)
+            var currentOrderModels = ActiveOrderItems
+                .Select(i => new OrderItem
+                {
+                    ProductId = i.ProductId,
+                    NameAr = i.NameAr,
+                    Price = i.BasePrice,
+                    Quantity = i.Quantity,
+                    Modifiers = i.Modifiers,
+                    SelectedSize = i.SelectedSize
+                })
+                .ToList();
+
+            var dialog = new DoubleShoter.Views.CustomerScanDialog(scannedCode, targets, defaultTarget, AllProducts, currentOrderModels)
             {
                 Owner = Application.Current.MainWindow
             };
@@ -473,12 +494,43 @@ namespace DoubleShoter.ViewModels
 
             if (ActiveOrder == null) return;
 
+            // If cashier picked a free product using points and it isn't in the order yet, auto-add 1x!
+            int pointsToSpend = 0;
+            string? redeemedProductName = null;
+            double redeemedProductDiscount = 0;
+            if (dialog.SelectedPointsRedeemProduct != null && dialog.SelectedPointsRedeemProduct.RedeemPointsCost > 0)
+            {
+                var rp = dialog.SelectedPointsRedeemProduct;
+                pointsToSpend = rp.RedeemPointsCost;
+                redeemedProductName = rp.NameAr;
+                redeemedProductDiscount = dialog.SelectedPointsRedeemPrice > 0 ? dialog.SelectedPointsRedeemPrice : rp.Price;
+
+                if (!ActiveOrderItems.Any(i => i.ProductId == rp.Id))
+                {
+                    ActiveOrderItems.Add(new POSOrderItem
+                    {
+                        ProductId = rp.Id,
+                        NameAr = rp.NameAr,
+                        BasePrice = redeemedProductDiscount,
+                        Quantity = 1,
+                        Modifiers = $"مجاني بالنقاط ({pointsToSpend} نقطة)"
+                    });
+                }
+            }
+
             // Preserve any existing manual cashier discount as baseline before attaching the first loyalty card
             double manualBaseline = OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id)
                 ? OrderLoyaltyRegistry.GetManualDiscountBaseline(ActiveOrder.Id)
                 : ActiveOrderDiscount;
 
-            OrderLoyaltyRegistry.Attach(ActiveOrder.Id, dialog.SelectedCustomer, dialog.SelectedReward, manualBaseline);
+            OrderLoyaltyRegistry.Attach(
+                ActiveOrder.Id,
+                dialog.SelectedCustomer,
+                dialog.SelectedReward,
+                manualBaseline,
+                pointsToSpend,
+                redeemedProductName,
+                redeemedProductDiscount);
             CalculateTotal();
             await SaveActiveOrder();
             SyncLoyaltyBannerForActiveOrder();
@@ -494,6 +546,8 @@ namespace DoubleShoter.ViewModels
                 appliedNotes.Add($"خصم تلقائي ({dialog.SelectedCustomer.AutoDiscountBadgeText})");
             if (dialog.SelectedReward != null)
                 appliedNotes.Add($"هدية ({dialog.SelectedReward.Title})");
+            if (pointsToSpend > 0 && !string.IsNullOrWhiteSpace(redeemedProductName))
+                appliedNotes.Add($"مجاني بالنقاط ({redeemedProductName} - {pointsToSpend} نقطة)");
 
             ToastManager.ShowSuccess(
                 appliedNotes.Count > 0
@@ -652,9 +706,27 @@ namespace DoubleShoter.ViewModels
 
                 if (domains.Contains("debts"))
                 {
+                    int prevDebtorId = SelectedDebtor?.Id ?? 0;
                     var debtors = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetDebtors());
                     Debtors = new ObservableCollection<Debtor>(debtors);
                     FilterDebtors();
+                    if (prevDebtorId > 0)
+                    {
+                        var refreshed = Debtors.FirstOrDefault(d => d.Id == prevDebtorId);
+                        SelectedDebtor = refreshed;
+                        if (refreshed != null)
+                        {
+                            var debts = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetDebtsByDebtor(refreshed.Id));
+                            var payments = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetPaymentsByDebtor(refreshed.Id));
+                            SelectedDebtorDebts = new ObservableCollection<Debt>(debts);
+                            SelectedDebtorPayments = new ObservableCollection<DebtPayment>(payments);
+                        }
+                        else
+                        {
+                            SelectedDebtorDebts.Clear();
+                            SelectedDebtorPayments.Clear();
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -670,10 +742,29 @@ namespace DoubleShoter.ViewModels
             try
             {
                 var tables = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetTables());
+                int protectedTableId = (SelectedTable != null && !SelectedTable.IsTakeaway && IsRecentlyEditedLocally(SelectedTable.Number))
+                    ? SelectedTable.Id
+                    : -1;
+
+                // Remove tables that were deleted on another PC
+                var freshIds = new HashSet<int>(tables.Select(t => t.Id));
+                for (int i = _allMasterTables.Count - 1; i >= 0; i--)
+                {
+                    if (!freshIds.Contains(_allMasterTables[i].Id) && _allMasterTables[i].Id != protectedTableId)
+                        _allMasterTables.RemoveAt(i);
+                }
+                for (int i = Tables.Count - 1; i >= 0; i--)
+                {
+                    if (!freshIds.Contains(Tables[i].Id) && Tables[i].Id != protectedTableId)
+                        Tables.RemoveAt(i);
+                }
 
                 // Update Tables in-place strictly by table Id to avoid Id/Number collisions
+                // Never overwrite Status/CurrentOrderId of the actively viewed table while recently edited locally!
                 foreach (var freshTable in tables)
                 {
+                    if (freshTable.Id == protectedTableId) continue;
+
                     var master = _allMasterTables.FirstOrDefault(t => t.Id == freshTable.Id);
                     if (master != null)
                     {
@@ -694,6 +785,21 @@ namespace DoubleShoter.ViewModels
                     else if (IsTableInSelectedZone(freshTable))
                     {
                         Tables.Add(freshTable);
+                    }
+                }
+                OnPropertyChanged(nameof(TotalTableCount));
+                OnPropertyChanged(nameof(UpperTableCount));
+                OnPropertyChanged(nameof(LowerTableCount));
+                OnPropertyChanged(nameof(OutdoorTableCount));
+
+                // Also sync active Takeaway sidebar if that order was completed/cancelled remotely!
+                if (SelectedTable != null && SelectedTable.IsTakeaway && ActiveOrder != null)
+                {
+                    int activeTkId = ActiveOrder.Id;
+                    var freshTk = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetOrder(activeTkId));
+                    if (freshTk == null || !string.Equals(freshTk.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ResetActiveOrderState();
                     }
                 }
 
@@ -787,6 +893,7 @@ namespace DoubleShoter.ViewModels
         private async System.Threading.Tasks.Task SelectTable(Table? table)
         {
             int gen = System.Threading.Interlocked.Increment(ref _selectTableGeneration);
+            CancelNotesDebounce();
 
             if (table == null)
             {
@@ -795,8 +902,22 @@ namespace DoubleShoter.ViewModels
             }
 
             DoubleShoter.Helpers.SoundHelper.PlayClick();
-            SelectedTable = table;
-            IsOrderSidebarVisible = true;
+            // Clear stale previous table order BEFORE awaiting DB read (prevents cross-table close/cancel races!)
+            _isLoadingOrder = true;
+            try
+            {
+                SelectedTable = table;
+                ActiveOrder = null;
+                ActiveOrderItems.Clear();
+                ActiveOrderDiscount = 0;
+                ActiveOrderNotes = string.Empty;
+                ActiveOrderTotal = 0;
+                IsOrderSidebarVisible = true;
+            }
+            finally
+            {
+                _isLoadingOrder = false;
+            }
 
             if (table.Status == "Occupied" && table.CurrentOrderId.HasValue)
             {
@@ -1343,13 +1464,24 @@ namespace DoubleShoter.ViewModels
                     if (remainingOrder != null)
                     {
                         await OpenTakeaway(remainingOrder);
-                        if (!OrderLoyaltyRegistry.HasAttachments(remainingOrder.Id))
+                        await _posSemaphore.WaitAsync();
+                        try
                         {
-                            ActiveOrderDiscount = dialog.RemainingManualBaseline;
+                            if (ActiveOrder != null)
+                            {
+                                if (!OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                                {
+                                    ActiveOrderDiscount = dialog.RemainingManualBaseline;
+                                }
+                                CalculateTotal();
+                                await SaveActiveOrder();
+                                SyncLoyaltyBannerForActiveOrder();
+                            }
                         }
-                        CalculateTotal();
-                        await SaveActiveOrder();
-                        SyncLoyaltyBannerForActiveOrder();
+                        finally
+                        {
+                            _posSemaphore.Release();
+                        }
                     }
                     else
                     {
@@ -1365,15 +1497,23 @@ namespace DoubleShoter.ViewModels
                     if (updatedTable != null && updatedTable.Status == "Occupied")
                     {
                         await SelectTable(updatedTable);
-                        if (ActiveOrder != null)
+                        await _posSemaphore.WaitAsync();
+                        try
                         {
-                            if (!OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                            if (ActiveOrder != null)
                             {
-                                ActiveOrderDiscount = dialog.RemainingManualBaseline;
+                                if (!OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                                {
+                                    ActiveOrderDiscount = dialog.RemainingManualBaseline;
+                                }
+                                CalculateTotal();
+                                await SaveActiveOrder();
+                                SyncLoyaltyBannerForActiveOrder();
                             }
-                            CalculateTotal();
-                            await SaveActiveOrder();
-                            SyncLoyaltyBannerForActiveOrder();
+                        }
+                        finally
+                        {
+                            _posSemaphore.Release();
                         }
                     }
                     else
@@ -1406,6 +1546,11 @@ namespace DoubleShoter.ViewModels
             dialog.Owner = Application.Current.MainWindow;
             if (dialog.ShowDialog() == true && dialog.SelectedTargetTable != null)
             {
+                if (SelectedTable == null || ActiveOrder == null)
+                {
+                    ToastManager.ShowWarning("تغيّرت حالة الطاولة أثناء فتح النافذة. يرجى إعادة الاختيار.", "تنبيه");
+                    return;
+                }
                 var target = dialog.SelectedTargetTable;
                 var sourceTableNum = SelectedTable.Number;
                 var sourceTableId = SelectedTable.Id;
@@ -1467,6 +1612,11 @@ namespace DoubleShoter.ViewModels
             dialog.Owner = Application.Current.MainWindow;
             if (dialog.ShowDialog() == true && dialog.SelectedTargetTable != null)
             {
+                if (SelectedTable == null || ActiveOrder == null)
+                {
+                    ToastManager.ShowWarning("تغيّرت حالة الطاولة أثناء فتح النافذة. يرجى إعادة الاختيار.", "تنبيه");
+                    return;
+                }
                 var target = dialog.SelectedTargetTable;
                 var sourceTableNum = SelectedTable.Number;
                 var sourceTableId = SelectedTable.Id;
@@ -1474,10 +1624,10 @@ namespace DoubleShoter.ViewModels
                 var targetTableId = target.Id;
                 var sourceOrderId = ActiveOrder.Id;
                 var targetOrderId = target.CurrentOrderId!.Value;
+                var sourceDiscountBefore = ActiveOrderDiscount;
                 var userId = _mainViewModel.CurrentUser?.Id ?? 1;
                 var cashierName = _mainViewModel.CurrentUser?.Username ?? "كاشير";
 
-                Order? freshTargetOrder = null;
                 await _posSemaphore.WaitAsync();
                 try
                 {
@@ -1485,9 +1635,10 @@ namespace DoubleShoter.ViewModels
                     CancelPendingCloudSync(targetTableNum);
                     RecordLocalInteraction(sourceTableNum);
                     RecordLocalInteraction(targetTableNum);
+                    var targetOrderBefore = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetOrder(targetOrderId));
+                    double targetDiscountBefore = targetOrderBefore?.Discount ?? 0;
                     await System.Threading.Tasks.Task.Run(() => DatabaseHelper.MergeTables(sourceTableId, targetTableId, sourceOrderId, targetOrderId, userId, cashierName, sourceTableNum, targetTableNum));
-                    OrderLoyaltyRegistry.MigrateOrder(sourceOrderId, targetOrderId);
-                    freshTargetOrder = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetOrder(targetOrderId));
+                    OrderLoyaltyRegistry.MigrateOrder(sourceOrderId, targetOrderId, sourceDiscountBefore, targetDiscountBefore);
                 }
                 catch (Exception ex)
                 {
@@ -1507,11 +1658,19 @@ namespace DoubleShoter.ViewModels
                 if (newSelected != null)
                 {
                     await SelectTable(newSelected);
-                    if (ActiveOrder != null && OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                    await _posSemaphore.WaitAsync();
+                    try
                     {
-                        CalculateTotal();
-                        await SaveActiveOrder();
-                        SyncLoyaltyBannerForActiveOrder();
+                        if (ActiveOrder != null && OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                        {
+                            CalculateTotal();
+                            await SaveActiveOrder();
+                            SyncLoyaltyBannerForActiveOrder();
+                        }
+                    }
+                    finally
+                    {
+                        _posSemaphore.Release();
                     }
                 }
             }
@@ -1520,6 +1679,8 @@ namespace DoubleShoter.ViewModels
         [RelayCommand]
         private async System.Threading.Tasks.Task OpenTakeaway(Order? existingOrder = null)
         {
+            int gen = System.Threading.Interlocked.Increment(ref _selectTableGeneration);
+            CancelNotesDebounce();
             DoubleShoter.Helpers.SoundHelper.PlayClick();
 
             var takeawayTable = new Table
@@ -1532,6 +1693,7 @@ namespace DoubleShoter.ViewModels
             if (existingOrder != null)
             {
                 var freshOrder = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.GetOrder(existingOrder.Id)) ?? existingOrder;
+                if (gen != System.Threading.Volatile.Read(ref _selectTableGeneration)) return;
                 _isLoadingOrder = true;
                 try
                 {
@@ -1599,7 +1761,15 @@ namespace DoubleShoter.ViewModels
             {
                 var userId = _mainViewModel.CurrentUser?.Id ?? 1;
                 var cashierUsername = _mainViewModel.CurrentUser?.Username ?? "كاشير";
-                await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CancelTakeawayOrder(order.Id));
+                bool cancelled = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CancelTakeawayOrder(order.Id));
+                if (!cancelled)
+                {
+                    ToastManager.ShowWarning($"الطلب السفري #{order.Id} أُغلق أو أُلغي مسبقاً.", "تنبيه");
+                    ActiveTakeawayOrders.Remove(order);
+                    if (SelectedTable != null && SelectedTable.IsTakeaway && ActiveOrder?.Id == order.Id)
+                        ResetActiveOrderState();
+                    return;
+                }
                 OrderLoyaltyRegistry.DetachAll(order.Id);
                 await System.Threading.Tasks.Task.Run(() => DatabaseHelper.LogAction(userId, cashierUsername, "إلغاء طلب سفري", $"إلغاء الطلب السفري رقم #{order.Id} بمبلغ {order.Total:F2} ₪"));
                 ActiveTakeawayOrders.Remove(order);
@@ -1701,6 +1871,13 @@ namespace DoubleShoter.ViewModels
             await _posSemaphore.WaitAsync();
             try
             {
+                CancelNotesDebounce();
+                if (SelectedTable == null || ActiveOrder == null)
+                {
+                    ToastManager.ShowWarning("تغيّرت حالة الطلب أثناء التأكيد. يرجى مراجعة الطاولة.", "تنبيه");
+                    return;
+                }
+
                 // Auto-sync active shift so order shiftId is accurately recorded
                 if (_mainViewModel.ActiveShift == null)
                 {
@@ -1724,8 +1901,8 @@ namespace DoubleShoter.ViewModels
                 var notesSnapshot = ActiveOrderNotes;
                 var itemsSnapshot = ActiveOrderItems.ToList();
 
-                // Detach attached ROMA Club customer cards & prepare deferred debt payload if paying on Debt!
-                var attachedCards = OrderLoyaltyRegistry.DetachAll(orderId);
+                // Read attached ROMA Club customer cards WITHOUT detaching yet (so a failed DB close keeps them attached!)
+                var attachedCards = OrderLoyaltyRegistry.GetAttachments(orderId).ToList();
                 int loyaltyTableNum = isTakeaway ? 0 : tableNumber;
                 var purchasedOrderItems = itemsSnapshot.Select(i => new OrderItem
                 {
@@ -1759,7 +1936,16 @@ namespace DoubleShoter.ViewModels
                     deferredDebtLoyaltyJson = JsonSerializer.Serialize(deferredEntries);
                 }
 
-                await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CloseTableAndPay(tableId, orderId, paymentMethod, userId, debtorId, debtNotes, deferredDebtLoyaltyJson));
+                bool closedOk = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CloseTableAndPay(tableId, orderId, paymentMethod, userId, debtorId, debtNotes, deferredDebtLoyaltyJson));
+                if (!closedOk)
+                {
+                    ToastManager.ShowWarning($"تم إغلاق أو إلغاء {tableDesc} مسبقاً من جهاز آخر — لم يتم تسجيل دفعة مكررة.", "تنبيه");
+                    await LoadData();
+                    ResetActiveOrderState();
+                    return;
+                }
+
+                OrderLoyaltyRegistry.DetachAll(orderId);
                 await System.Threading.Tasks.Task.Run(() => DatabaseHelper.LogAction(userId, cashierUsername, "دفع وإنهاء طلب", $"دفع وإغلاق {tableDesc} بمبلغ {total:F2} ₪ باستخدام {methodAr}" + (paymentMethod == "Debt" ? $" (على حساب الزبون: {debtorName})" : "")));
 
                 if (attachedCards.Count > 0)
@@ -1767,8 +1953,8 @@ namespace DoubleShoter.ViewModels
                     if (isDebtCheckout)
                     {
                         // User rule: Debt orders do NOT earn points until the debt invoice is paid off in full!
-                        // However, any free gift/reward used right now IS redeemed immediately so it cannot be reused.
-                        var cardsWithRewards = attachedCards.Where(a => a.SelectedReward != null).ToList();
+                        // However, any free gift/reward or direct points item used right now IS redeemed immediately so it cannot be reused.
+                        var cardsWithRewards = attachedCards.Where(a => a.SelectedReward != null || a.PointsToSpend > 0).ToList();
                         if (cardsWithRewards.Count > 0)
                         {
                             _ = System.Threading.Tasks.Task.Run(async () =>
@@ -1783,11 +1969,13 @@ namespace DoubleShoter.ViewModels
                                         orderId,
                                         loyaltyTableNum,
                                         cashierUsername,
-                                        loyaltyAtt.SelectedReward!.Id,
+                                        loyaltyAtt.SelectedReward?.Id,
                                         purchasedOrderItems,
                                         loyaltyAtt.ScannedAt,
-                                        "استخدام هدية على فاتورة دين",
-                                        redeemOnly: true);
+                                        loyaltyAtt.PointsToSpend > 0 ? $"استبدال نقاط مقابل {loyaltyAtt.PointsRedeemedProductName} على فاتورة دين" : "استخدام هدية على فاتورة دين",
+                                        redeemOnly: true,
+                                        pointsSpent: loyaltyAtt.PointsToSpend,
+                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName);
                                 }
                             });
                         }
@@ -1822,7 +2010,9 @@ namespace DoubleShoter.ViewModels
                                         purchasedOrderItems,
                                         loyaltyAtt.ScannedAt,
                                         sharedVisitNote,
-                                        redeemOnly: false);
+                                        redeemOnly: false,
+                                        pointsSpent: loyaltyAtt.PointsToSpend,
+                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName);
 
                                     if (awardRes.Ok)
                                     {
@@ -1869,8 +2059,8 @@ namespace DoubleShoter.ViewModels
                     string targetPrinter = SettingsHelper.Current.PrinterName;
                     if (string.IsNullOrWhiteSpace(targetPrinter))
                     {
-                        targetPrinter = PrinterHelper.GetInstalledPrinters()
-                            .FirstOrDefault(p => !IsVirtualPrinter(p)) ?? string.Empty;
+                        targetPrinter = PrinterHelper.GetConnectedPhysicalPrinters()
+                            .FirstOrDefault() ?? string.Empty;
                     }
 
                     // Cash 1-click checkout ALWAYS auto-prints if a real printer is available; Card/Debt follow AutoPrintOnPayment
@@ -1878,10 +2068,10 @@ namespace DoubleShoter.ViewModels
 
                     if (shouldPrint)
                     {
-                        string badgeText = SettingsHelper.Current.ShowReceiptBadge 
-                            ? (!string.IsNullOrWhiteSpace(SettingsHelper.Current.ReceiptCashierBadge) 
-                                ? SettingsHelper.Current.ReceiptCashierBadge 
-                                : (isTakeaway ? "📦 فاتورة سفري (Takeaway)" : "🧾 فاتورة حساب")) 
+                        string badgeText = SettingsHelper.Current.ShowReceiptBadge
+                            ? (!string.IsNullOrWhiteSpace(SettingsHelper.Current.ReceiptCashierBadge)
+                                ? SettingsHelper.Current.ReceiptCashierBadge
+                                : (isTakeaway ? "📦 فاتورة سفري (Takeaway)" : "🧾 فاتورة حساب"))
                             : "";
 
                         PrinterHelper.PrintReceiptDirectWithOptions(
@@ -1896,6 +2086,10 @@ namespace DoubleShoter.ViewModels
                             openCashDrawer: paymentMethod == "Cash",
                             requireAllPrinters: false,
                             targetPrinter);
+                    }
+                    else if (paymentMethod == "Cash" && !string.IsNullOrWhiteSpace(targetPrinter))
+                    {
+                        _ = System.Threading.Tasks.Task.Run(() => PrinterHelper.OpenCashDrawer(targetPrinter));
                     }
                 }
                 catch (Exception exPrint)
@@ -1927,14 +2121,7 @@ namespace DoubleShoter.ViewModels
             }
         }
 
-        private static bool IsVirtualPrinter(string printerName)
-        {
-            if (string.IsNullOrWhiteSpace(printerName)) return true;
-            return printerName.Contains("Print to PDF", StringComparison.OrdinalIgnoreCase) ||
-                   printerName.Contains("XPS Document", StringComparison.OrdinalIgnoreCase) ||
-                   printerName.Contains("OneNote", StringComparison.OrdinalIgnoreCase) ||
-                   printerName.Equals("Fax", StringComparison.OrdinalIgnoreCase);
-        }
+        private static bool IsVirtualPrinter(string printerName) => PrinterHelper.IsVirtualPrinter(printerName);
 
         [RelayCommand]
         private async System.Threading.Tasks.Task CancelActiveOrder()
@@ -1955,7 +2142,15 @@ namespace DoubleShoter.ViewModels
                     {
                         var userId = _mainViewModel.CurrentUser?.Id ?? 1;
                         var cashierUsername = _mainViewModel.CurrentUser?.Username ?? "كاشير";
-                        await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CancelTakeawayOrder(orderId.Value));
+                        bool cancelled = await System.Threading.Tasks.Task.Run(() => DatabaseHelper.CancelTakeawayOrder(orderId.Value));
+                        if (!cancelled)
+                        {
+                            ToastManager.ShowWarning($"الطلب السفري #{orderId.Value} أُغلق أو أُلغي مسبقاً.", "تنبيه");
+                            var doneItem = ActiveTakeawayOrders.FirstOrDefault(o => o.Id == orderId.Value);
+                            if (doneItem != null) ActiveTakeawayOrders.Remove(doneItem);
+                            ResetActiveOrderState();
+                            return;
+                        }
                         OrderLoyaltyRegistry.DetachAll(orderId.Value);
                         await System.Threading.Tasks.Task.Run(() => DatabaseHelper.LogAction(userId, cashierUsername, "إلغاء طلب سفري", $"إلغاء الطلب السفري رقم #{orderId.Value} بمبلغ {orderTotal:F2} ₪"));
                         var existing = ActiveTakeawayOrders.FirstOrDefault(o => o.Id == orderId.Value);
@@ -2027,6 +2222,10 @@ namespace DoubleShoter.ViewModels
             {
                 ActiveOrderDiscount = 0;
                 ActiveOrderTotal = 0;
+                if (ActiveOrder != null && OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
+                {
+                    OrderLoyaltyRegistry.SetManualDiscountBaseline(ActiveOrder.Id, 0);
+                }
             }
             else if (ActiveOrder != null && OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
             {
@@ -2105,6 +2304,11 @@ namespace DoubleShoter.ViewModels
                 await _posSemaphore.WaitAsync();
                 try
                 {
+                    if (SelectedTable == null || ActiveOrder == null)
+                    {
+                        ToastManager.ShowWarning("تغيّرت حالة الطاولة أثناء فتح نافذة الخصم.", "تنبيه");
+                        return;
+                    }
                     if (OrderLoyaltyRegistry.HasAttachments(ActiveOrder.Id))
                     {
                         var loyaltyOnly = DoubleShoter.Services.LoyaltyService.ComputeCombinedOrderDiscounts(
@@ -2211,7 +2415,25 @@ namespace DoubleShoter.ViewModels
                         : "🧾 إعادة طباعة فاتورة")
                     : string.Empty;
 
-                PrintDirectlyToAllConnectedPrinters(
+                // Reprints MUST go ONLY to the cashier receipt printer (NEVER Kitchen/Bar printers!)
+                string cashierPrinter = SettingsHelper.Current.PrinterName;
+                if (string.IsNullOrWhiteSpace(cashierPrinter) || PrinterHelper.IsVirtualPrinter(cashierPrinter))
+                {
+                    var kitchen = SettingsHelper.Current.KitchenPrinterName ?? string.Empty;
+                    var bar = SettingsHelper.Current.BarPrinterName ?? string.Empty;
+                    cashierPrinter = PrinterHelper.GetConnectedPhysicalPrinters()
+                        .FirstOrDefault(p =>
+                            !string.Equals(p, kitchen, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(p, bar, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                }
+
+                if (string.IsNullOrWhiteSpace(cashierPrinter))
+                {
+                    ToastManager.ShowWarning("لم يتم العثور على طابعة كاشير متصلة لإعادة طباعة الفاتورة.", "لا توجد طابعة");
+                    return;
+                }
+
+                PrinterHelper.PrintReceiptDirectWithOptions(
                     order.DisplayTableNumber,
                     order.Id,
                     "إعادة طباعة",
@@ -2219,7 +2441,11 @@ namespace DoubleShoter.ViewModels
                     order.Total,
                     order.Discount,
                     order.Notes ?? string.Empty,
-                    badge);
+                    badge,
+                    openCashDrawer: false,
+                    requireAllPrinters: false,
+                    cashierPrinter);
+                ToastManager.ShowSuccess($"تمت إعادة طباعة الفاتورة #{order.Id} على طابعة الكاشير ({cashierPrinter}).", "إعادة طباعة");
             }
             catch (Exception ex)
             {

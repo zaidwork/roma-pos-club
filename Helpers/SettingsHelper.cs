@@ -27,6 +27,10 @@ namespace DoubleShoter.Helpers
         public string PosApiSecretProtected { get; set; } = string.Empty;
         public bool AutoCloudSync { get; set; } = true;
 
+        // Isolated Customer Mobile Menu Supabase (ROMAcafe — public anon key only, NEVER a PAT!)
+        public string CustomerMenuSupabaseUrl { get; set; } = "https://pnmarmhocenptzvosyyz.supabase.co";
+        public string CustomerMenuSupabaseAnonKey { get; set; } = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBubWFybWhvY2VucHR6dm9zeXl6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTgyOTQsImV4cCI6MjEwOTM3NDI5NH0.Lm83aLRrHXhdLU5TfirIw5j1oS4JjPh4scouU6HrTRU";
+
         // Receipt Branding & Texts
         public string ReceiptShopName { get; set; } = "ROMA Cafe";
         public string ReceiptSubtitle { get; set; } = "مقهى روما - قهوة ومشروبات مميزة";
@@ -276,30 +280,49 @@ namespace DoubleShoter.Helpers
 
         public static string GetPosApiSecret()
         {
+            // Priority matches AdminViewModel UI status: 1) env var override -> 2) built-in release key -> 3) local DPAPI key
+            string? envSecret = Environment.GetEnvironmentVariable("ROMA_POS_API_SECRET");
+            if (!string.IsNullOrWhiteSpace(envSecret)) return envSecret.Trim();
+
+            if (!string.IsNullOrWhiteSpace(BuiltInSecretCache.Value))
+                return BuiltInSecretCache.Value;
+
             lock (_settingsLock)
             {
                 string decrypted = UnprotectSecretForCurrentUser(_current.PosApiSecretProtected);
                 if (!string.IsNullOrWhiteSpace(decrypted)) return decrypted;
             }
 
-            // Optional environment variable override for automated setups/tests
-            string? envSecret = Environment.GetEnvironmentVariable("ROMA_POS_API_SECRET");
-            if (!string.IsNullOrWhiteSpace(envSecret)) return envSecret.Trim();
-
-            // Built-in build-time injected secret (zero manual paste on monitoring & shop PCs!)
-            return BuiltInSecretCache.Value;
+            return string.Empty;
         }
 
         public static bool HasPosApiSecret() => !string.IsNullOrWhiteSpace(GetPosApiSecret());
 
-        public static void SetPosApiSecret(string? plainSecret)
+        public static bool SetPosApiSecret(string? plainSecret)
         {
             lock (_settingsLock)
             {
-                _current.PosApiSecretProtected = string.IsNullOrWhiteSpace(plainSecret)
-                    ? string.Empty
-                    : ProtectSecretForCurrentUser(plainSecret.Trim());
-                SaveInternal();
+                if (string.IsNullOrWhiteSpace(plainSecret))
+                {
+                    _current.PosApiSecretProtected = string.Empty;
+                    return SaveInternal();
+                }
+
+                string protectedValue = ProtectSecretForCurrentUser(plainSecret.Trim());
+                if (string.IsNullOrWhiteSpace(protectedValue))
+                {
+                    // Never wipe a previously working DPAPI secret when encryption fails!
+                    return false;
+                }
+
+                string previous = _current.PosApiSecretProtected;
+                _current.PosApiSecretProtected = protectedValue;
+                if (!SaveInternal())
+                {
+                    _current.PosApiSecretProtected = previous;
+                    return false;
+                }
+                return true;
             }
         }
 
@@ -351,6 +374,13 @@ namespace DoubleShoter.Helpers
                         _current.AutoCloudSync = true;
                         updated = true;
                     }
+                    if (string.IsNullOrWhiteSpace(_current.CustomerMenuSupabaseUrl) ||
+                        string.IsNullOrWhiteSpace(_current.CustomerMenuSupabaseAnonKey))
+                    {
+                        _current.CustomerMenuSupabaseUrl = "https://pnmarmhocenptzvosyyz.supabase.co";
+                        _current.CustomerMenuSupabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBubWFybWhvY2VucHR6dm9zeXl6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTgyOTQsImV4cCI6MjEwOTM3NDI5NH0.Lm83aLRrHXhdLU5TfirIw5j1oS4JjPh4scouU6HrTRU";
+                        updated = true;
+                    }
                     if (updated)
                     {
                         SaveInternal();
@@ -363,16 +393,17 @@ namespace DoubleShoter.Helpers
             }
         }
 
-        public static void Save()
+        public static bool Save()
         {
             lock (_settingsLock)
             {
-                SaveInternal();
+                return SaveInternal();
             }
         }
 
-        private static void SaveInternal()
+        private static bool SaveInternal()
         {
+            string? tempPath = null;
             try
             {
                 string? dir = Path.GetDirectoryName(SettingsPath);
@@ -382,13 +413,23 @@ namespace DoubleShoter.Helpers
                 }
 
                 string json = JsonSerializer.Serialize(_current, new JsonSerializerOptions { WriteIndented = true });
-                string tempPath = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                tempPath = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 File.WriteAllText(tempPath, json);
                 File.Move(tempPath, SettingsPath, true);
+                tempPath = null;
+                return true;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"SettingsHelper.Save error: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(tempPath) && File.Exists(tempPath))
+                {
+                    try { File.Delete(tempPath); } catch { }
+                }
             }
         }
     }

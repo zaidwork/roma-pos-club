@@ -1533,5 +1533,488 @@ namespace DoubleShoter.Tests
             Assert.Equal(8.0, manualOnly.RemainingDiscount, 2);
             Assert.Equal(72.0, manualOnly.RemainingTotal, 2);
         }
+
+        [Fact]
+        public void SplitBillFinancialMath_MixedCustomAndItemSplit_CapsPaidTotalAtRemainingBalance()
+        {
+            // Table had 2× Coffee (100 ILS total). Prior custom-amount payment settled 60 ILS, leaving originalOrderTotal = 40.
+            // Now cashier splits 1× Coffee (50 ILS). paidTotal MUST be capped at 40 (never overcharging 110 ILS!).
+            var res = DoubleShoter.Views.SplitBillDialog.CalculateItemSplitFinancials(
+                rawPaid: 50.0,
+                rawAll: 100.0,
+                originalOrderTotal: 40.0,
+                manualDiscountBaseline: 0.0,
+                splitCustomer: null,
+                splitReward: null,
+                remainingTableAttachments: Array.Empty<DoubleShoter.Models.OrderLoyaltyAttachment>(),
+                hasPreviousPartialCredits: true);
+
+            Assert.Equal(40.0, res.PaidTotal, 2);
+            Assert.Equal(0.0, res.RemainingTotal, 2);
+        }
+
+        [Fact]
+        public void DetermineSyncAction_SameDeviceBackupRecovery_StillPullsNewerCloudRevision()
+        {
+            // After power outage self-healing restores yesterday's backup (same sync_device_id),
+            // cloudRev (50) > localRev (5) MUST pull (or merge if dirty) — NEVER return NoOp!
+            Assert.Equal(DoubleShoter.Services.CloudSyncAction.Pull,
+                DoubleShoter.Services.SupabaseSyncService.DetermineSyncAction(
+                    localRev: 5, isLocalDirty: false, hasLocalBusinessData: true,
+                    cloudRev: 50, cloudDeviceId: "PC-SHOP-1", myDeviceId: "PC-SHOP-1"));
+
+            Assert.Equal(DoubleShoter.Services.CloudSyncAction.MergeAndPush,
+                DoubleShoter.Services.SupabaseSyncService.DetermineSyncAction(
+                    localRev: 5, isLocalDirty: true, hasLocalBusinessData: true,
+                    cloudRev: 50, cloudDeviceId: "PC-SHOP-1", myDeviceId: "PC-SHOP-1"));
+        }
+
+        [Fact]
+        public void DualChannelBarcodeScanner_TabWithBareDigits_DoesNotHijackManualTyping()
+        {
+            var engine = new DoubleShoter.Helpers.DualChannelBarcodeScanner();
+            string? scanned = null;
+            engine.BarcodeScanned += code => scanned = code;
+
+            long t = 1000;
+            foreach (char ch in "123456")
+            {
+                engine.FeedKeyDown(System.Windows.Input.Key.D0 + (ch - '0'), System.Windows.Input.ModifierKeys.None, t);
+                engine.FeedTextInput(ch.ToString(), t + 1);
+                t += 20;
+            }
+            // Tab after bare 6 digits MUST NOT fire a barcode scan
+            bool fired = engine.FeedKeyDown(System.Windows.Input.Key.Tab, System.Windows.Input.ModifierKeys.None, t + 20);
+            Assert.False(fired);
+            Assert.Null(scanned);
+
+            // Explicit RM- code with Tab MUST still fire
+            t = 2000;
+            string explicitRaw = "RM-654321";
+            foreach (char ch in explicitRaw)
+            {
+                engine.FeedTextInput(ch.ToString(), t);
+                t += 15;
+            }
+            bool firedExplicit = engine.FeedKeyDown(System.Windows.Input.Key.Tab, System.Windows.Input.ModifierKeys.None, t + 15);
+            Assert.True(firedExplicit);
+            Assert.Equal("RM-654321", scanned);
+        }
+
+        [Fact]
+        public void DualChannelBarcodeScanner_SlowHumanTyping_DoesNotFalseTrigger()
+        {
+            var engine = new DoubleShoter.Helpers.DualChannelBarcodeScanner();
+            string? scanned = null;
+            engine.BarcodeScanned += code => scanned = code;
+
+            long t = 1000;
+            foreach (char ch in "RM-482910")
+            {
+                engine.FeedTextInput(ch.ToString(), t);
+                t += 160; // normal human typing cadence (~160ms between keys)
+            }
+            Assert.False(engine.FeedTerminator(t + 160));
+            Assert.Null(scanned);
+        }
+    }
+
+    [Collection("DatabaseSequential")]
+    public class DeepAuditRegressionTests : IDisposable
+    {
+        private readonly string _dirPc1;
+        private readonly string _dirPc2;
+
+        public DeepAuditRegressionTests()
+        {
+            _dirPc1 = Path.Combine(Path.GetTempPath(), "RomaAudit1_" + Guid.NewGuid().ToString("N"));
+            _dirPc2 = Path.Combine(Path.GetTempPath(), "RomaAudit2_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_dirPc1);
+            Directory.CreateDirectory(_dirPc2);
+            SwitchToDir(_dirPc1);
+            DatabaseHelper.InitializeDatabase();
+        }
+
+        public void Dispose()
+        {
+            SqliteConnection.ClearAllPools();
+            try { if (Directory.Exists(_dirPc1)) Directory.Delete(_dirPc1, true); } catch { }
+            try { if (Directory.Exists(_dirPc2)) Directory.Delete(_dirPc2, true); } catch { }
+        }
+
+        private static void SwitchToDir(string dir)
+        {
+            SqliteConnection.ClearAllPools();
+            AppPaths.ConfigurePaths(dir);
+            AppPaths.EnsureDirectoriesCreated();
+        }
+
+        [Fact]
+        public void ProcessPartialPayment_WithDebt_MarksDebtsDomainDirty()
+        {
+            int debtorId = DatabaseHelper.AddDebtor("مدين تقسيم", "0595556677");
+            DatabaseHelper.OpenShift(1, 0);
+            var table = DatabaseHelper.GetTables().First(t => t.Number == 1);
+            var order = DatabaseHelper.OpenTable(table.Id, 1);
+            var item1 = new OrderItem { ProductId = 1, NameAr = "Item1", Price = 30, Quantity = 1 };
+            var item2 = new OrderItem { ProductId = 2, NameAr = "Item2", Price = 20, Quantity = 1 };
+            DatabaseHelper.UpdateActiveOrderItems(order.Id, new List<OrderItem> { item1, item2 }, 50, 0, "");
+            DatabaseHelper.ClearDomainDirty("debts");
+
+            DatabaseHelper.ProcessPartialPayment(
+                table.Id, order.Id, 1,
+                JsonSerializer.Serialize(new List<OrderItem> { item1 }), 30, "Debt",
+                JsonSerializer.Serialize(new List<OrderItem> { item2 }), 20,
+                debtorId, "جزء دين");
+
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("debts"), "ProcessPartialPayment with Debt MUST mark 'debts' dirty!");
+        }
+
+        [Fact]
+        public void CancelTakeawayOrder_DoesNotCancelAlreadyCompletedOrder()
+        {
+            DatabaseHelper.OpenShift(1, 0);
+            var order = DatabaseHelper.OpenTakeawayOrder(1, "سفري مدفوع");
+            DatabaseHelper.UpdateActiveOrderItems(order.Id, new List<OrderItem>
+            {
+                new OrderItem { ProductId = 1, NameAr = "لاتيه", Price = 15, Quantity = 1 }
+            }, 15, 0, "");
+            DatabaseHelper.CloseTableAndPay(0, order.Id, "Cash", 1);
+
+            DatabaseHelper.CancelTakeawayOrder(order.Id);
+
+            var after = DatabaseHelper.GetOrder(order.Id);
+            Assert.NotNull(after);
+            Assert.Equal("Completed", after!.Status);
+        }
+
+        [Fact]
+        public void MergeCloudDomains_Debts_PreservesLocalDebtAndPaymentOnConflict()
+        {
+            // PC1 has Debtor A with Debt A
+            int dA = DatabaseHelper.AddDebtor("مدين السحابة", "0591000001");
+            DatabaseHelper.OpenShift(1, 0);
+            var oA = DatabaseHelper.OpenTakeawayOrder(1, "دين A");
+            DatabaseHelper.UpdateActiveOrderItems(oA.Id, new List<OrderItem> { new OrderItem { ProductId = 1, NameAr = "قهوة", Price = 40, Quantity = 1 } }, 40, 0, "");
+            DatabaseHelper.CloseTableAndPay(0, oA.Id, "Debt", 1, dA, "دين A");
+            string cloudDebtsJson = DatabaseHelper.ExportCloudDomainJson("debts");
+
+            // PC2 has Debtor B with Debt B
+            SwitchToDir(_dirPc2);
+            DatabaseHelper.InitializeDatabase();
+            int dB = DatabaseHelper.AddDebtor("مدين المحلي", "0592000002");
+            DatabaseHelper.OpenShift(1, 0);
+            var oB = DatabaseHelper.OpenTakeawayOrder(1, "دين B");
+            DatabaseHelper.UpdateActiveOrderItems(oB.Id, new List<OrderItem> { new OrderItem { ProductId = 1, NameAr = "شاي", Price = 25, Quantity = 1 } }, 25, 0, "");
+            DatabaseHelper.CloseTableAndPay(0, oB.Id, "Debt", 1, dB, "دين B");
+
+            Assert.True(DatabaseHelper.MergeCloudDomainJson("debts", cloudDebtsJson, cloudRevision: 2));
+
+            var mergedDebtors = DatabaseHelper.GetDebtors();
+            Assert.Contains(mergedDebtors, d => d.Phone == "0591000001");
+            Assert.Contains(mergedDebtors, d => d.Phone == "0592000002");
+        }
+
+        [Fact]
+        public void MergeCloudOrders_ModifiedOrClosedOrder_IsNotDuplicatedAsActive()
+        {
+            DatabaseHelper.OpenShift(1, 0);
+            var order = DatabaseHelper.OpenTakeawayOrder(1, "طلب مشترك");
+            DatabaseHelper.UpdateActiveOrderItems(order.Id, new List<OrderItem> { new OrderItem { ProductId = 1, NameAr = "قهوة", Price = 20, Quantity = 1 } }, 20, 0, "طلب مشترك");
+            string baseOrdersJson = DatabaseHelper.ExportCloudDomainJson("orders");
+
+            // PC2 gets the active order, then PC1 closes it
+            SwitchToDir(_dirPc2);
+            DatabaseHelper.InitializeDatabase();
+            DatabaseHelper.ApplyCloudDomainJson("orders", baseOrdersJson, cloudRevision: 1);
+
+            SwitchToDir(_dirPc1);
+            DatabaseHelper.CloseTableAndPay(0, order.Id, "Cash", 1);
+            string closedOrdersJson = DatabaseHelper.ExportCloudDomainJson("orders");
+
+            // Now PC2 has dirty orders (still sees order as Active) and merges cloud revision 2 (Completed)
+            SwitchToDir(_dirPc2);
+            Assert.True(DatabaseHelper.MergeCloudDomainJson("orders", closedOrdersJson, cloudRevision: 2));
+
+            var allToday = DatabaseHelper.GetCompletedOrders(DateTime.Today.AddDays(-1), DateTime.Today.AddDays(1));
+            var activeTakeaways = DatabaseHelper.GetActiveTakeawayOrders();
+            Assert.Single(allToday, o => o.Notes == "طلب مشترك");
+            Assert.DoesNotContain(activeTakeaways, o => o.Notes == "طلب مشترك");
+        }
+
+        [Fact]
+        public void ApplyCloudDomainJson_RefusesToOverwriteWhenDomainIsDirty()
+        {
+            DatabaseHelper.OpenShift(1, 0);
+            string oldOrdersJson = DatabaseHelper.ExportCloudDomainJson("orders");
+
+            // Local mutation marks orders dirty
+            var o = DatabaseHelper.OpenTakeawayOrder(1, "طلب محلي حديث");
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("orders"));
+
+            // Stale pull arrives after local mutation
+            bool applied = DatabaseHelper.ApplyCloudDomainJson("orders", oldOrdersJson, cloudRevision: 2);
+            Assert.False(applied);
+            Assert.NotNull(DatabaseHelper.GetOrder(o.Id));
+        }
+
+        [Fact]
+        public void WipeTransactionalData_MarksWipedDomainsDirty()
+        {
+            DatabaseHelper.ClearDomainDirty("orders");
+            DatabaseHelper.ClearDomainDirty("tables");
+            DatabaseHelper.ClearDomainDirty("debts");
+
+            DatabaseHelper.WipeTransactionalData();
+
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("orders"));
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("tables"));
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("debts"));
+        }
+
+        [Fact]
+        public void AddExpenseAndRecordDebtPayment_StaleClosedShiftId_BooksToOpenShift()
+        {
+            DatabaseHelper.OpenShift(1, 50);
+            int closedShiftId = DatabaseHelper.GetActiveShift()!.Id;
+            DatabaseHelper.CloseShift(closedShiftId, 50, 50, 0);
+
+            DatabaseHelper.OpenShift(1, 100);
+            int openShiftId = DatabaseHelper.GetActiveShift()!.Id;
+
+            // Passing stale closedShiftId must redirect to openShiftId
+            DatabaseHelper.AddExpense(closedShiftId, 12.0, "مصروف حليب", null, 0);
+            Assert.Empty(DatabaseHelper.GetExpensesByShift(closedShiftId));
+            Assert.Single(DatabaseHelper.GetExpensesByShift(openShiftId));
+
+            int debtorId = DatabaseHelper.AddDebtor("مدين وردية", "0593334455");
+            var order = DatabaseHelper.OpenTakeawayOrder(1, "دين وردية");
+            DatabaseHelper.UpdateActiveOrderItems(order.Id, new List<OrderItem> { new OrderItem { ProductId = 1, NameAr = "شاي", Price = 20, Quantity = 1 } }, 20, 0, "");
+            DatabaseHelper.CloseTableAndPay(0, order.Id, "Debt", 1, debtorId, "دين");
+            DatabaseHelper.RecordDebtPayment(debtorId, null, 20, "Cash", "سداد", closedShiftId);
+
+            DatabaseHelper.GetShiftStats(closedShiftId, out _, out _, out _, out double closedDebtCash, out _);
+            DatabaseHelper.GetShiftStats(openShiftId, out _, out _, out _, out double openDebtCash, out _);
+            Assert.Equal(0.0, closedDebtCash, 2);
+            Assert.Equal(20.0, openDebtCash, 2);
+        }
+
+        [Fact]
+        public void DeleteDebtPayment_RemovesQueuedUnsentLoyaltyAward_AndRevertsLoyaltyAwarded()
+        {
+            int debtorId = DatabaseHelper.AddDebtor("مدين تراجع", "0594445566");
+            DatabaseHelper.OpenShift(1, 0);
+            int shiftId = DatabaseHelper.GetActiveShift()!.Id;
+            var order = DatabaseHelper.OpenTakeawayOrder(1, "دين تراجع");
+            var items = new List<OrderItem> { new OrderItem { ProductId = 1, NameAr = "لاتيه", Price = 30, Quantity = 1 } };
+            DatabaseHelper.UpdateActiveOrderItems(order.Id, items, 30, 0, "");
+            var deferredJson = JsonSerializer.Serialize(new List<DeferredDebtLoyaltyEntry>
+            {
+                new DeferredDebtLoyaltyEntry { CustomerId = 555, FullName = "طارق", CardCode = "RM-555000", ShareTotal = 30, Items = items, ScannedAtIso = DateTimeOffset.UtcNow.ToString("o") }
+            });
+            DatabaseHelper.CloseTableAndPay(0, order.Id, "Debt", 1, debtorId, "دين", deferredJson);
+            var debt = DatabaseHelper.GetDebtsByDebtor(debtorId).Single();
+
+            DatabaseHelper.RecordDebtPayment(debtorId, debt.Id, 30, "Cash", "سداد", shiftId);
+            Assert.Contains(DatabaseHelper.GetPendingLoyaltyAwards(), a => a.IdempotencyKey == $"debtpaid_{debt.Id}_cust_555");
+
+            var payment = DatabaseHelper.GetPaymentsByDebtor(debtorId).Single();
+            DatabaseHelper.DeleteDebtPayment(payment.Id);
+
+            Assert.DoesNotContain(DatabaseHelper.GetPendingLoyaltyAwards(), a => a.IdempotencyKey == $"debtpaid_{debt.Id}_cust_555");
+        }
+
+        [Fact]
+        public void DeductInventoryForItems_NeverGoesNegative()
+        {
+            var inv = DatabaseHelper.GetInventory().First();
+            inv.StockLevel = 2.0;
+            DatabaseHelper.SaveInventoryItem(inv);
+
+            var prod = DatabaseHelper.GetProducts().First();
+            prod.RecipeJson = JsonSerializer.Serialize(new Dictionary<string, double> { [inv.Id.ToString()] = 10.0 });
+            DatabaseHelper.SaveProduct(prod);
+
+            var o = DatabaseHelper.OpenTakeawayOrder(1, "خصم مخزون");
+            DatabaseHelper.UpdateActiveOrderItems(o.Id, new List<OrderItem> { new OrderItem { ProductId = prod.Id, NameAr = prod.NameAr, Price = 15, Quantity = 1 } }, 15, 0, "");
+            DatabaseHelper.CloseTableAndPay(0, o.Id, "Cash", 1);
+
+            var after = DatabaseHelper.GetInventory().First(i => i.Id == inv.Id);
+            Assert.Equal(0.0, after.StockLevel, 2);
+        }
+
+        [Fact]
+        public void RestoreFullSystemJson_MarksDomainsDirtyAndPreservesMaxCloudRevision()
+        {
+            DatabaseHelper.SetCloudDomainRevision("orders", 42);
+            DatabaseHelper.ClearDomainDirty("orders");
+
+            string jsonPath = Path.Combine(_dirPc1, "backup_rev_test.json");
+            DatabaseHelper.BackupFullSystemJson(jsonPath);
+
+            // Advance cloud revision on live DB before restoring older snapshot
+            DatabaseHelper.SetCloudDomainRevision("orders", 99);
+            DatabaseHelper.ClearDomainDirty("orders");
+
+            DatabaseHelper.RestoreFullSystemJson(jsonPath);
+
+            Assert.True(DatabaseHelper.GetCloudDomainRevision("orders") >= 99);
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("orders"));
+        }
+
+        [Fact]
+        public void TransferTable_RejectsStaleSourceTableOwnership()
+        {
+            var tables = DatabaseHelper.GetTables();
+            var t1 = tables.First(t => t.Number == 1);
+            var t2 = tables.First(t => t.Number == 2);
+            var t3 = tables.First(t => t.Number == 3);
+
+            var o1 = DatabaseHelper.OpenTable(t1.Id, 1);
+            // Simulate o1 already moved to t2 while t1 now hosts a new order oNew
+            DatabaseHelper.TransferTable(t1.Id, t2.Id, o1.Id, 1, "Admin", t1.Number, t2.Number);
+            var oNew = DatabaseHelper.OpenTable(t1.Id, 1);
+
+            // Stale transfer claiming o1 is on t1 -> t3 MUST fail and leave t1 occupied with oNew
+            Assert.Throws<InvalidOperationException>(() =>
+                DatabaseHelper.TransferTable(t1.Id, t3.Id, o1.Id, 1, "Admin", t1.Number, t3.Number));
+
+            var freshT1 = DatabaseHelper.GetTables().First(t => t.Id == t1.Id);
+            Assert.Equal("Occupied", freshT1.Status);
+            Assert.Equal(oNew.Id, freshT1.CurrentOrderId);
+        }
+
+        [Fact]
+        public void BackupAndRestoreFullSystemZip_ReleasesTempHandlesCleanly()
+        {
+            string zipPath = Path.Combine(_dirPc1, "full_backup.zip");
+            DatabaseHelper.BackupFullSystemZip(zipPath);
+            Assert.True(File.Exists(zipPath));
+
+            DatabaseHelper.RestoreFullSystemZip(zipPath);
+            Assert.True(DatabaseHelper.IsCloudDomainDirty("orders"));
+        }
+
+        [Fact]
+        public void ProductRedeemPoints_PersistsInSqlite_AndSyncsAcrossTwoPcs()
+        {
+            var prod = DatabaseHelper.GetProducts().First();
+            prod.RedeemPointsCost = 120;
+            prod.IsVisibleOnCustomerMenu = false;
+            prod.IsBestSellerOnCustomerMenu = true;
+            prod.CustomerDescription = "أفضل قهوة محمصة في روما";
+            DatabaseHelper.SaveProduct(prod);
+
+            var reloaded = DatabaseHelper.GetProducts(true).First(p => p.Id == prod.Id);
+            Assert.Equal(120, reloaded.RedeemPointsCost);
+            Assert.False(reloaded.IsVisibleOnCustomerMenu);
+            Assert.True(reloaded.IsBestSellerOnCustomerMenu);
+            Assert.Equal("أفضل قهوة محمصة في روما", reloaded.CustomerDescription);
+            Assert.True(reloaded.HasRedeemPoints);
+            Assert.Contains("120", reloaded.RedeemPointsDisplay);
+
+            string menuJson = DatabaseHelper.ExportCloudDomainJson("menu");
+
+            SwitchToDir(_dirPc2);
+            DatabaseHelper.InitializeDatabase();
+            DatabaseHelper.ClearDomainDirty("menu");
+            Assert.True(DatabaseHelper.ApplyCloudDomainJson("menu", menuJson, cloudRevision: 5));
+
+            var pc2Prod = DatabaseHelper.GetProducts(true).First(p => p.Id == prod.Id);
+            Assert.Equal(120, pc2Prod.RedeemPointsCost);
+            Assert.False(pc2Prod.IsVisibleOnCustomerMenu);
+            Assert.True(pc2Prod.IsBestSellerOnCustomerMenu);
+            Assert.Equal("أفضل قهوة محمصة في روما", pc2Prod.CustomerDescription);
+        }
+
+        [Fact]
+        public void LoyaltyService_GetRedeemableProductsForCustomer_FiltersZeroAndUnaffordable()
+        {
+            var catalog = new List<Product>
+            {
+                new Product { Id = 1, NameAr = "إسبريسو", Price = 8, RedeemPointsCost = 0, IsArchived = false },
+                new Product { Id = 2, NameAr = "أمريكانو", Price = 10, RedeemPointsCost = 50, IsArchived = false },
+                new Product { Id = 3, NameAr = "كريب", Price = 20, RedeemPointsCost = 150, IsArchived = false },
+                new Product { Id = 4, NameAr = "مؤرشف", Price = 12, RedeemPointsCost = 20, IsArchived = true }
+            };
+
+            var list = DoubleShoter.Services.LoyaltyService.GetRedeemableProductsForCustomer(100, catalog);
+            Assert.Single(list);
+            Assert.Equal(2, list[0].Id);
+        }
+
+        [Fact]
+        public void ComputeCombinedOrderDiscounts_WithProductPointsRedemption_AppliesFreeItemDiscountSafely()
+        {
+            var customer = new LoyaltyCustomer
+            {
+                Id = 10,
+                FullName = "أحمد",
+                CardCode = "RM-101010",
+                AutoDiscountType = "Percent",
+                AutoDiscountValue = 10
+            };
+            var att = new OrderLoyaltyAttachment
+            {
+                Customer = customer,
+                PointsToSpend = 50,
+                PointsRedeemedProductName = "لاتيه",
+                PointsRedemptionDiscountAmount = 15.0
+            };
+
+            var bd = DoubleShoter.Services.LoyaltyService.ComputeCombinedOrderDiscounts(
+                subtotal: 50.0,
+                manualDiscount: 5.0,
+                attachments: new List<OrderLoyaltyAttachment> { att },
+                redeemedProductDiscount: 15.0);
+
+            Assert.Equal(5.0, bd.ManualDiscount, 2);
+            Assert.Equal(15.0, bd.PointsRedemptionDiscount, 2);
+            Assert.True(bd.TotalDiscount <= 50.0);
+            Assert.True(bd.NetTotal >= 0.0);
+            Assert.Equal(Math.Round(50.0 - bd.TotalDiscount, 2), bd.NetTotal, 2);
+            Assert.Contains("لاتيه", att.BannerLine);
+        }
+
+        [Fact]
+        public void CustomerMenuService_MapsAll14PosCategoriesAndBuildsCleanPayload()
+        {
+            for (int catId = 1; catId <= 14; catId++)
+            {
+                string uuid = DoubleShoter.Services.CustomerMenuService.MapPosCategoryToMenuUuid(catId);
+                Assert.False(string.IsNullOrWhiteSpace(uuid));
+                Assert.True(Guid.TryParse(uuid, out _), $"Category {catId} mapped to invalid UUID: {uuid}");
+            }
+
+            Assert.Equal("salads", DoubleShoter.Services.CustomerMenuService.ResolveHealthySubcategory(12));
+            Assert.Equal("sandwiches", DoubleShoter.Services.CustomerMenuService.ResolveHealthySubcategory(14));
+            Assert.Null(DoubleShoter.Services.CustomerMenuService.ResolveHealthySubcategory(1));
+
+            var prod = new Product
+            {
+                Id = 77,
+                CategoryId = 5,
+                NameAr = "موهيتو مانجا",
+                Price = 10.0,
+                RedeemPointsCost = 85,
+                IsVisibleOnCustomerMenu = true,
+                IsBestSellerOnCustomerMenu = true,
+                CustomerDescription = "موهيتو منعش بالنعناع والمانجا",
+                Sizes = new List<ProductSize>
+                {
+                    new ProductSize { Name = "XL", Price = 12.0 },
+                    new ProductSize { Name = "BLU", Price = 10.0 },
+                    new ProductSize { Name = "SODA", Price = 10.0 },
+                    new ProductSize { Name = "Sprite", Price = 10.0 }
+                }
+            };
+
+            var payload = DoubleShoter.Services.CustomerMenuService.BuildCustomerMenuPayload(prod, "https://example.com/mango.webp");
+            string json = JsonSerializer.Serialize(payload);
+            Assert.Contains("\"redeem_points\":85", json);
+            Assert.Contains("\"pos_product_id\":77", json);
+            Assert.Contains("\"is_best_seller\":true", json);
+            Assert.Contains("Sprite", json);
+        }
     }
 }
