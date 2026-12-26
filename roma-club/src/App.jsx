@@ -590,9 +590,9 @@ export default function App() {
                   <Sparkles className="w-4 h-4 text-[#6E182B]" />
                   <span>أهدافي ومكافآتي</span>
                 </h3>
-                {progress.autoRewardEnabled && (
+                {progress.autoRewardEnabled && ((progress.showPoints && progress.walletConversionMode !== 'Instant') || progress.showStamps) && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F6EFE6] text-[#5C1422]">
-                    {progress.showPoints ? `${progress.pointsPercent}%` : `${progress.stampsPercent}%`}
+                    {(progress.showPoints && progress.walletConversionMode !== 'Instant') ? `${progress.pointsPercent}%` : `${progress.stampsPercent}%`}
                   </span>
                 )}
               </div>

@@ -209,6 +209,10 @@
                                 <ComboBox x:Name="SplitRewardCombo" DisplayMemberPath="DisplayLabel" SelectionChanged="SplitRewardCombo_SelectionChanged"
                                           Background="Transparent" BorderThickness="0" Height="30" Padding="8,2" FontSize="11"/>
                             </Border>
+
+                            <CheckBox x:Name="SplitUseWalletCheck" Content="خصم من رصيد المحفظة" FontSize="11.5" FontWeight="Bold"
+                                      Foreground="#145A32" Margin="0,6,0,0" Visibility="Collapsed"
+                                      Checked="SplitUseWalletCheck_Changed" Unchecked="SplitUseWalletCheck_Changed"/>
                         </StackPanel>
                     </Border>
 

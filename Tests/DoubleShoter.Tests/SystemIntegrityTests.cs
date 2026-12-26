@@ -2314,5 +2314,34 @@ namespace DoubleShoter.Tests
             Assert.Contains("ClearAllNotificationsCommand", loyaltyXaml, StringComparison.Ordinal);
             Assert.Contains("SettingWalletConversionMode", loyaltyXaml, StringComparison.Ordinal);
         }
+
+        [Fact]
+        public void SplitBillDialog_CalculateItemSplitFinancials_SupportsWalletPartialAndFullDeduction()
+        {
+            var att = new OrderLoyaltyAttachment
+            {
+                Customer = new LoyaltyCustomer { Id = 42, FullName = "زيد", WalletBalance = 22.50 }
+            };
+
+            // Partial deduction: split subtotal 15 < wallet 22.50 => pays 0, spends 15 (7.50 remains!)
+            var partial = DoubleShoter.Views.SplitBillDialog.CalculateItemSplitFinancials(
+                15.00, 40.00, 40.00, 0, att, null, Array.Empty<OrderLoyaltyAttachment>(), false, useSplitWallet: true);
+            Assert.Equal(15.00, partial.PaidDiscount);
+            Assert.Equal(0.00, partial.PaidTotal);
+            Assert.Equal(15.00, partial.WalletSpent);
+
+            // Full deduction: split subtotal 35 > wallet 22.50 => pays 12.50, spends 22.50
+            var full = DoubleShoter.Views.SplitBillDialog.CalculateItemSplitFinancials(
+                35.00, 40.00, 40.00, 0, att, null, Array.Empty<OrderLoyaltyAttachment>(), false, useSplitWallet: true);
+            Assert.Equal(22.50, full.PaidDiscount);
+            Assert.Equal(12.50, full.PaidTotal);
+            Assert.Equal(22.50, full.WalletSpent);
+
+            // Disabled wallet checkbox => spends 0
+            var off = DoubleShoter.Views.SplitBillDialog.CalculateItemSplitFinancials(
+                35.00, 40.00, 40.00, 0, att, null, Array.Empty<OrderLoyaltyAttachment>(), false, useSplitWallet: false);
+            Assert.Equal(0.00, off.WalletSpent);
+            Assert.Equal(35.00, off.PaidTotal);
+        }
     }
 }

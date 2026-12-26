@@ -28,7 +28,8 @@ namespace DoubleShoter.Views
         double PaidDiscount,
         double RemainingTotal,
         double RemainingDiscount,
-        double RemainingManualBaseline);
+        double RemainingManualBaseline,
+        double WalletSpent = 0);
 
     public partial class SplitBillDialog : Window
     {
@@ -49,6 +50,7 @@ namespace DoubleShoter.Views
         private List<SplitBillItem> _splitItems = new();
         private SplitCustomerOption? _selectedSplitCustomer;
         private CustomerReward? _selectedSplitReward;
+        private bool _useSplitWallet = false;
 
         public long? CreditedCustomerId { get; private set; }
         public bool CompletedEntireOrder { get; private set; }
@@ -260,6 +262,8 @@ namespace DoubleShoter.Views
         {
             _selectedSplitCustomer = SplitCustomerCombo.SelectedItem as SplitCustomerOption;
             _selectedSplitReward = _selectedSplitCustomer?.Attachment?.SelectedReward;
+            _useSplitWallet = _selectedSplitCustomer?.Attachment?.UseWalletBalance == true &&
+                              (_selectedSplitCustomer?.Attachment?.Customer?.WalletBalance ?? 0) > 0.001;
             RefreshSplitRewardUi();
             UpdateTotals();
         }
@@ -267,6 +271,12 @@ namespace DoubleShoter.Views
         private void SplitRewardCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             _selectedSplitReward = (SplitRewardCombo.SelectedItem as RewardChoiceOption)?.Reward;
+            UpdateTotals();
+        }
+
+        private void SplitUseWalletCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            _useSplitWallet = SplitUseWalletCheck?.IsChecked == true;
             UpdateTotals();
         }
 
@@ -279,14 +289,39 @@ namespace DoubleShoter.Views
             {
                 SplitLoyaltyInfoText.Text = "امسح باركود الزبون بالليزر مباشرة لتطبيق خصمه ونقاطه على هذا الجزء";
                 SplitRewardBox.Visibility = Visibility.Collapsed;
+                if (SplitUseWalletCheck != null)
+                {
+                    SplitUseWalletCheck.IsChecked = false;
+                    SplitUseWalletCheck.Visibility = Visibility.Collapsed;
+                }
                 _selectedSplitReward = null;
+                _useSplitWallet = false;
                 return;
             }
 
             string discInfo = att.Customer.HasAutoDiscount
                 ? $" • خصم VIP تلقائي: {att.Customer.AutoDiscountBadgeText}"
                 : string.Empty;
-            SplitLoyaltyInfoText.Text = $"مربوط: {att.Customer.FullName} ({att.Customer.Points} نقطة | {att.Customer.Stamps} ختم){discInfo}";
+            string walletInfo = att.Customer.WalletBalance > 0.001
+                ? $" | المحفظة: {att.Customer.WalletBalance:F2} ₪"
+                : string.Empty;
+            SplitLoyaltyInfoText.Text = $"مربوط: {att.Customer.FullName} ({att.Customer.Points} نقطة{walletInfo}){discInfo}";
+
+            if (SplitUseWalletCheck != null)
+            {
+                if (att.Customer.WalletBalance > 0.001)
+                {
+                    SplitUseWalletCheck.Content = $"خصم من رصيد المحفظة ({att.Customer.WalletBalance:F2} ₪)";
+                    SplitUseWalletCheck.IsChecked = _useSplitWallet;
+                    SplitUseWalletCheck.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    SplitUseWalletCheck.IsChecked = false;
+                    SplitUseWalletCheck.Visibility = Visibility.Collapsed;
+                    _useSplitWallet = false;
+                }
+            }
 
             var rewards = _selectedSplitCustomer!.AvailableRewards;
             if (rewards.Count > 0)
@@ -339,7 +374,9 @@ namespace DoubleShoter.Views
             OrderLoyaltyAttachment? splitCustomer,
             CustomerReward? splitReward,
             IReadOnlyList<OrderLoyaltyAttachment>? remainingTableAttachments,
-            bool hasPreviousPartialCredits = false)
+            bool hasPreviousPartialCredits = false,
+            bool useSplitWallet = false,
+            double maxSplitWalletCap = 0)
         {
             double cleanPaid = double.IsFinite(rawPaid) && rawPaid > 0 ? Math.Round(rawPaid, 2) : 0;
             double cleanAll = double.IsFinite(rawAll) && rawAll > 0 ? Math.Round(rawAll, 2) : 0;
@@ -352,14 +389,19 @@ namespace DoubleShoter.Views
                 : 0;
 
             double paidDiscount;
+            double walletSpent = 0;
             if (splitCustomer != null && cleanPaid > 0)
             {
                 var splitAtt = new OrderLoyaltyAttachment
                 {
                     Customer = splitCustomer.Customer,
-                    SelectedReward = splitReward
+                    SelectedReward = splitReward,
+                    UseWalletBalance = useSplitWallet,
+                    MaxWalletBalanceSnapshot = maxSplitWalletCap
                 };
-                paidDiscount = LoyaltyService.ComputeCombinedOrderDiscounts(cleanPaid, propManual, new[] { splitAtt }).TotalDiscount;
+                var paidBd = LoyaltyService.ComputeCombinedOrderDiscounts(cleanPaid, propManual, new[] { splitAtt });
+                paidDiscount = paidBd.TotalDiscount;
+                walletSpent = paidBd.WalletDiscount;
             }
             else
             {
@@ -390,7 +432,7 @@ namespace DoubleShoter.Views
                 }
             }
 
-            return new SplitFinancialResult(paidTotal, paidDiscount, remainingTotal, remainingDiscount, remainingManual);
+            return new SplitFinancialResult(paidTotal, paidDiscount, remainingTotal, remainingDiscount, remainingManual, walletSpent);
         }
 
         private SplitFinancialResult ComputeSplitFinancials(double rawPaid, double rawAll)
@@ -416,7 +458,9 @@ namespace DoubleShoter.Views
                 splitAtt,
                 _selectedSplitReward,
                 remainingCards,
-                hasPrevCredits);
+                hasPrevCredits,
+                _useSplitWallet,
+                splitAtt?.MaxWalletBalanceSnapshot ?? 0);
         }
 
         private void UpdateTotals()
@@ -450,11 +494,19 @@ namespace DoubleShoter.Views
                         var splitAtt = new OrderLoyaltyAttachment
                         {
                             Customer = selectedAtt.Customer,
-                            SelectedReward = _selectedSplitReward
+                            SelectedReward = _selectedSplitReward,
+                            UseWalletBalance = _useSplitWallet
                         };
                         var custBreakdown = LoyaltyService.ComputeCombinedOrderDiscounts(rawAmount, 0, new[] { splitAtt });
                         splitDiscount = custBreakdown.TotalDiscount;
                         selectedTotal = custBreakdown.NetTotal;
+                        remainingTotal = Math.Max(0, Math.Round(_originalTotal - rawAmount, 2));
+                    }
+                    else if (selectedAtt != null && rawAmount > 0 && _useSplitWallet && !selectedAtt.UseWalletBalance && selectedAtt.Customer.WalletBalance > 0.001)
+                    {
+                        double wDisc = Math.Round(Math.Min(rawAmount, selectedAtt.Customer.WalletBalance), 2);
+                        splitDiscount = wDisc;
+                        selectedTotal = Math.Max(0, Math.Round(rawAmount - wDisc, 2));
                         remainingTotal = Math.Max(0, Math.Round(_originalTotal - rawAmount, 2));
                     }
                     else
@@ -518,6 +570,7 @@ namespace DoubleShoter.Views
         {
             double paidTotal = 0;
             double paidDiscount = 0;
+            double splitWalletSpent = 0;
             double remainingDiscount = _order.Discount;
             var paidItemsList = new List<OrderItem>();
             var remainingItemsList = new List<OrderItem>();
@@ -551,6 +604,7 @@ namespace DoubleShoter.Views
                 var calc = ComputeSplitFinancials(rawPaid, rawAll);
                 paidDiscount = calc.PaidDiscount;
                 paidTotal = calc.PaidTotal;
+                splitWalletSpent = calc.WalletSpent;
                 remainingDiscount = calc.RemainingDiscount;
                 remainingTotal = calc.RemainingTotal;
                 RemainingManualBaseline = calc.RemainingManualBaseline;
@@ -606,22 +660,41 @@ namespace DoubleShoter.Views
                     var splitAtt = new OrderLoyaltyAttachment
                     {
                         Customer = selectedAtt.Customer,
-                        SelectedReward = _selectedSplitReward
+                        SelectedReward = _selectedSplitReward,
+                        UseWalletBalance = _useSplitWallet
                     };
                     var custBreakdown = LoyaltyService.ComputeCombinedOrderDiscounts(rawCustom, 0, new[] { splitAtt });
                     paidDiscount = custBreakdown.TotalDiscount;
+                    splitWalletSpent = custBreakdown.WalletDiscount;
                     paidTotal = custBreakdown.NetTotal;
                     remainingTotal = Math.Max(0, Math.Round(_originalTotal - rawCustom, 2));
                 }
                 else
                 {
-                    paidTotal = rawCustom;
+                    if (selectedAtt != null && rawCustom > 0 && _useSplitWallet && !selectedAtt.UseWalletBalance && selectedAtt.Customer.WalletBalance > 0.001)
+                    {
+                        splitWalletSpent = Math.Round(Math.Min(rawCustom, selectedAtt.Customer.WalletBalance), 2);
+                        paidDiscount = splitWalletSpent;
+                        paidTotal = Math.Max(0, Math.Round(rawCustom - splitWalletSpent, 2));
+                    }
+                    else
+                    {
+                        paidTotal = rawCustom;
+                        if (selectedAtt != null && selectedAtt.UseWalletBalance && remainingTotal <= 0.01)
+                        {
+                            splitWalletSpent = Math.Max(0, selectedAtt.WalletAmountToSpend);
+                        }
+                    }
                     remainingTotal = Math.Max(0, Math.Round(_originalTotal - rawCustom, 2));
                     if (remainingTotal <= 0.01)
                     {
-                        paidDiscount = _order.Discount;
+                        paidDiscount = Math.Max(paidDiscount, _order.Discount);
                         remainingDiscount = 0;
                         RemainingManualBaseline = 0;
+                        if (selectedAtt != null && selectedAtt.UseWalletBalance && splitWalletSpent <= 0)
+                        {
+                            splitWalletSpent = Math.Max(0, selectedAtt.WalletAmountToSpend);
+                        }
                     }
                     else if (isPreAttached && _order.Discount > 0.01)
                     {
@@ -759,7 +832,7 @@ namespace DoubleShoter.Views
 
                     if (isDebtSplit)
                     {
-                        if (rewardIdToRedeem.HasValue)
+                        if (rewardIdToRedeem.HasValue || splitWalletSpent > 0)
                         {
                             _ = System.Threading.Tasks.Task.Run(async () =>
                             {
@@ -774,8 +847,9 @@ namespace DoubleShoter.Views
                                     rewardIdToRedeem,
                                     itemsForLog,
                                     scannedAtLog,
-                                    "استخدام هدية على تقسيم فاتورة دين",
-                                    redeemOnly: true);
+                                    splitWalletSpent > 0 ? $"خصم من المحفظة ({splitWalletSpent:F2} ₪) على تقسيم فاتورة دين" : "استخدام هدية على تقسيم فاتورة دين",
+                                    redeemOnly: true,
+                                    walletSpent: splitWalletSpent);
                             });
                         }
 
@@ -801,15 +875,18 @@ namespace DoubleShoter.Views
                                     itemsForLog,
                                     scannedAtLog,
                                     splitNote,
-                                    redeemOnly: false);
+                                    redeemOnly: false,
+                                    walletSpent: splitWalletSpent);
 
                                 if (awardRes.Ok)
                                 {
                                     Application.Current?.Dispatcher.BeginInvoke(() =>
                                     {
-                                        string msg = awardRes.UnlockedCount > 0
-                                            ? $"مبروك! فتح {splitCustomerAtt.Customer.FullName} هدية جديدة: {awardRes.UnlockedTitle}"
-                                            : $"تم تسجيل جزء {splitCustomerAtt.Customer.FullName} ({paidForLog:F2} ₪ | نقاط: {awardRes.NewPoints}) في ملفه بنجاح.";
+                                        string msg = awardRes.WalletSpent > 0
+                                            ? $"تم خصم {awardRes.WalletSpent:F2} ₪ من محفظة {splitCustomerAtt.Customer.FullName} — المتبقي: {awardRes.NewWalletBalance:F2} ₪"
+                                            : (awardRes.UnlockedCount > 0
+                                                ? $"مبروك! فتح {splitCustomerAtt.Customer.FullName} هدية جديدة: {awardRes.UnlockedTitle}"
+                                                : $"تم تسجيل جزء {splitCustomerAtt.Customer.FullName} ({paidForLog:F2} ₪ | نقاط: {awardRes.NewPoints}) في ملفه بنجاح.");
                                         ToastManager.ShowSuccess(msg, "ROMA Club");
                                     });
                                 }

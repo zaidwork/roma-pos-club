@@ -1,5 +1,5 @@
-// ROMA Club Customer PWA Service Worker v4.9 (Unified Instant Wallet + Compact 3-Step Card)
-const CACHE_NAME = 'roma-club-v4.9';
+// ROMA Club Customer PWA Service Worker v4.10 (UTF-8 Fix + Badge Polish)
+const CACHE_NAME = 'roma-club-v4.10';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png', '/icon-192.png', '/logo.png', '/badge.png'];
 const APP_URL = 'https://romaclub.netlify.app/';
 

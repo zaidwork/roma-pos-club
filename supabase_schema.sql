@@ -1446,20 +1446,39 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+    v_settings RECORD;
     v_cust RECORD;
+    v_is_instant BOOLEAN := FALSE;
+    v_pts_delta INT := COALESCE(p_points_delta, 0);
+    v_wal_delta NUMERIC(12, 2) := ROUND(COALESCE(p_wallet_delta, 0), 2);
     v_new_points INT;
     v_new_stamps INT;
-    v_wallet_delta NUMERIC(12, 2) := ROUND(COALESCE(p_wallet_delta, 0), 2);
     v_new_wallet NUMERIC(12, 2);
 BEGIN
+    SELECT * INTO v_settings FROM public.roma_loyalty_settings WHERE id = 1;
+    v_is_instant := FOUND
+        AND COALESCE(v_settings.auto_reward_enabled, TRUE)
+        AND v_settings.auto_reward_type = 'WalletCredit'
+        AND COALESCE(v_settings.wallet_conversion_mode, 'Instant') = 'Instant'
+        AND COALESCE(v_settings.point_value_ils, 0) > 0;
+
     SELECT * INTO v_cust FROM public.roma_customers WHERE id = p_customer_id FOR UPDATE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'error', 'NOT_FOUND');
     END IF;
 
-    v_new_points := GREATEST(0, v_cust.points + COALESCE(p_points_delta, 0));
+    -- Keep points & wallet 1:1 synchronized in Instant mode when admin adjusts only one side
+    IF v_is_instant THEN
+        IF v_pts_delta <> 0 AND v_wal_delta = 0 THEN
+            v_wal_delta := ROUND(v_pts_delta * v_settings.point_value_ils, 2);
+        ELSIF v_wal_delta <> 0 AND v_pts_delta = 0 THEN
+            v_pts_delta := ROUND(v_wal_delta / v_settings.point_value_ils)::INT;
+        END IF;
+    END IF;
+
+    v_new_points := GREATEST(0, v_cust.points + v_pts_delta);
     v_new_stamps := GREATEST(0, v_cust.stamps + COALESCE(p_stamps_delta, 0));
-    v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) + v_wallet_delta), 2);
+    v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) + v_wal_delta), 2);
 
     UPDATE public.roma_customers
     SET points = v_new_points,
@@ -1472,9 +1491,9 @@ BEGIN
     VALUES (
         p_customer_id,
         'ManualAdjust',
-        COALESCE(p_points_delta, 0),
+        v_pts_delta,
         COALESCE(p_stamps_delta, 0),
-        v_wallet_delta,
+        v_wal_delta,
         COALESCE(NULLIF(TRIM(p_notes), ''), 'تعديل يدوي من الإدارة'),
         COALESCE(p_admin_name, 'مدير النظام')
     );

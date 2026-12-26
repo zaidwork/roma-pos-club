@@ -165,7 +165,7 @@ test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-de
   assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
 
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.9/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /roma-club-v4\.10/, 'sw.js cache name must be bumped');
   assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
 
   const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
@@ -177,7 +177,7 @@ test('brand icons and transparent notification badge are properly configured for
     assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
   }
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.9/);
+  assert.match(swSrc, /roma-club-v4\.10/);
   assert.match(swSrc, /\/badge\.png/);
 
   const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
@@ -338,4 +338,5 @@ test('unified instant wallet headline and ultra-compact 3-step guide work cleanl
   assert.match(appSrc, /اكسب رصيد/);
   assert.match(appSrc, /اخصم فوراً/);
   assert.doesNotMatch(appSrc, /افتح بطاقتك عند الطلب أو الدفع ليمسحها الكاشير بالليزر خلال ثانية/);
+  assert.match(appSrc, /walletConversionMode !== 'Instant'\) \|\| progress\.showStamps/, 'App.jsx must hide orphaned % badge in Instant mode');
 });
