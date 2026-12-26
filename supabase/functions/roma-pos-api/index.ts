@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.1" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.2" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
@@ -308,7 +308,7 @@ Deno.serve(async (req: Request) => {
             auto_reward_value: Math.max(0, Number(s.auto_reward_value ?? 15)),
             auto_reward_title: String(s.auto_reward_title ?? "").trim().slice(0, 120),
             point_value_ils: Math.max(0, Math.round(Number(s.point_value_ils ?? 0.5) * 10000) / 10000),
-            wallet_conversion_mode: s.wallet_conversion_mode === "Instant" ? "Instant" : "OnGoal",
+            wallet_conversion_mode: s.wallet_conversion_mode === "OnGoal" ? "OnGoal" : "Instant",
             welcome_reward_enabled: s.welcome_reward_enabled !== false,
             welcome_reward_type: welcomeRewardType,
             welcome_reward_value: Math.max(0, Number(s.welcome_reward_value ?? 5)),

@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS public.roma_loyalty_settings (
     auto_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 15.00 CHECK (auto_reward_value >= 0),
     auto_reward_title TEXT NOT NULL DEFAULT 'كاسة مجانية من ROMA Cafe ☕',
     point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0),
-    wallet_conversion_mode TEXT NOT NULL DEFAULT 'OnGoal' CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant')),
+    wallet_conversion_mode TEXT NOT NULL DEFAULT 'Instant' CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant')),
     welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (welcome_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit')),
     welcome_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 5.00 CHECK (welcome_reward_value >= 0),
@@ -320,7 +320,7 @@ ALTER TABLE public.roma_loyalty_settings
 ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0);
 ALTER TABLE public.roma_loyalty_settings
-    ADD COLUMN IF NOT EXISTS wallet_conversion_mode TEXT NOT NULL DEFAULT 'OnGoal';
+    ADD COLUMN IF NOT EXISTS wallet_conversion_mode TEXT NOT NULL DEFAULT 'Instant';
 ALTER TABLE public.roma_loyalty_settings DROP CONSTRAINT IF EXISTS roma_loyalty_settings_wallet_conversion_mode_check;
 ALTER TABLE public.roma_loyalty_settings ADD CONSTRAINT roma_loyalty_settings_wallet_conversion_mode_check
     CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant'));
@@ -1063,6 +1063,10 @@ DECLARE
     v_wallet_credited NUMERIC(12, 2) := 0.00;
     v_credit NUMERIC(12, 2) := 0.00;
     v_new_wallet NUMERIC(12, 2) := 0.00;
+    v_is_instant_wallet BOOLEAN := FALSE;
+    v_wallet_equiv NUMERIC(12, 2) := 0.00;
+    v_pts_equiv INT := 0;
+    v_order_earn_wallet_delta NUMERIC(12, 2) := 0.00;
     v_redeemed_item TEXT := NULLIF(LEFT(TRIM(COALESCE(p_redeemed_item_name, '')), 120), '');
     v_new_points INT;
     v_new_stamps INT;
@@ -1083,6 +1087,12 @@ BEGIN
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'error', 'MISSING_SETTINGS');
     END IF;
+
+    v_is_instant_wallet := COALESCE(v_settings.auto_reward_enabled, TRUE)
+        AND v_settings.auto_reward_type = 'WalletCredit'
+        AND COALESCE(v_settings.wallet_conversion_mode, 'Instant') = 'Instant'
+        AND v_settings.mode IN ('Points', 'Both')
+        AND COALESCE(v_settings.point_value_ils, 0) > 0;
 
     SELECT * INTO v_cust FROM public.roma_customers WHERE id = p_customer_id FOR UPDATE;
     IF NOT FOUND THEN
@@ -1115,17 +1125,30 @@ BEGIN
         END IF;
 
         v_new_points := v_cust.points - v_points_spent;
-        UPDATE public.roma_customers
-        SET points = v_new_points,
-            updated_at = NOW()
-        WHERE id = p_customer_id;
+        IF v_is_instant_wallet THEN
+            v_wallet_equiv := ROUND(LEAST(COALESCE(v_cust.wallet_balance, 0), v_points_spent * v_settings.point_value_ils), 2);
+            v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) - v_wallet_equiv), 2);
+            UPDATE public.roma_customers
+            SET points = v_new_points,
+                wallet_balance = v_new_wallet,
+                updated_at = NOW()
+            WHERE id = p_customer_id;
+            v_cust.wallet_balance := v_new_wallet;
+        ELSE
+            v_wallet_equiv := 0.00;
+            UPDATE public.roma_customers
+            SET points = v_new_points,
+                updated_at = NOW()
+            WHERE id = p_customer_id;
+        END IF;
         v_cust.points := v_new_points;
 
-        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
+        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, wallet_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
         VALUES (
             p_customer_id,
             'PointsRedeemed',
             -v_points_spent,
+            -v_wallet_equiv,
             COALESCE(p_order_total, 0),
             p_order_id,
             p_table_number,
@@ -1138,7 +1161,7 @@ BEGIN
         );
     END IF;
 
-    -- 0B. Atomically verify and deduct wallet balance (supports partial deduction keeping remainder!)
+    -- 0B. Atomically verify and deduct wallet balance (supports partial deduction keeping remainder & 1:1 points sync in Instant mode!)
     IF v_wallet_spent > 0 THEN
         IF v_wallet_spent > COALESCE(v_cust.wallet_balance, 0) + 0.01 THEN
             RETURN jsonb_build_object('ok', false, 'error', 'INSUFFICIENT_WALLET', 'current_wallet_balance', v_cust.wallet_balance);
@@ -1146,16 +1169,29 @@ BEGIN
 
         v_actual_wallet_spent := ROUND(LEAST(COALESCE(v_cust.wallet_balance, 0), v_wallet_spent), 2);
         v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) - v_actual_wallet_spent), 2);
-        UPDATE public.roma_customers
-        SET wallet_balance = v_new_wallet,
-            updated_at = NOW()
-        WHERE id = p_customer_id;
+        IF v_is_instant_wallet THEN
+            v_pts_equiv := LEAST(v_cust.points, ROUND(v_actual_wallet_spent / v_settings.point_value_ils)::INT);
+            v_new_points := GREATEST(0, v_cust.points - v_pts_equiv);
+            UPDATE public.roma_customers
+            SET wallet_balance = v_new_wallet,
+                points = v_new_points,
+                updated_at = NOW()
+            WHERE id = p_customer_id;
+            v_cust.points := v_new_points;
+        ELSE
+            v_pts_equiv := 0;
+            UPDATE public.roma_customers
+            SET wallet_balance = v_new_wallet,
+                updated_at = NOW()
+            WHERE id = p_customer_id;
+        END IF;
         v_cust.wallet_balance := v_new_wallet;
 
-        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, wallet_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
+        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, wallet_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
         VALUES (
             p_customer_id,
             'WalletSpent',
+            -v_pts_equiv,
             -v_actual_wallet_spent,
             COALESCE(p_order_total, 0),
             p_order_id,
@@ -1235,22 +1271,14 @@ BEGIN
     v_new_visits := v_cust.total_visits + 1;
     v_new_spent := ROUND(v_cust.total_spent + GREATEST(0, COALESCE(p_order_total, 0)), 2);
 
-    -- 3. Auto-unlock rewards or convert directly to wallet credit (ONLY when auto_reward_enabled is ON!)
+    -- 3. Auto-unlock rewards or sync instant 1:1 wallet credit (ONLY when auto_reward_enabled is ON!)
     IF COALESCE(v_settings.auto_reward_enabled, TRUE) THEN
-        IF v_settings.auto_reward_type = 'WalletCredit'
-           AND COALESCE(v_settings.wallet_conversion_mode, 'OnGoal') = 'Instant'
-           AND v_settings.mode IN ('Points', 'Both')
-           AND COALESCE(v_settings.point_value_ils, 0) > 0 THEN
-            IF v_new_points > 0 THEN
-                v_credit := ROUND(v_new_points * v_settings.point_value_ils, 2);
+        IF v_is_instant_wallet THEN
+            IF v_points_earned > 0 THEN
+                v_credit := ROUND(v_points_earned * v_settings.point_value_ils, 2);
                 v_new_wallet := ROUND(v_new_wallet + v_credit, 2);
                 v_wallet_credited := ROUND(v_wallet_credited + v_credit, 2);
-                v_unlocked_count := v_unlocked_count + 1;
-
-                INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, wallet_delta, order_id, table_number, scanned_at, notes, created_by)
-                VALUES (p_customer_id, 'WalletCredit', -v_new_points, v_credit, p_order_id, p_table_number, v_effective_scanned, 'تحويل فوري للنقاط إلى رصيد محفظة: +' || v_credit::TEXT || ' ₪', 'System');
-
-                v_new_points := 0;
+                v_order_earn_wallet_delta := v_credit;
             END IF;
         ELSIF v_settings.mode IN ('Points', 'Both') AND v_settings.points_target > 0 THEN
             WHILE v_new_points >= v_settings.points_target LOOP
@@ -1331,12 +1359,13 @@ BEGIN
         CASE WHEN p_table_number > 0 THEN 'فاتورة طاولة #' || p_table_number::TEXT ELSE 'فاتورة طلب سفري' END
     );
 
-    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, stamps_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
+    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, stamps_delta, wallet_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
     VALUES (
         p_customer_id,
         'OrderEarn',
         v_points_earned,
         v_stamps_earned,
+        v_order_earn_wallet_delta,
         GREATEST(0, COALESCE(p_order_total, 0)),
         p_order_id,
         p_table_number,

@@ -165,7 +165,7 @@ test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-de
   assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
 
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.8/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /roma-club-v4\.9/, 'sw.js cache name must be bumped');
   assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
 
   const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
@@ -177,7 +177,7 @@ test('brand icons and transparent notification badge are properly configured for
     assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
   }
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.8/);
+  assert.match(swSrc, /roma-club-v4\.9/);
   assert.match(swSrc, /\/badge\.png/);
 
   const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
@@ -233,6 +233,7 @@ test('wallet cashback balance, goal rewards, tier toggles, exact clock time, and
     auto_reward_enabled: true,
     auto_reward_type: 'WalletCredit',
     point_value_ils: 0.5,
+    wallet_conversion_mode: 'OnGoal',
   });
   assert.match(walletRule, /50/);
   assert.match(walletRule, /محفظ/);
@@ -312,4 +313,29 @@ test('points-to-wallet live pending value, conditional wallet card visibility, i
   assert.match(schemaSql, /roma_customer_dismissed_notifs/);
   assert.match(schemaSql, /delete_roma_customer_notification/);
   assert.match(schemaSql, /clear_roma_customer_notifications/);
+});
+
+test('unified instant wallet headline and ultra-compact 3-step guide work cleanly', () => {
+  const instantProgress = computeProgress(
+    { points: 45, wallet_balance: 22.5 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'WalletCredit', point_value_ils: 0.5, wallet_conversion_mode: 'Instant' }
+  );
+  assert.equal(instantProgress.walletConversionMode, 'Instant');
+  assert.equal(instantProgress.walletBalance, 22.5);
+  assert.equal(instantProgress.walletHeadlineAmount, 22.5);
+  assert.equal(instantProgress.isWalletPendingHeadline, false);
+  assert.equal(instantProgress.showWalletCard, true);
+
+  const onGoalZeroBalance = computeProgress(
+    { points: 45, wallet_balance: 0 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'WalletCredit', point_value_ils: 0.5, wallet_conversion_mode: 'OnGoal' }
+  );
+  assert.equal(onGoalZeroBalance.isWalletPendingHeadline, true);
+  assert.equal(onGoalZeroBalance.walletHeadlineAmount, 22.5);
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /امسح الكرت/);
+  assert.match(appSrc, /اكسب رصيد/);
+  assert.match(appSrc, /اخصم فوراً/);
+  assert.doesNotMatch(appSrc, /افتح بطاقتك عند الطلب أو الدفع ليمسحها الكاشير بالليزر خلال ثانية/);
 });

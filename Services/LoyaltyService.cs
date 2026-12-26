@@ -838,7 +838,7 @@ namespace DoubleShoter.Services
                     auto_reward_value = Math.Max(0, Math.Round(settings.AutoRewardValue, 2)),
                     auto_reward_title = (settings.AutoRewardTitle ?? string.Empty).Trim(),
                     point_value_ils = Math.Max(0, Math.Round(settings.PointValueIls, 4)),
-                    wallet_conversion_mode = string.Equals(settings.WalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal",
+                    wallet_conversion_mode = string.Equals(settings.WalletConversionMode, "OnGoal", StringComparison.OrdinalIgnoreCase) ? "OnGoal" : "Instant",
                     welcome_reward_enabled = settings.WelcomeRewardEnabled,
                     welcome_reward_type = settings.WelcomeRewardType,
                     welcome_reward_value = Math.Max(0, Math.Round(settings.WelcomeRewardValue, 2)),

@@ -2297,10 +2297,10 @@ namespace DoubleShoter.Tests
         }
 
         [Fact]
-        public void LoyaltySettings_WalletConversionModeDefaultsToOnGoal_AndLoyaltyViewExposesNotificationDelete()
+        public void LoyaltySettings_WalletConversionModeDefaultsToInstant_AndLoyaltyViewExposesNotificationDelete()
         {
             var settings = new LoyaltySettings();
-            Assert.Equal("OnGoal", settings.WalletConversionMode);
+            Assert.Equal("Instant", settings.WalletConversionMode);
 
             string? dir = AppContext.BaseDirectory;
             while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))

@@ -514,18 +514,27 @@ export default function App() {
 
             {/* Prominent Cashback Wallet Balance Card (shown when Wallet mode active or balance > 0) */}
             {progress.showWalletCard && (
-              <section className="rounded-3xl bg-gradient-to-l from-[#145A32] to-[#1E7A46] text-white p-4 shadow-[0_10px_28px_rgba(20,90,50,0.22)] space-y-3">
+              <section className="rounded-3xl bg-gradient-to-l from-[#145A32] to-[#1E7A46] text-white p-4 shadow-[0_10px_28px_rgba(20,90,50,0.22)] space-y-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold text-[#D4EFDF] flex items-center gap-1.5">
                       <Wallet className="w-3.5 h-3.5 shrink-0" />
-                      <span>رصيد محفظتك المتاح للصرف</span>
+                      <span>
+                        {progress.isWalletPendingHeadline
+                          ? `رصيد قيد التجميع (${progress.points} / ${progress.pointsTarget} نقطة)`
+                          : 'رصيد محفظتك المتاح للصرف'}
+                      </span>
                     </p>
-                    <p className="text-3xl font-black tracking-tight mt-0.5 leading-none">
-                      {progress.walletBalance.toFixed(2)} <span className="text-base font-extrabold text-[#D4EFDF]">₪</span>
+                    <p className="text-3xl font-black tracking-tight mt-0.5 leading-none" dir="ltr">
+                      <span className="inline-flex items-baseline gap-1">
+                        <span>{progress.walletHeadlineAmount.toFixed(2)}</span>
+                        <span className="text-base font-extrabold text-[#D4EFDF]">₪</span>
+                      </span>
                     </p>
                     <p className="text-[10.5px] text-[#E6F7ED]/90 font-semibold mt-1.5 leading-snug">
-                      اعرض الباركود عند الكاشير للخصم مباشرة — وإن كانت الفاتورة أقل يبقى الباقي في محفظتك!
+                      {progress.isWalletPendingHeadline
+                        ? `يُفتح للصرف تلقائياً عند بلوغ ${progress.pointsCreditValue.toFixed(2)} ₪`
+                        : 'اخصمه مباشرة عند الكاشير — والباقي يبقى بمحفظتك'}
                     </p>
                   </div>
                   <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
@@ -535,19 +544,14 @@ export default function App() {
 
                 {progress.autoRewardType === 'WalletCredit' &&
                   progress.walletConversionMode === 'OnGoal' &&
-                  progress.points > 0 &&
+                  progress.walletBalance > 0 &&
                   progress.pointsPendingValueIls > 0 && (
-                    <div className="rounded-2xl bg-white/14 border border-white/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-extrabold text-white">
-                          قيمة نقاطك الحالية ({progress.points} نقطة)
-                        </p>
-                        <p className="text-[10px] text-[#D4EFDF] font-semibold mt-0.5">
-                          تُضاف لرصيد الصرف تلقائياً عند بلوغ {progress.pointsTarget} نقطة ({progress.pointsCreditValue.toFixed(2)} ₪)
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full bg-white text-[#145A32] text-sm font-black shrink-0" dir="ltr">
-                        {progress.pointsPendingValueIls.toFixed(2)} ₪
+                    <div className="rounded-2xl bg-white/14 border border-white/20 px-3 py-2 flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-bold text-[#E6F7ED] truncate">
+                        قيمة نقاطك الحالية ({progress.points} نقطة)
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white text-[#145A32] text-xs font-black shrink-0" dir="ltr">
+                        +{progress.pointsPendingValueIls.toFixed(2)} ₪
                       </span>
                     </div>
                   )}
@@ -593,7 +597,7 @@ export default function App() {
                 )}
               </div>
 
-              {progress.showPoints && progress.autoRewardEnabled && (
+              {progress.showPoints && progress.autoRewardEnabled && progress.walletConversionMode !== 'Instant' && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-extrabold">
                     <span className="text-[#5C1422]">هدف النقاط</span>
@@ -707,27 +711,24 @@ export default function App() {
               onSubscribedChange={setPushSubscribed}
             />
 
-            {/* Practical 3-Step Guide */}
-            <section className="roma-apple-surface rounded-3xl p-4 space-y-3">
-              <h3 className="text-sm font-black text-[#2B1017]">كيف تعمل بطاقة ROMA Club؟</h3>
-              <div className="space-y-2.5">
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
-                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
-                    <strong className="text-[#2B1017]">أبرز الباركود للكاشير:</strong> افتح بطاقتك عند الطلب أو الدفع ليمسحها الكاشير بالليزر خلال ثانية.
-                  </p>
+            {/* Compact 3-Step Strip */}
+            <section className="roma-apple-surface rounded-3xl p-3.5">
+              <h3 className="text-xs font-black text-[#4C152A] mb-2.5 px-1">كيف تعمل بطاقة ROMA Club؟</h3>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="roma-beige-inset rounded-2xl py-2.5 px-2">
+                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-[11px] font-black inline-flex items-center justify-center mb-1">1</span>
+                  <p className="text-[11.5px] font-black text-[#2B1017] leading-tight">امسح الكرت</p>
+                  <p className="text-[9.5px] text-[#7A5E57] font-semibold mt-0.5">عند الكاشير</p>
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
-                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
-                    <strong className="text-[#2B1017]">اجمع نقاطك تلقائياً:</strong> تُضاف نقاطك وأختامك فور إغلاق الفاتورة ويصلك إشعار مباشر على هاتفك.
-                  </p>
+                <div className="roma-beige-inset rounded-2xl py-2.5 px-2">
+                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-[11px] font-black inline-flex items-center justify-center mb-1">2</span>
+                  <p className="text-[11.5px] font-black text-[#2B1017] leading-tight">اكسب رصيد</p>
+                  <p className="text-[9.5px] text-[#7A5E57] font-semibold mt-0.5">مع كل طلب</p>
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
-                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
-                    <strong className="text-[#2B1017]">استبدلها مجاناً:</strong> استخدم هداياك أو استبدل نقاطك مباشرة بأصناف مجانية من منيو مقهى روما!
-                  </p>
+                <div className="roma-beige-inset rounded-2xl py-2.5 px-2">
+                  <span className="w-6 h-6 rounded-full bg-[#145A32] text-white text-[11px] font-black inline-flex items-center justify-center mb-1">3</span>
+                  <p className="text-[11.5px] font-black text-[#2B1017] leading-tight">اخصم فوراً</p>
+                  <p className="text-[9.5px] text-[#7A5E57] font-semibold mt-0.5">من فاتورتك</p>
                 </div>
               </div>
             </section>

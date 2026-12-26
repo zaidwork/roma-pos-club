@@ -63,11 +63,13 @@ export function computeProgress(customer, settings) {
   const autoRewardEnabled = settings?.auto_reward_enabled !== false;
   const tiersEnabled = settings?.tiers_enabled !== false;
   const autoRewardType = settings?.auto_reward_type || 'FreeDrink';
-  const walletConversionMode = settings?.wallet_conversion_mode === 'Instant' ? 'Instant' : 'OnGoal';
+  const walletConversionMode = settings?.wallet_conversion_mode === 'OnGoal' ? 'OnGoal' : 'Instant';
   const pointValueIls = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
   const autoRewardVal = Math.max(0, Number(settings?.auto_reward_value || 0));
   const pointsPendingValueIls = Math.round(points * pointValueIls * 100) / 100;
   const showWalletCard = walletBalance > 0 || (autoRewardEnabled && autoRewardType === 'WalletCredit');
+  const isWalletPendingHeadline = walletConversionMode === 'OnGoal' && walletBalance <= 0 && autoRewardType === 'WalletCredit' && pointsPendingValueIls > 0;
+  const walletHeadlineAmount = isWalletPendingHeadline ? pointsPendingValueIls : walletBalance;
 
   const pointsCreditValue = pointValueIls > 0
     ? Math.round(pointsTarget * pointValueIls * 100) / 100
@@ -99,6 +101,8 @@ export function computeProgress(customer, settings) {
     walletConversionMode,
     pointsPendingValueIls,
     showWalletCard,
+    isWalletPendingHeadline,
+    walletHeadlineAmount,
     autoRewardEnabled,
     tiersEnabled,
     autoRewardType,
@@ -161,7 +165,7 @@ export function formatEarnRuleSummaryAr(settings) {
   const stampsTarget = Math.max(1, Number(settings?.stamps_target || 7));
   const autoEnabled = settings?.auto_reward_enabled !== false;
   const autoType = settings?.auto_reward_type || 'FreeDrink';
-  const walletConversionMode = settings?.wallet_conversion_mode === 'Instant' ? 'Instant' : 'OnGoal';
+  const walletConversionMode = settings?.wallet_conversion_mode === 'OnGoal' ? 'OnGoal' : 'Instant';
   const pointVal = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
   const autoVal = Math.max(0, Number(settings?.auto_reward_value || 0));
   const rewardTitle = (settings?.auto_reward_title || 'مكافأتك المجانية').trim();
@@ -179,7 +183,7 @@ export function formatEarnRuleSummaryAr(settings) {
   }
 
   if (autoType === 'WalletCredit' && walletConversionMode === 'Instant' && (mode === 'Points' || mode === 'Both')) {
-    return `كل ${unitStr} ₪ تمنحك ${ptsStr} نقطة (قيمة النقطة ${pointVal} ₪) وتتحول فوراً إلى رصيد في محفظتك جاهز للصرف!`;
+    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (${pointVal} ₪) تضاف لمحفظتك فوراً!`;
   }
 
   const targetOutcome = autoType === 'WalletCredit'

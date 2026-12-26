@@ -303,7 +303,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingAutoRewardValue = 15.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingAutoRewardTitle = "كاسة مجانية من ROMA Cafe";
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingPointValueIls = 0.5;
-        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private string _settingWalletConversionMode = "OnGoal";
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private string _settingWalletConversionMode = "Instant";
 
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private bool _settingWelcomeEnabled = true;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardType = "FreeDrink";
@@ -772,7 +772,7 @@ namespace DoubleShoter.ViewModels
             SettingAutoRewardValue = s.AutoRewardValue;
             SettingAutoRewardTitle = s.AutoRewardTitle;
             SettingPointValueIls = s.PointValueIls >= 0 ? s.PointValueIls : 0.5;
-            SettingWalletConversionMode = string.Equals(s.WalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal";
+            SettingWalletConversionMode = string.Equals(s.WalletConversionMode, "OnGoal", StringComparison.OrdinalIgnoreCase) ? "OnGoal" : "Instant";
             SettingWelcomeEnabled = s.WelcomeRewardEnabled;
             SettingWelcomeRewardType = string.IsNullOrWhiteSpace(s.WelcomeRewardType) ? "FreeDrink" : s.WelcomeRewardType;
             SettingWelcomeRewardValue = s.WelcomeRewardValue;
@@ -1229,7 +1229,7 @@ namespace DoubleShoter.ViewModels
                     AutoRewardValue = SettingAutoRewardValue,
                     AutoRewardTitle = SettingAutoRewardTitle,
                     PointValueIls = Math.Max(0, SettingPointValueIls),
-                    WalletConversionMode = string.Equals(SettingWalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal",
+                    WalletConversionMode = string.Equals(SettingWalletConversionMode, "OnGoal", StringComparison.OrdinalIgnoreCase) ? "OnGoal" : "Instant",
                     WelcomeRewardEnabled = SettingWelcomeEnabled,
                     WelcomeRewardType = SettingWelcomeRewardType,
                     WelcomeRewardValue = Math.Max(0, SettingWelcomeRewardValue),
