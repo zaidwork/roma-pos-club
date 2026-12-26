@@ -340,3 +340,40 @@ test('unified instant wallet headline and ultra-compact 3-step guide work cleanl
   assert.doesNotMatch(appSrc, /افتح بطاقتك عند الطلب أو الدفع ليمسحها الكاشير بالليزر خلال ثانية/);
   assert.match(appSrc, /walletConversionMode !== 'Instant'\) \|\| progress\.showStamps/, 'App.jsx must hide orphaned % badge in Instant mode');
 });
+
+test('Netlify security headers and production sourcemap disabling are configured', () => {
+  const headersPath = path.join(pwaRoot, 'public', '_headers');
+  assert.equal(fs.existsSync(headersPath), true, 'public/_headers must exist for Netlify HTTPS hardening');
+  const headersContent = fs.readFileSync(headersPath, 'utf8');
+  assert.match(headersContent, /Strict-Transport-Security:/i);
+  assert.match(headersContent, /Content-Security-Policy:/i);
+  assert.match(headersContent, /X-Frame-Options:\s*DENY/i);
+  assert.match(headersContent, /X-Content-Type-Options:\s*nosniff/i);
+  assert.match(headersContent, /https:\/\/vexzurqeefkesndgpvyz\.supabase\.co/);
+
+  const viteCfg = fs.readFileSync(path.join(pwaRoot, 'vite.config.js'), 'utf8');
+  assert.match(viteCfg, /sourcemap:\s*false/, 'vite.config.js must disable production source maps');
+});
+
+test('automatic zero-clear PWA updates are wired across _headers, sw.js, and main.jsx', () => {
+  const headersContent = fs.readFileSync(path.join(pwaRoot, 'public', '_headers'), 'utf8');
+  assert.match(headersContent, /^\/\s*\r?\n\s*Cache-Control:\s*no-cache,\s*no-store,\s*must-revalidate/m, '/ must disable caching');
+  assert.match(headersContent, /^\/index\.html\s*\r?\n\s*Cache-Control:\s*no-cache,\s*no-store,\s*must-revalidate/m, '/index.html must disable caching');
+  assert.match(headersContent, /^\/sw\.js\s*\r?\n\s*Cache-Control:\s*no-cache,\s*no-store,\s*must-revalidate/m, '/sw.js must disable caching');
+
+  const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
+  assert.match(swSrc, /cache:\s*'reload'/, 'sw.js must bypass HTTP cache during install precache');
+  assert.match(swSrc, /cache:\s*'no-store'/, 'sw.js must bypass HTTP cache on navigations');
+  assert.match(swSrc, /cache:\s*'no-cache'/, 'sw.js must revalidate brand assets and manifest in background');
+  assert.match(swSrc, /ROMA_SW_UPDATED/, 'sw.js must notify open window clients when updated');
+
+  const mainSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'main.jsx'), 'utf8');
+  assert.match(mainSrc, /updateViaCache:\s*'none'/, 'main.jsx must register sw.js with updateViaCache: none');
+  assert.match(mainSrc, /reg\.update\(/, 'main.jsx must check for SW updates on load and resume');
+  assert.match(mainSrc, /visibilitychange/, 'main.jsx must check for SW updates on visibilitychange');
+  assert.match(mainSrc, /controllerchange/, 'main.jsx must listen for controllerchange');
+  assert.match(mainSrc, /ROMA_SW_UPDATED/, 'main.jsx must listen for ROMA_SW_UPDATED message');
+  assert.match(mainSrc, /sessionStorage/, 'main.jsx must guard auto-reloads with sessionStorage');
+  assert.match(mainSrc, /window\.location\.reload\(/, 'main.jsx must auto-reload once on update');
+  assert.doesNotMatch(mainSrc, /localStorage\.clear/, 'main.jsx must never wipe customer login session');
+});

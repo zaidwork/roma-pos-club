@@ -6,7 +6,15 @@ const APP_URL = 'https://romaclub.netlify.app/';
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          SHELL_ASSETS.map((assetUrl) =>
+            fetch(assetUrl, { cache: 'reload' })
+              .then((res) => (res && res.ok ? cache.put(assetUrl, res) : null))
+              .catch(() => {})
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -16,6 +24,13 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() =>
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+          for (const client of clients) {
+            client.postMessage({ type: 'ROMA_SW_UPDATED', version: CACHE_NAME });
+          }
+        })
+      )
   );
 });
 
@@ -24,14 +39,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || url.pathname === '/sw.js') return;
 
-  // Cache-first for Vite hashed assets & static brand images (0ms repeat open + saves Netlify bandwidth!)
-  const isStaticAsset =
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.woff2');
-
-  if (isStaticAsset) {
+  // Strict cache-first ONLY for immutable Vite content-hashed assets
+  if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
@@ -47,7 +56,38 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with dual ('/' & '/index.html') cache sync + asset prefetch for offline cold-start
+  // Stale-while-revalidate for brand images, fonts, and manifest so updates roll out without clearing data
+  const isRevalidatedAsset =
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.woff2') ||
+    url.pathname === '/manifest.json';
+
+  if (isRevalidatedAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const networkRefresh = fetch(event.request, { cache: 'no-cache' })
+            .then((res) => {
+              if (res && res.status === 200 && res.type === 'basic') {
+                cache.put(event.request, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => null);
+
+          if (cached) {
+            event.waitUntil(networkRefresh);
+            return cached;
+          }
+          return networkRefresh.then((res) => res || Response.error());
+        })
+      )
+    );
+    return;
+  }
+
+  // Always bypass HTTP cache on navigations ('/' & '/index.html'), syncing both entries for offline cold-start
   const isNavigation =
     event.request.mode === 'navigate' ||
     url.pathname === '/' ||
@@ -55,7 +95,7 @@ self.addEventListener('fetch', (event) => {
     event.request.headers.get('accept')?.includes('text/html');
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isNavigation ? { cache: 'no-store' } : undefined)
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const cloneForReq = res.clone();

@@ -7,4 +7,9 @@ export default defineConfig({
     port: 5175,
     host: true,
   },
+  build: {
+    sourcemap: false,
+    minify: 'esbuild',
+    target: 'es2020',
+  },
 });
