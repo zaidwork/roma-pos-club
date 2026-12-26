@@ -174,22 +174,22 @@ export default function PushBanner({
 
   return (
     <div id="roma-push-card" className="space-y-2.5">
-      {/* Native 1-Click PWA Install Card (Android / Chrome / Edge) */}
+      {/* Native 1-Click PWA Install Card */}
       {!compact && !isStandalone && !installedNow && installPrompt && (
-        <div className="rounded-2xl bg-gradient-to-l from-[#330C18] to-[#240710] border border-[#E6C49F]/35 p-3.5 flex items-center justify-between gap-3 shadow-md">
+        <div className="roma-apple-surface rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#E6C49F]/15 border border-[#E6C49F]/30 flex items-center justify-center shrink-0">
-              <Download className="w-4 h-4 text-[#E6C49F]" />
+            <div className="w-10 h-10 rounded-xl bg-[#6E182B]/10 flex items-center justify-center shrink-0">
+              <Download className="w-5 h-5 text-[#6E182B]" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-white truncate">ثبّت ROMA Club كتطبيق سريع</p>
-              <p className="text-[11px] text-[#E6C49F]/75 font-semibold truncate">يفتح الباركود فوراً حتى بدون إنترنت</p>
+              <p className="text-xs font-extrabold text-[#2B1017] truncate">ثبّت ROMA Club على شاشتك</p>
+              <p className="text-[11px] text-[#7A5E57] font-semibold truncate">يفتح الباركود فوراً حتى بدون إنترنت</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleInstallPwa}
-            className="px-3.5 py-2 rounded-xl bg-[#E6C49F] text-[#22070E] font-black text-xs shrink-0 active:scale-95 transition-transform"
+            className="px-4 py-2 rounded-full bg-[#6E182B] text-white font-bold text-xs shrink-0 active:scale-95 transition-transform shadow-sm"
           >
             تثبيت
           </button>
@@ -198,55 +198,55 @@ export default function PushBanner({
 
       {/* Web Push Notifications Card */}
       {subscribed ? (
-        <div className="rounded-2xl bg-emerald-950/45 border border-emerald-500/35 px-4 py-3 flex items-center gap-2.5 text-xs text-emerald-200 font-bold">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>إشعارات الهدايا والعروض الفورية مفعّلة على هاتفك بنجاح!</span>
+        <div className="rounded-2xl bg-[#ECF8F1] border border-[#B9E4CA] px-4 py-3 flex items-center gap-2.5 text-xs text-[#1D5E3A] font-bold">
+          <CheckCircle2 className="w-4 h-4 text-[#23834E] shrink-0" />
+          <span>إشعارات الهدايا والعروض الفورية مفعّلة على هاتفك بنجاح</span>
         </div>
       ) : (
-        <div className="rounded-2xl bg-[#270912] border border-[#E6C49F]/30 p-4 space-y-3 shadow-md">
-          <div className="flex items-start gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#E6C49F]/15 border border-[#E6C49F]/35 flex items-center justify-center shrink-0">
+        <div className="roma-apple-surface rounded-3xl p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#6E182B]/10 flex items-center justify-center shrink-0">
               {permState === 'denied' ? (
-                <BellOff className="w-5 h-5 text-amber-300" />
+                <BellOff className="w-5 h-5 text-amber-700" />
               ) : (
-                <BellRing className="w-5 h-5 text-[#E6C49F]" />
+                <BellRing className="w-5 h-5 text-[#6E182B]" />
               )}
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-black text-white">فعّل إشعارات الهدايا والعروض الفورية</p>
-              <p className="text-[11px] text-[#E6C49F]/80 font-semibold mt-0.5 leading-relaxed">
-                لتصلك نقاطك فور المسح، وعروض مقهى روما الجديدة، وهدية عيد ميلادك مباشرةً على شاشة الهاتف.
+              <p className="text-sm font-black text-[#2B1017]">فعّل إشعارات الهدايا والعروض</p>
+              <p className="text-[11.5px] text-[#6E544E] font-semibold mt-0.5 leading-relaxed">
+                لتصلك نقاطك فور المسح، وعروض مقهى روما الجديدة، وهدية عيد ميلادك مباشرةً على شاشة هاتفك.
               </p>
             </div>
           </div>
 
           {!isSecure ? (
-            <div className="rounded-xl bg-[#160409] border border-[#E6C49F]/20 p-3 text-[11px] text-[#E6C49F]/85 font-semibold flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#E6C49F] shrink-0 mt-0.5" />
-              <span>افتح البطاقة عبر الرابط الآمن (https://romaclub.netlify.app) لتفعيل إشعارات الجوال فوراً.</span>
+            <div className="roma-beige-inset rounded-2xl p-3 text-[11px] text-[#5C413A] font-semibold flex items-start gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#6E182B] shrink-0 mt-0.5" />
+              <span>افتح البطاقة عبر الرابط الآمن (https://romaclub.netlify.app) لتفعيل الإشعارات الفورية.</span>
             </div>
           ) : isIos && !isStandalone ? (
-            <div className="rounded-xl bg-[#160409] border border-[#E6C49F]/25 p-3 text-[11px] text-[#FAF5EE]/90 font-semibold space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[#E6C49F] font-extrabold">
+            <div className="roma-beige-inset rounded-2xl p-3 text-[11.5px] text-[#4B322C] font-semibold space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[#6E182B] font-extrabold">
                 <Smartphone className="w-4 h-4 shrink-0" />
                 <span>لتفعيل الإشعارات على iPhone في 3 خطوات:</span>
               </div>
-              <p>1️⃣ اضغط زر <strong>المشاركة ⬆️</strong> في أسفل متصفح Safari.</p>
-              <p>2️⃣ اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong> (Add to Home Screen).</p>
-              <p>3️⃣ افتح تطبيق <strong>ROMA Club</strong> من الشاشة الرئيسية واضغط <strong>تفعيل الإشعارات</strong>.</p>
+              <p>1. اضغط زر <strong>المشاركة ⬆️</strong> أسفل متصفح Safari.</p>
+              <p>2. اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</p>
+              <p>3. افتح <strong>ROMA Club</strong> من الشاشة الرئيسية واضغط <strong>تفعيل الإشعارات</strong>.</p>
             </div>
           ) : pushSupported ? (
             <div className="space-y-2">
               {permState === 'denied' && (
-                <div className="rounded-xl bg-amber-950/50 border border-amber-500/35 p-2.5 text-[11px] text-amber-200 font-semibold leading-relaxed">
-                  إذن الإشعارات محظور حالياً في المتصفح: اضغط على أيقونة الإعدادات/القفل بجانب رابط <strong>romaclub.netlify.app</strong> ← الإشعارات ← <strong>سماح</strong>، ثم اضغط الزر أدناه.
+                <div className="rounded-2xl bg-[#FFF6E5] border border-[#F0D39A] p-2.5 text-[11px] text-[#7A4B00] font-semibold leading-relaxed">
+                  إذن الإشعارات محظور حالياً: اضغط رمز القفل بجانب رابط <strong>romaclub.netlify.app</strong> ← الإشعارات ← <strong>سماح</strong>، ثم أعد المحاولة.
                 </div>
               )}
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleEnablePush}
-                className="w-full py-3 rounded-xl bg-gradient-to-l from-[#E6C49F] to-[#CE9868] text-[#22070E] font-black text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-2xl bg-[#6E182B] text-white font-bold text-xs sm:text-sm shadow-[0_6px_16px_rgba(110,24,43,0.22)] hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {busy ? (
                   <>
@@ -262,12 +262,12 @@ export default function PushBanner({
               </button>
             </div>
           ) : (
-            <p className="text-[11px] text-[#E6C49F]/70 font-semibold">
+            <p className="text-[11px] text-[#7A5E57] font-semibold">
               ثبّت التطبيق على الشاشة الرئيسية لمتابعة كافة عروضك وهداياك بسهولة.
             </p>
           )}
 
-          {feedback && <p className="text-[11px] text-amber-300 font-bold leading-relaxed">{feedback}</p>}
+          {feedback && <p className="text-[11px] text-[#A4161A] font-bold leading-relaxed">{feedback}</p>}
         </div>
       )}
     </div>

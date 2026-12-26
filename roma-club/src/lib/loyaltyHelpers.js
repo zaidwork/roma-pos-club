@@ -77,10 +77,44 @@ export function computeProgress(customer, settings) {
 
 export function formatTierArabic(tier) {
   switch (tier) {
-    case 'VIP': return { label: 'عضو VIP', badge: '👑 VIP', color: 'text-amber-300 border-amber-400/50 bg-amber-500/15' };
-    case 'Gold': return { label: 'عضو ذهبي', badge: '🥇 ذهبي', color: 'text-yellow-300 border-yellow-400/40 bg-yellow-500/15' };
-    case 'Silver': return { label: 'عضو فضي', badge: '🥈 فضي', color: 'text-slate-200 border-slate-300/40 bg-slate-400/15' };
-    default: return { label: 'عضو برونزي', badge: '🥉 برونزي', color: 'text-[#E6C49F] border-[#E6C49F]/40 bg-[#E6C49F]/15' };
+    case 'VIP': return { label: 'عضو VIP', badge: '👑 VIP', color: 'text-[#3D0B17] border-[#F0D5A0] bg-[#FCECC7]' };
+    case 'Gold': return { label: 'عضو ذهبي', badge: '🥇 ذهبي', color: 'text-[#4B2C00] border-[#F0D999] bg-[#FDF1CB]' };
+    case 'Silver': return { label: 'عضو فضي', badge: '🥈 فضي', color: 'text-[#353941] border-[#E0E4EC] bg-[#F1F3F7]' };
+    default: return { label: 'عضو برونزي', badge: '🥉 برونزي', color: 'text-[#4E2318] border-[#EED2BA] bg-[#FBF0E4]' };
+  }
+}
+
+export function formatEarnRuleSummaryAr(settings) {
+  const mode = settings?.mode || 'Points';
+  const unit = Math.max(0.1, Number(settings?.currency_unit || 1));
+  const ptsPer = Math.max(0, Number(settings?.points_per_currency || 1));
+  const ptsTarget = Math.max(1, Number(settings?.points_target || 100));
+  const minOrder = Math.max(0, Number(settings?.stamp_min_order || 10));
+  const stampsTarget = Math.max(1, Number(settings?.stamps_target || 7));
+  const rewardTitle = (settings?.auto_reward_title || 'مكافأتك المجانية').trim();
+
+  const unitStr = Number.isInteger(unit) ? String(unit) : unit.toFixed(1);
+  const ptsStr = Number.isInteger(ptsPer) ? String(ptsPer) : ptsPer.toFixed(1);
+  const minStr = Number.isInteger(minOrder) ? String(minOrder) : minOrder.toFixed(1);
+
+  if (mode === 'Stamps') {
+    return `كل زيارة بقيمة ${minStr} ₪ فأكثر تمنحك ختماً — وعند جمع ${stampsTarget} أختام تحصل على «${rewardTitle}» تلقائياً!`;
+  }
+  if (mode === 'Both') {
+    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (الهدف ${ptsTarget})، وكل طلب من ${minStr} ₪ فأكثر يمنحك ختماً (الهدف ${stampsTarget}) لفتح «${rewardTitle}»!`;
+  }
+  return `كل ${unitStr} ₪ من فاتورتك تمنحك ${ptsStr} نقطة — وعند جمع ${ptsTarget} نقطة تحصل على «${rewardTitle}» تلقائياً!`;
+}
+
+export function formatTxTypeAr(txType) {
+  switch (txType) {
+    case 'OrderEarn': return 'زيارة ومشتريات';
+    case 'PointsRedeemed': return 'استبدال نقاط بمجاني';
+    case 'RewardRedeemed': return 'استخدام هدية';
+    case 'RewardEarned': return 'فتح مكافأة جديدة';
+    case 'BirthdayGift': return 'هدية عيد ميلاد';
+    case 'ManualAdjust': return 'تعديل من الإدارة';
+    default: return txType || 'حركة على الكرت';
   }
 }
 

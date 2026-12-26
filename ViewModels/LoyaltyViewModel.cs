@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DoubleShoter.Helpers;
@@ -19,14 +22,46 @@ namespace DoubleShoter.ViewModels
         public string Label { get; init; } = string.Empty;
     }
 
+    public partial class SelectableCustomerItem : ObservableObject
+    {
+        private readonly Action<long, bool> _onToggle;
+
+        public LoyaltyCustomer Customer { get; }
+
+        [ObservableProperty]
+        private bool _isSelected;
+
+        public string SpendDisplay => $"{Customer.TotalSpent:0.##} ₪";
+        public string PointsDisplay => $"{Customer.Points} ن";
+        public string LastVisitShortDisplay => Customer.LastVisitAt.HasValue
+            ? Customer.LastVisitAt.Value.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : "لم يزر بعد";
+
+        public SelectableCustomerItem(LoyaltyCustomer customer, bool isSelected, Action<long, bool> onToggle)
+        {
+            Customer = customer;
+            _isSelected = isSelected;
+            _onToggle = onToggle;
+        }
+
+        partial void OnIsSelectedChanged(bool value)
+        {
+            _onToggle(Customer.Id, value);
+        }
+    }
+
     public partial class LoyaltyViewModel : ObservableObject
     {
         private readonly MainViewModel _mainViewModel;
         private readonly long? _initialCustomerId;
         private List<LoyaltyCustomer> _allCustomers = new();
+        private readonly HashSet<long> _selectedRecipientIds = new();
+        private CancellationTokenSource? _detailCts;
+        private bool _suppressRecipientCallback;
 
         public bool IsAdmin => _mainViewModel.IsAdmin;
 
+        [ObservableProperty] private int _selectedTabIndex = 0;
         [ObservableProperty] private bool _isBusy = false;
         [ObservableProperty] private string _statusBanner = string.Empty;
 
@@ -48,6 +83,13 @@ namespace DoubleShoter.ViewModels
                 EditBirthDate = value.BirthDate ?? string.Empty;
                 EditAutoDiscountType = string.IsNullOrWhiteSpace(value.AutoDiscountType) ? "None" : value.AutoDiscountType;
                 EditAutoDiscountValue = value.AutoDiscountValue;
+
+                // Instant 0ms detail hydration from cache before refreshing from cloud
+                var cachedDetail = LoyaltyService.Instance.TryGetCachedCustomerDetail(value.Id);
+                if (cachedDetail != null)
+                {
+                    ApplyCustomerDetailToUi(cachedDetail);
+                }
                 _ = LoadSelectedCustomerDetailsAsync(value.Id);
             }
             else
@@ -107,12 +149,82 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private string _newGiftNotes = string.Empty;
         [ObservableProperty] private bool _notifyOnManualGift = true;
 
-        // Notifications & Campaigns Tab
-        [ObservableProperty] private bool _sendToAllCustomers = true;
-        [ObservableProperty] private string _notifTitle = string.Empty;
+        // Notifications, Audience Filtering & Targeted Campaigns Tab
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsTargetedAudienceMode))]
+        [NotifyPropertyChangedFor(nameof(AudienceTargetSummary))]
+        [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
+        private bool _sendToAllCustomers = false;
+
+        public bool IsTargetedAudienceMode => !SendToAllCustomers;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(EffectiveNotifTitlePreview))]
+        private string _notifTitle = string.Empty;
+
         [ObservableProperty] private string _notifBody = string.Empty;
-        [ObservableProperty] private string _notifType = "Offer";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(EffectiveNotifTitlePreview))]
+        private string _notifType = "Offer";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(EffectiveNotifTitlePreview))]
+        private bool _includeNotifTypeInTitle = true;
+
+        public string EffectiveNotifTitlePreview
+        {
+            get
+            {
+                string formatted = LoyaltyService.FormatNotificationTitleWithType(NotifType, NotifTitle, IncludeNotifTypeInTitle);
+                return string.IsNullOrWhiteSpace(formatted) ? "معاينة عنوان الإشعار..." : formatted;
+            }
+        }
+
+        // Audience Filters
+        [ObservableProperty] private string _audienceSearchQuery = string.Empty;
+        [ObservableProperty] private string _audienceMinSpentText = string.Empty;
+        [ObservableProperty] private string _audienceMaxSpentText = string.Empty;
+        [ObservableProperty] private string _audienceMinPointsText = string.Empty;
+        [ObservableProperty] private string _audienceTierFilter = "All";
+        [ObservableProperty] private string _audienceRecencyMode = "All";
+        [ObservableProperty] private DateTime? _audienceLastVisitFrom;
+        [ObservableProperty] private DateTime? _audienceLastVisitTo;
+        [ObservableProperty] private DateTime? _audienceJoinedFrom;
+        [ObservableProperty] private DateTime? _audienceJoinedTo;
+        [ObservableProperty] private bool _audienceBirthdayThisMonthOnly = false;
+
+        [ObservableProperty] private ObservableCollection<SelectableCustomerItem> _filteredAudienceCustomers = new();
         [ObservableProperty] private ObservableCollection<LoyaltyNotification> _recentNotifications = new();
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AudienceTargetSummary))]
+        [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
+        private int _selectedRecipientsCount = 0;
+
+        public string AudienceTargetSummary => SendToAllCustomers
+            ? $"سيتم الإرسال لجميع الأعضاء المسجلين ({TotalMembersCount} زبون)"
+            : SelectedRecipientsCount > 0
+                ? $"سيتم الإرسال إلى {SelectedRecipientsCount} زبون محدد فقط"
+                : "اختر زبوناً واحداً أو أكثر من القائمة المفلترة أعلاه";
+
+        public string SendButtonLabel => SendToAllCustomers
+            ? $"إرسال الإشعار لجميع الأعضاء ({TotalMembersCount})"
+            : SelectedRecipientsCount > 0
+                ? $"إرسال الإشعار إلى ({SelectedRecipientsCount}) زبون محدد"
+                : "اختر المستلمين ثم اضغط للإرسال";
+
+        partial void OnAudienceSearchQueryChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceMinSpentTextChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceMaxSpentTextChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceMinPointsTextChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceTierFilterChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceRecencyModeChanged(string value) => ApplyAudienceFilter();
+        partial void OnAudienceLastVisitFromChanged(DateTime? value) => ApplyAudienceFilter();
+        partial void OnAudienceLastVisitToChanged(DateTime? value) => ApplyAudienceFilter();
+        partial void OnAudienceJoinedFromChanged(DateTime? value) => ApplyAudienceFilter();
+        partial void OnAudienceJoinedToChanged(DateTime? value) => ApplyAudienceFilter();
+        partial void OnAudienceBirthdayThisMonthOnlyChanged(bool value) => ApplyAudienceFilter();
 
         // Admin-Configurable Loyalty Settings Tab
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingMode = "Points";
@@ -179,17 +291,118 @@ namespace DoubleShoter.ViewModels
 
         public List<KeyLabelOption> NotificationTypes { get; } = new()
         {
-            new() { Key = "Offer", Label = "عرض خاص" },
-            new() { Key = "Reward", Label = "هدية / مكافأة" },
-            new() { Key = "Reminder", Label = "تذكير زيارة" },
-            new() { Key = "General", Label = "إعلان عام" }
+            new() { Key = "Offer", Label = "🔥 عرض خاص" },
+            new() { Key = "Promos", Label = "✨ عروضات روما" },
+            new() { Key = "General", Label = "📢 إعلان عام" },
+            new() { Key = "Reward", Label = "🎁 هدية ومكافأة" },
+            new() { Key = "Reminder", Label = "👋 تذكير زيارة" },
+            new() { Key = "Birthday", Label = "🎂 تهنئة عيد ميلاد" }
+        };
+
+        public List<KeyLabelOption> TierFilterOptions { get; } = new()
+        {
+            new() { Key = "All", Label = "جميع المستويات" },
+            new() { Key = "VIP", Label = "VIP" },
+            new() { Key = "Gold", Label = "ذهبي" },
+            new() { Key = "Silver", Label = "فضي" },
+            new() { Key = "Bronze", Label = "برونزي" }
+        };
+
+        public List<KeyLabelOption> RecencyFilterOptions { get; } = new()
+        {
+            new() { Key = "All", Label = "الكل (بدون تقييد)" },
+            new() { Key = "Today", Label = "زار اليوم (آخر 24 ساعة)" },
+            new() { Key = "Last7Days", Label = "زار خلال آخر 7 أيام" },
+            new() { Key = "Last30Days", Label = "زار خلال آخر 30 يوماً" },
+            new() { Key = "Inactive7", Label = "غائب منذ 7+ أيام" },
+            new() { Key = "Inactive14", Label = "غائب منذ 14+ يوماً" },
+            new() { Key = "Inactive30", Label = "غائب منذ 30+ يوماً" },
+            new() { Key = "NeverVisited", Label = "سجّل ولم يزر بعد" }
         };
 
         public LoyaltyViewModel(MainViewModel mainViewModel, long? initialCustomerId = null)
         {
             _mainViewModel = mainViewModel;
             _initialCustomerId = initialCustomerId;
-            _ = LoadAllAsync();
+
+            // 0ms Instant Hydration from in-memory cache so opening Loyalty tab never freezes or shows blank screen!
+            bool hadCache = LoyaltyService.Instance.TryGetCachedCrmSnapshot(out var cachedCusts, out var cachedSettings, out var cachedNotifs);
+            if (hadCache)
+            {
+                ApplySnapshotToUi(cachedCusts, cachedSettings, cachedNotifs, _initialCustomerId);
+                StatusBanner = $"تم عرض {TotalMembersCount} عضواً فوراً — جاري التحديث الصامت في الخلفية...";
+            }
+            else
+            {
+                StatusBanner = "جاري تحميل سجل زبائن ROMA Club من السحابة...";
+            }
+
+            if (Application.Current?.Dispatcher != null)
+            {
+                Application.Current.Dispatcher.BeginInvoke(
+                    new Action(() => _ = LoadAllAsync(silent: hadCache)),
+                    DispatcherPriority.Background);
+            }
+            else
+            {
+                _ = LoadAllAsync(silent: hadCache);
+            }
+        }
+
+        public void RefreshInBackground(long? focusCustomerId = null)
+        {
+            if (focusCustomerId.HasValue)
+            {
+                var match = _allCustomers.FirstOrDefault(c => c.Id == focusCustomerId.Value);
+                if (match != null)
+                {
+                    SelectedCustomer = match;
+                    SelectedTabIndex = 0;
+                }
+            }
+            _ = LoadAllAsync(silent: _allCustomers.Count > 0, focusCustomerId: focusCustomerId);
+        }
+
+        private void ApplySnapshotToUi(
+            List<LoyaltyCustomer> customers,
+            LoyaltySettings settings,
+            List<LoyaltyNotification> notifs,
+            long? focusCustomerId = null)
+        {
+            _allCustomers = customers;
+            TotalMembersCount = _allCustomers.Count;
+            TotalVisitsSum = _allCustomers.Sum(c => c.TotalVisits);
+            TotalVipDiscountMembersCount = _allCustomers.Count(c => c.HasAutoDiscount);
+
+            // Drop selections for removed customers
+            var validIds = _allCustomers.Select(c => c.Id).ToHashSet();
+            _selectedRecipientIds.RemoveWhere(id => !validIds.Contains(id));
+            SelectedRecipientsCount = _selectedRecipientIds.Count;
+
+            ApplyCustomerFilter();
+            ApplyAudienceFilter();
+            ApplySettingsToUi(settings);
+
+            var nameById = _allCustomers.ToDictionary(c => c.Id, c => c.FullName);
+            foreach (var n in notifs)
+            {
+                if (n.CustomerId.HasValue && nameById.TryGetValue(n.CustomerId.Value, out var name))
+                {
+                    n.ResolvedCustomerName = name;
+                }
+            }
+            RecentNotifications = new ObservableCollection<LoyaltyNotification>(notifs);
+
+            long? targetId = focusCustomerId ?? SelectedCustomer?.Id;
+            if (targetId.HasValue)
+            {
+                var match = Customers.FirstOrDefault(c => c.Id == targetId.Value);
+                if (match != null) SelectedCustomer = match;
+            }
+            else if (SelectedCustomer == null && Customers.Count > 0)
+            {
+                SelectedCustomer = Customers[0];
+            }
         }
 
         [RelayCommand]
@@ -199,11 +412,85 @@ namespace DoubleShoter.ViewModels
         }
 
         [RelayCommand]
-        public async Task LoadAllAsync()
+        private void SelectSingleCustomerForNotification(LoyaltyCustomer? customer)
+        {
+            var target = customer ?? SelectedCustomer;
+            if (target == null) return;
+
+            SendToAllCustomers = false;
+            _selectedRecipientIds.Clear();
+            _selectedRecipientIds.Add(target.Id);
+            AudienceSearchQuery = string.Empty;
+            ApplyAudienceFilter();
+            SelectedTabIndex = 1; // Switch directly to Notifications tab
+            ToastManager.ShowInfo($"تم تحديد «{target.FullName}» لإرسال إشعار خاص مباشر.", "إشعار مخصص");
+        }
+
+        [RelayCommand]
+        private void SelectAllFilteredAudience()
+        {
+            _suppressRecipientCallback = true;
+            try
+            {
+                foreach (var item in FilteredAudienceCustomers)
+                {
+                    item.IsSelected = true;
+                    _selectedRecipientIds.Add(item.Customer.Id);
+                }
+            }
+            finally
+            {
+                _suppressRecipientCallback = false;
+            }
+            SelectedRecipientsCount = _selectedRecipientIds.Count;
+        }
+
+        [RelayCommand]
+        private void ClearSelectedAudience()
+        {
+            _suppressRecipientCallback = true;
+            try
+            {
+                _selectedRecipientIds.Clear();
+                foreach (var item in FilteredAudienceCustomers)
+                {
+                    item.IsSelected = false;
+                }
+            }
+            finally
+            {
+                _suppressRecipientCallback = false;
+            }
+            SelectedRecipientsCount = 0;
+        }
+
+        [RelayCommand]
+        private void ResetAudienceFilters()
+        {
+            AudienceSearchQuery = string.Empty;
+            AudienceMinSpentText = string.Empty;
+            AudienceMaxSpentText = string.Empty;
+            AudienceMinPointsText = string.Empty;
+            AudienceTierFilter = "All";
+            AudienceRecencyMode = "All";
+            AudienceLastVisitFrom = null;
+            AudienceLastVisitTo = null;
+            AudienceJoinedFrom = null;
+            AudienceJoinedTo = null;
+            AudienceBirthdayThisMonthOnly = false;
+        }
+
+        [RelayCommand]
+        public Task LoadAllAsync() => LoadAllAsync(silent: false, focusCustomerId: null);
+
+        public async Task LoadAllAsync(bool silent, long? focusCustomerId = null)
         {
             if (IsBusy) return;
             IsBusy = true;
-            StatusBanner = "جاري تحميل سجل زبائن ROMA Club وإعدادات الولاء من السحابة...";
+            if (!silent)
+            {
+                StatusBanner = "جاري تحميل سجل زبائن ROMA Club وإعدادات الولاء من السحابة...";
+            }
 
             try
             {
@@ -213,43 +500,14 @@ namespace DoubleShoter.ViewModels
                     return;
                 }
 
-                var (customers, settings, notifs) = await LoyaltyService.Instance.GetCrmSnapshotAsync(50);
-
-                _allCustomers = customers;
-                TotalMembersCount = _allCustomers.Count;
-                TotalVisitsSum = _allCustomers.Sum(c => c.TotalVisits);
-                TotalVipDiscountMembersCount = _allCustomers.Count(c => c.HasAutoDiscount);
-                ApplyCustomerFilter();
-
-                ApplySettingsToUi(settings);
-
-                var nameById = _allCustomers.ToDictionary(c => c.Id, c => c.FullName);
-                foreach (var n in notifs)
-                {
-                    if (n.CustomerId.HasValue && nameById.TryGetValue(n.CustomerId.Value, out var name))
-                    {
-                        n.ResolvedCustomerName = name;
-                    }
-                }
-                RecentNotifications = new ObservableCollection<LoyaltyNotification>(notifs);
-
-                long? targetId = _initialCustomerId ?? SelectedCustomer?.Id;
-                if (targetId.HasValue)
-                {
-                    var match = Customers.FirstOrDefault(c => c.Id == targetId.Value);
-                    if (match != null) SelectedCustomer = match;
-                }
-                else if (SelectedCustomer == null && Customers.Count > 0)
-                {
-                    SelectedCustomer = Customers[0];
-                }
-
-                StatusBanner = $"تم تحميل {TotalMembersCount} عضواً في ROMA Club بنجاح — المزامنة السحابية جاهزة.";
+                var (customers, settings, notifs) = await LoyaltyService.Instance.GetCrmSnapshotAsync(60);
+                ApplySnapshotToUi(customers, settings, notifs, focusCustomerId);
+                StatusBanner = $"تم تحديث {TotalMembersCount} عضواً في ROMA Club بنجاح — المزامنة السحابية جاهزة.";
             }
             catch (Exception ex)
             {
                 StatusBanner = $"تعذر الاتصال بسحابة الزبائن: {ex.Message}";
-                ToastManager.ShowWarning(StatusBanner, "سجل الزبائن");
+                if (!silent) ToastManager.ShowWarning(StatusBanner, "سجل الزبائن");
             }
             finally
             {
@@ -259,20 +517,9 @@ namespace DoubleShoter.ViewModels
 
         private void ApplyCustomerFilter()
         {
-            var q = SearchQuery?.Trim();
-            IEnumerable<LoyaltyCustomer> filtered = _allCustomers;
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                string normPhone = LoyaltyService.NormalizePhone(q);
-                string normCard = LoyaltyService.NormalizeCardCode(q);
-                filtered = filtered.Where(c =>
-                    (!string.IsNullOrEmpty(normCard) && c.CardCode.Equals(normCard, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(normPhone) && c.Phone.Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
-                    c.CardCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    c.Phone.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    ArabicSearchHelper.IsMatch(c.FullName, q));
-            }
+            var filtered = LoyaltyService.FilterCustomersForCampaign(
+                _allCustomers,
+                new LoyaltyAudienceFilter { SearchQuery = SearchQuery });
 
             long? prevId = SelectedCustomer?.Id;
             Customers = new ObservableCollection<LoyaltyCustomer>(filtered);
@@ -282,25 +529,72 @@ namespace DoubleShoter.ViewModels
             }
         }
 
+        private void ApplyAudienceFilter()
+        {
+            double? minSpent = NumberParser.TryParseDouble(AudienceMinSpentText, out var ms) ? ms : null;
+            double? maxSpent = NumberParser.TryParseDouble(AudienceMaxSpentText, out var mx) ? mx : null;
+            int? minPoints = NumberParser.TryParseInt(AudienceMinPointsText, out var mp) ? mp : null;
+
+            var filter = new LoyaltyAudienceFilter
+            {
+                SearchQuery = AudienceSearchQuery,
+                MinSpent = minSpent,
+                MaxSpent = maxSpent,
+                MinPoints = minPoints,
+                Tier = AudienceTierFilter,
+                RecencyMode = AudienceRecencyMode,
+                LastVisitFrom = AudienceLastVisitFrom,
+                LastVisitTo = AudienceLastVisitTo,
+                JoinedFrom = AudienceJoinedFrom,
+                JoinedTo = AudienceJoinedTo,
+                BirthdayThisMonthOnly = AudienceBirthdayThisMonthOnly
+            };
+
+            var matched = LoyaltyService.FilterCustomersForCampaign(_allCustomers, filter);
+            var wrapped = matched
+                .Select(c => new SelectableCustomerItem(c, _selectedRecipientIds.Contains(c.Id), OnRecipientToggled))
+                .ToList();
+
+            FilteredAudienceCustomers = new ObservableCollection<SelectableCustomerItem>(wrapped);
+            SelectedRecipientsCount = _selectedRecipientIds.Count;
+        }
+
+        private void OnRecipientToggled(long customerId, bool isSelected)
+        {
+            if (_suppressRecipientCallback) return;
+            if (isSelected) _selectedRecipientIds.Add(customerId);
+            else _selectedRecipientIds.Remove(customerId);
+            SelectedRecipientsCount = _selectedRecipientIds.Count;
+        }
+
+        private void ApplyCustomerDetailToUi(LoyaltyCustomerDetail detail)
+        {
+            SelectedCustomerRewards = new ObservableCollection<CustomerReward>(detail.Rewards);
+            SelectedCustomerTransactions = new ObservableCollection<LoyaltyTransaction>(detail.Transactions);
+
+            var analytics = LoyaltyService.AnalyzeCustomerProfile(detail.Transactions);
+            CustomerFavoriteItems = new ObservableCollection<CustomerFavoriteItem>(analytics.TopItems);
+            PeakAttendancePeriod = analytics.PeakAttendancePeriod;
+            MostFrequentWeekday = analytics.MostFrequentWeekday;
+            AverageSpendDisplay = $"{analytics.AverageSpendPerVisit:F2} ₪";
+            FirstVisitDisplay = analytics.FirstVisitDisplay;
+            LastScanDisplay = analytics.LastScanDisplay;
+            OnPropertyChanged(nameof(HasFavoriteItems));
+        }
+
         private async Task LoadSelectedCustomerDetailsAsync(long customerId)
         {
+            _detailCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _detailCts = cts;
+
             try
             {
-                var detail = await LoyaltyService.Instance.GetCustomerDetailAsync(customerId);
-                if (detail == null || SelectedCustomer?.Id != customerId) return;
-
-                SelectedCustomerRewards = new ObservableCollection<CustomerReward>(detail.Rewards);
-                SelectedCustomerTransactions = new ObservableCollection<LoyaltyTransaction>(detail.Transactions);
-
-                var analytics = LoyaltyService.AnalyzeCustomerProfile(detail.Transactions);
-                CustomerFavoriteItems = new ObservableCollection<CustomerFavoriteItem>(analytics.TopItems);
-                PeakAttendancePeriod = analytics.PeakAttendancePeriod;
-                MostFrequentWeekday = analytics.MostFrequentWeekday;
-                AverageSpendDisplay = $"{analytics.AverageSpendPerVisit:F2} ₪";
-                FirstVisitDisplay = analytics.FirstVisitDisplay;
-                LastScanDisplay = analytics.LastScanDisplay;
-                OnPropertyChanged(nameof(HasFavoriteItems));
+                var detail = await LoyaltyService.Instance.GetCustomerDetailAsync(customerId, cts.Token);
+                if (cts.IsCancellationRequested || detail == null || SelectedCustomer?.Id != customerId) return;
+                ApplyCustomerDetailToUi(detail);
             }
+            catch (OperationCanceledException) { }
             catch { }
         }
 
@@ -331,7 +625,7 @@ namespace DoubleShoter.ViewModels
             if (parts.Length != 2) return;
 
             string type = parts[0].Trim();
-            if (!double.TryParse(parts[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val))
+            if (!double.TryParse(parts[1], NumberStyles.Any, CultureInfo.InvariantCulture, out double val))
                 val = 0;
 
             EditAutoDiscountType = type;
@@ -363,7 +657,7 @@ namespace DoubleShoter.ViewModels
                     ? $"خصم دائم {EditAutoDiscountValue:0.##}%"
                     : (EditAutoDiscountType == "Fixed" ? $"خصم دائم {EditAutoDiscountValue:0.##} ₪" : "إلغاء الخصم الدائم");
                 ToastManager.ShowSuccess($"تم حفظ ({label}) للزبون {SelectedCustomer.FullName} — سيُطبّق تلقائياً عند كل مسح!", "الخصم الدائم");
-                await LoadAllAsync();
+                await LoadAllAsync(silent: true);
             }
             else
             {
@@ -393,7 +687,7 @@ namespace DoubleShoter.ViewModels
             if (ok)
             {
                 ToastManager.ShowSuccess("تم تحديث بيانات الزبون وخصمه الدائم بنجاح!", "سجل الزبائن");
-                await LoadAllAsync();
+                await LoadAllAsync(silent: true);
             }
             else
             {
@@ -446,7 +740,7 @@ namespace DoubleShoter.ViewModels
                 AdjustStampsDelta = 0;
                 AdjustNotes = string.Empty;
                 ToastManager.ShowSuccess("تم تعديل رصيد الزبون وتسجيل الحركة بنجاح!", "تعديل الرصيد");
-                await LoadAllAsync();
+                await LoadAllAsync(silent: true);
             }
             else
             {
@@ -523,17 +817,25 @@ namespace DoubleShoter.ViewModels
                 return;
             }
 
-            long? targetId = SendToAllCustomers ? null : SelectedCustomer?.Id;
-            if (!SendToAllCustomers && !targetId.HasValue)
+            IReadOnlyList<long>? targetIds = null;
+            if (!SendToAllCustomers)
             {
-                MessageBox.Show("يرجى اختيار زبون محدد من القائمة أو تفعيل خيار (إرسال لجميع الزبائن).", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                if (_selectedRecipientIds.Count == 0)
+                {
+                    MessageBox.Show("يرجى تحديد زبون واحد على الأقل من قائمة الزبائن المفلترة أو تفعيل «إرسال لجميع الزبائن».", "تحديد المستلمين", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                targetIds = _selectedRecipientIds.ToList();
             }
+
+            string finalTitle = LoyaltyService.FormatNotificationTitleWithType(NotifType, NotifTitle, IncludeNotifTypeInTitle);
 
             IsBusy = true;
             try
             {
-                var (ok, _, msg) = await LoyaltyService.Instance.SendNotificationAsync(targetId, NotifTitle, NotifBody, NotifType);
+                var (ok, _, msg) = await LoyaltyService.Instance.SendTargetedNotificationAsync(
+                    targetIds, finalTitle, NotifBody, NotifType);
+
                 if (ok)
                 {
                     NotifTitle = string.Empty;
@@ -555,7 +857,7 @@ namespace DoubleShoter.ViewModels
         private async Task ReloadNotificationsWithNamesAsync()
         {
             var nameById = _allCustomers.ToDictionary(c => c.Id, c => c.FullName);
-            var notifs = await LoyaltyService.Instance.GetRecentNotificationsAsync(50);
+            var notifs = await LoyaltyService.Instance.GetRecentNotificationsAsync(60);
             foreach (var n in notifs)
             {
                 if (n.CustomerId.HasValue && nameById.TryGetValue(n.CustomerId.Value, out var name))
@@ -576,7 +878,7 @@ namespace DoubleShoter.ViewModels
                         ? $"تم إصدار وإرسال {bdayCount} هدية عيد ميلاد للزبائن الذين يصادف عيد ميلادهم اليوم!"
                         : "لا يوجد زبائن يصادف عيد ميلادهم اليوم (أو تم إرسال هداياهم مسبقاً هذا العام).",
                     "هدايا أعياد الميلاد");
-                await LoadAllAsync();
+                await LoadAllAsync(silent: true);
             }
             finally
             {

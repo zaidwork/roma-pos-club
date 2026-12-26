@@ -14,6 +14,8 @@ import {
   countUnreadNotifications,
   formatRelativeTimeAr,
   isRewardAvailable,
+  formatEarnRuleSummaryAr,
+  formatTxTypeAr,
 } from './loyaltyHelpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -161,7 +163,7 @@ test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-de
   assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
 
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.5/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /roma-club-v4\.6/, 'sw.js cache name must be bumped');
   assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
 
   const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
@@ -173,11 +175,32 @@ test('brand icons and transparent notification badge are properly configured for
     assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
   }
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.5/);
+  assert.match(swSrc, /roma-club-v4\.6/);
   assert.match(swSrc, /\/badge\.png/);
 
   const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
   const srcs = manifestSrc.icons.map((i) => i.src);
   assert.ok(srcs.includes('/icon-192.png'), 'manifest.json must reference /icon-192.png');
   assert.ok(srcs.includes('/icon.png'), 'manifest.json must reference /icon.png');
+});
+
+test('formatEarnRuleSummaryAr, formatTxTypeAr, and Apple burgundy-beige theme are properly configured', () => {
+  const ptsRule = formatEarnRuleSummaryAr({ mode: 'Points', currency_unit: 1, points_per_currency: 1, points_target: 100 });
+  assert.match(ptsRule, /كل 1 ₪/);
+  assert.match(ptsRule, /1 نقطة/);
+
+  const stampsRule = formatEarnRuleSummaryAr({ mode: 'Stamps', stamp_min_order: 15, stamps_target: 7 });
+  assert.match(stampsRule, /15/);
+  assert.match(stampsRule, /7/);
+
+  assert.equal(formatTxTypeAr('PointsRedeemed'), 'استبدال نقاط بمجاني');
+  assert.equal(formatTxTypeAr('OrderEarn'), 'زيارة ومشتريات');
+
+  const css = fs.readFileSync(path.join(pwaRoot, 'src', 'index.css'), 'utf8');
+  assert.match(css, /#FAF6F0/i, 'index.css must use warm Apple cream/beige #FAF6F0 background');
+  assert.doesNotMatch(css, /background-color:\s*#140308/i, 'index.css must replace dark #140308 background');
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /formatEarnRuleSummaryAr/, 'App.jsx must display live earn rule summary');
+  assert.match(appSrc, /كيف تعمل بطاقة ROMA Club/, 'App.jsx must include practical 3-step guide');
 });

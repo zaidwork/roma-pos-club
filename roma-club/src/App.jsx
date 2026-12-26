@@ -16,6 +16,8 @@ import {
   WifiOff,
   Megaphone,
   Cake,
+  ChevronLeft,
+  Info,
 } from 'lucide-react';
 import AuthScreen from './components/AuthScreen';
 import BarcodeCard from './components/BarcodeCard';
@@ -32,8 +34,10 @@ import {
   computeProgress,
   countUnreadNotifications,
   filterNotificationsSinceJoin,
+  formatEarnRuleSummaryAr,
   formatRelativeTimeAr,
   formatRewardBadge,
+  formatTxTypeAr,
   isRewardAvailable,
 } from './lib/loyaltyHelpers';
 
@@ -62,15 +66,19 @@ function writeCachedPortal(data) {
 function getNotifBadgeMeta(type) {
   switch (type) {
     case 'Reward':
-      return { label: 'هدية', icon: Gift, tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35' };
+      return { label: 'هدية', icon: Gift, tone: 'text-[#1D5E3A] bg-[#EAF7EF] border-[#B9E4CA]' };
     case 'Birthday':
-      return { label: 'عيد ميلاد', icon: Cake, tone: 'text-pink-300 bg-pink-500/15 border-pink-400/35' };
+      return { label: 'عيد ميلاد', icon: Cake, tone: 'text-[#8B1E4B] bg-[#FCEEF4] border-[#F0C8DA]' };
     case 'Points':
-      return { label: 'نقاطك', icon: Sparkles, tone: 'text-amber-300 bg-amber-500/15 border-amber-400/35' };
+      return { label: 'نقاطك', icon: Sparkles, tone: 'text-[#7A4B00] bg-[#FFF4DC] border-[#F0D39A]' };
+    case 'Promos':
+      return { label: 'عروضات روما', icon: Sparkles, tone: 'text-[#5C1422] bg-[#F7E8EC] border-[#E4C2CB]' };
     case 'Offer':
-      return { label: 'عرض روما', icon: Megaphone, tone: 'text-[#E6C49F] bg-[#E6C49F]/15 border-[#E6C49F]/35' };
+      return { label: 'عرض خاص', icon: Megaphone, tone: 'text-[#6E182B] bg-[#F8E9ED] border-[#E6C0CB]' };
+    case 'Reminder':
+      return { label: 'تذكير زيارة', icon: Bell, tone: 'text-[#5A423A] bg-[#F5EFE6] border-[#E1D4C5]' };
     default:
-      return { label: 'إشعار', icon: Bell, tone: 'text-[#E6C49F] bg-[#E6C49F]/10 border-[#E6C49F]/25' };
+      return { label: 'إعلان عام', icon: Bell, tone: 'text-[#4B3A35] bg-[#F4EFE8] border-[#E2D8CB]' };
   }
 }
 
@@ -129,7 +137,6 @@ export default function App() {
       setIsOffline(false);
     } catch (err) {
       if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return;
-      // Keep last cached portal state so barcode works 100% offline in the cafe!
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setIsOffline(true);
       }
@@ -142,7 +149,6 @@ export default function App() {
     }
   }, []);
 
-  // Online / offline network badge listeners
   useEffect(() => {
     const onOnline = () => {
       setIsOffline(false);
@@ -157,17 +163,12 @@ export default function App() {
     };
   }, [token, loadPortal]);
 
-  // Initial silent hydration when logged in
   useEffect(() => {
     if (token) {
       loadPortal(token, { silent: Boolean(readCachedPortal()), force: true });
     }
   }, [token, loadPortal]);
 
-  // Smart Free-Tier Refresh Engine:
-  // 1) Instant refresh when a Web Push notification arrives (e.g., right after laser scan!)
-  // 2) Instant refresh when returning to foreground (with 15s cooldown to avoid spam)
-  // 3) Light 60s heartbeat ONLY while the app tab is visible (0 requests when locked/minimized!)
   useEffect(() => {
     if (!token) return;
 
@@ -284,12 +285,21 @@ export default function App() {
     [portal]
   );
 
+  const earnRuleText = useMemo(
+    () => formatEarnRuleSummaryAr(portal?.settings),
+    [portal?.settings]
+  );
+
   const availableRewards = useMemo(
     () => (portal?.rewards || []).filter((r) => isRewardAvailable(r)),
     [portal]
   );
 
-  // Strictly enforce join-date filtering (defense-in-depth alongside Supabase SQL)
+  const pastRewards = useMemo(
+    () => (portal?.rewards || []).filter((r) => !isRewardAvailable(r)),
+    [portal]
+  );
+
   const visibleNotifications = useMemo(
     () => filterNotificationsSinceJoin(portal?.notifications, portal?.customer?.created_at),
     [portal]
@@ -318,13 +328,18 @@ export default function App() {
     }
   }, [unreadCount, token]);
 
+  const firstName = useMemo(() => {
+    const raw = (portal?.customer?.full_name || '').trim();
+    return raw ? raw.split(/\s+/)[0] : '';
+  }, [portal?.customer?.full_name]);
+
   if (!token) {
     return <AuthScreen onAuthenticated={handleAuthenticated} />;
   }
 
   if (loading && !portal) {
     return (
-      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#E6C49F] gap-3">
+      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#5C1422] gap-3">
         <Coffee className="w-10 h-10 animate-bounce" />
         <p className="text-sm font-extrabold">جاري تحميل بطاقة ROMA Club...</p>
       </div>
@@ -333,24 +348,24 @@ export default function App() {
 
   if (!loading && !portal) {
     return (
-      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#FAF5EE] px-6 text-center gap-4">
-        <Coffee className="w-12 h-12 text-[#E6C49F]" />
+      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#2B1017] px-6 text-center gap-4">
+        <Coffee className="w-12 h-12 text-[#6E182B]" />
         <h2 className="text-lg font-black">تعذر تحميل بيانات البطاقة حالياً</h2>
-        <p className="text-xs text-[#E6C49F]/80 max-w-xs leading-relaxed">
+        <p className="text-xs text-[#6E544E] max-w-xs leading-relaxed">
           تحقق من اتصالك بالإنترنت وأعد المحاولة لعرض باركود بطاقتك ورصيد نقاطك.
         </p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => loadPortal(token, { silent: false, force: true })}
-            className="px-5 py-2.5 rounded-xl bg-[#E6C49F] text-[#270811] text-sm font-black active:scale-95 transition-transform"
+            className="px-5 py-2.5 rounded-full bg-[#6E182B] text-white text-sm font-bold active:scale-95 transition-transform shadow-sm"
           >
             إعادة المحاولة
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="px-4 py-2.5 rounded-xl bg-[#35111B] border border-[#E6C49F]/30 text-[#E6C49F] text-sm font-bold active:scale-95 transition-transform"
+            className="px-4 py-2.5 rounded-full bg-white border border-[#6E182B]/20 text-[#5C1422] text-sm font-bold active:scale-95 transition-transform"
           >
             تسجيل الخروج
           </button>
@@ -360,38 +375,38 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] roma-bg-shell text-[#FAF5EE] pb-24">
-      {/* Top Glass Header (Safe-Area Aware) */}
-      <header className="sticky top-0 z-30 roma-glass border-b border-[#E6C49F]/15 px-3.5 pt-[max(10px,env(safe-area-inset-top))] pb-2.5">
+    <div className="min-h-[100dvh] roma-bg-shell text-[#2B1017] pb-28">
+      {/* Frosted Light Ivory Apple Header */}
+      <header className="sticky top-0 z-30 roma-glass border-b border-[#5C1422]/10 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
         <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <img src="/icon.png" alt="ROMA" className="w-8 h-8 rounded-xl border border-[#E6C49F]/30 shrink-0" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/icon.png" alt="ROMA" className="w-9 h-9 rounded-xl shadow-sm border border-[#5C1422]/15 shrink-0" />
             <div className="min-w-0">
-              <h1 className="text-sm font-black text-white leading-none truncate">ROMA Club</h1>
-              <p className="text-[10px] text-[#E6C49F]/80 font-bold mt-0.5 truncate">مقهى روما</p>
+              <h1 className="text-sm font-black text-[#4C152A] leading-tight truncate">
+                {firstName ? `أهلاً، ${firstName}` : 'ROMA Club'}
+              </h1>
+              <p className="text-[10.5px] text-[#7A5C54] font-bold truncate">بطاقتك في مقهى روما</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Always-Accessible Push Bell Status Pill */}
             <button
               type="button"
               onClick={jumpToPushSetup}
-              className={`relative px-2.5 py-2 rounded-xl border text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition-transform ${
+              className={`relative px-2.5 py-2 rounded-full border text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-transform ${
                 pushSubscribed
-                  ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
-                  : 'bg-[#35111B] border-[#E6C49F]/45 text-[#E6C49F]'
+                  ? 'bg-[#ECF8F1] border-[#B9E4CA] text-[#1D5E3A]'
+                  : 'bg-white border-[#6E182B]/15 text-[#5C1422] shadow-sm'
               }`}
               title={pushSubscribed ? 'الإشعارات مفعّلة' : 'اضغط لتفعيل الإشعارات'}
             >
               {pushSubscribed ? (
-                <Bell className="w-3.5 h-3.5 text-emerald-400" />
+                <Bell className="w-3.5 h-3.5" />
               ) : (
                 <>
-                  <BellRing className="w-3.5 h-3.5 text-[#E6C49F]" />
-                  <span className="hidden xs:inline">فعّل التنبيه</span>
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400" />
+                  <BellRing className="w-3.5 h-3.5" />
+                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#C98A2C] animate-ping" />
+                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#C98A2C]" />
                 </>
               )}
             </button>
@@ -399,17 +414,17 @@ export default function App() {
             <button
               type="button"
               onClick={handleShareCardLink}
-              className="p-2 rounded-xl bg-[#270811] border border-[#E6C49F]/20 text-[#E6C49F] active:scale-95 transition-transform"
+              className="p-2 rounded-full bg-white border border-[#5C1422]/12 text-[#5C1422] shadow-sm active:scale-95 transition-transform"
               title="مشاركة رابط ROMA Club"
               aria-label="مشاركة الرابط"
             >
-              {toastMsg ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
+              {toastMsg ? <Check className="w-4 h-4 text-emerald-700" /> : <Share2 className="w-4 h-4" />}
             </button>
 
             <button
               type="button"
               onClick={() => loadPortal(token, { silent: true, force: true })}
-              className="p-2 rounded-xl bg-[#270811] border border-[#E6C49F]/20 text-[#E6C49F] active:scale-95 transition-transform"
+              className="p-2 rounded-full bg-white border border-[#5C1422]/12 text-[#5C1422] shadow-sm active:scale-95 transition-transform"
               title="تحديث الرصيد"
               aria-label="تحديث الرصيد"
             >
@@ -419,7 +434,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="p-2 rounded-xl bg-red-950/50 border border-red-800/40 text-red-200 active:scale-95 transition-transform"
+              className="p-2 rounded-full bg-[#FDEEEF] border border-[#F2C3C8] text-[#9A1B29] active:scale-95 transition-transform"
               title="تسجيل الخروج"
               aria-label="تسجيل الخروج"
             >
@@ -431,16 +446,16 @@ export default function App() {
 
       {/* Inline Feedback Toast */}
       {toastMsg && (
-        <div className="fixed top-16 inset-x-4 z-40 max-w-sm mx-auto rounded-2xl bg-emerald-950/95 border border-emerald-400/45 text-emerald-100 text-xs font-extrabold px-4 py-2.5 text-center shadow-xl">
+        <div className="fixed top-20 inset-x-4 z-40 max-w-sm mx-auto rounded-full bg-[#4C152A] text-white text-xs font-bold px-5 py-2.5 text-center shadow-xl">
           {toastMsg}
         </div>
       )}
 
       {/* Main Content */}
-      <main className="max-w-lg mx-auto px-3.5 pt-3.5 space-y-3.5">
+      <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         {isOffline && (
-          <div className="rounded-2xl bg-amber-950/55 border border-amber-500/40 px-3.5 py-2.5 flex items-center gap-2 text-[11px] text-amber-200 font-bold">
-            <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="rounded-2xl bg-[#FFF6E5] border border-[#F0D39A] px-3.5 py-2.5 flex items-center gap-2 text-[11.5px] text-[#7A4B00] font-bold">
+            <WifiOff className="w-4 h-4 shrink-0" />
             <span>لا يوجد اتصال بالإنترنت — بطاقتك محفوظة وتعمل للمسح لدى الكاشير بشكل طبيعي!</span>
           </div>
         )}
@@ -449,33 +464,58 @@ export default function App() {
           <>
             <BarcodeCard customer={portal?.customer} />
 
-            {/* Live Progress Based on Admin Rules */}
-            <section className="rounded-3xl bg-[#230710]/95 border border-[#E6C49F]/20 p-4 space-y-3.5 shadow-md">
+            {/* 3-Tile Apple Bento Summary Grid */}
+            <section className="grid grid-cols-3 gap-2.5">
+              <div className="roma-apple-surface rounded-2xl p-3 text-center">
+                <p className="text-[10.5px] font-bold text-[#7A5E57]">نقاطك الحالية</p>
+                <p className="text-2xl font-black text-[#5C1422] leading-tight mt-0.5">{progress.points}</p>
+                <p className="text-[10px] font-semibold text-[#9A7E75]">نقطة</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('rewards')}
+                className="roma-apple-surface rounded-2xl p-3 text-center active:scale-[0.98] transition-transform"
+              >
+                <p className="text-[10.5px] font-bold text-[#7A5E57]">هدايا متاحة</p>
+                <p className={`text-2xl font-black leading-tight mt-0.5 ${availableRewards.length > 0 ? 'text-[#1D6B42]' : 'text-[#5C1422]'}`}>
+                  {availableRewards.length}
+                </p>
+                <p className="text-[10px] font-semibold text-[#9A7E75]">جاهزة الآن</p>
+              </button>
+              <div className="roma-apple-surface rounded-2xl p-3 text-center">
+                <p className="text-[10.5px] font-bold text-[#7A5E57]">زياراتك</p>
+                <p className="text-2xl font-black text-[#5C1422] leading-tight mt-0.5">{portal?.customer?.total_visits || 0}</p>
+                <p className="text-[10px] font-semibold text-[#9A7E75]">زيارة</p>
+              </div>
+            </section>
+
+            {/* Detailed Progress & Live Earn Rule Card */}
+            <section className="roma-apple-surface rounded-3xl p-4 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-black text-white flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#E6C49F]" />
+                <h3 className="text-sm font-black text-[#2B1017] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#6E182B]" />
                   <span>تقدمك نحو المكافأة القادمة</span>
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#E6C49F]/10 border border-[#E6C49F]/20 text-[#E6C49F]">
-                  الزيارات: {portal?.customer?.total_visits || 0}
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F6EFE6] text-[#5C1422]">
+                  {progress.showPoints ? `${progress.pointsPercent}%` : `${progress.stampsPercent}%`}
                 </span>
               </div>
 
               {progress.showPoints && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-extrabold">
-                    <span className="text-[#E6C49F]">⭐ رصيد النقاط</span>
-                    <span className="text-white">
+                    <span className="text-[#5C1422]">رصيد النقاط</span>
+                    <span className="text-[#2B1017]">
                       {progress.points} / {progress.pointsTarget} نقطة
                     </span>
                   </div>
-                  <div className="w-full h-3 rounded-full bg-[#130307] overflow-hidden border border-[#E6C49F]/15">
+                  <div className="w-full h-3 rounded-full bg-[#EFE6DC] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-[#E6C49F] to-[#C8844E] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-[#6E182B] to-[#B05A4A] transition-all duration-500"
                       style={{ width: `${progress.pointsPercent}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-[#E6C49F]/80 font-semibold leading-relaxed">
+                  <p className="text-[11.5px] text-[#6E544E] font-semibold leading-relaxed">
                     {progress.pointsRemaining > 0
                       ? `متبقي ${progress.pointsRemaining} نقطة للحصول على: ${portal?.settings?.auto_reward_title || 'مكافأة روما'}`
                       : 'مبروك! أكملت هدف النقاط 🎉'}
@@ -486,8 +526,8 @@ export default function App() {
               {progress.showStamps && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-extrabold">
-                    <span className="text-emerald-300">☕ أختام الزيارات</span>
-                    <span className="text-white">
+                    <span className="text-[#1D6B42]">أختام الزيارات</span>
+                    <span className="text-[#2B1017]">
                       {progress.stamps} / {progress.stampsTarget} أختام
                     </span>
                   </div>
@@ -499,8 +539,8 @@ export default function App() {
                           key={idx}
                           className={`h-9 rounded-xl flex items-center justify-center border transition-all ${
                             filled
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                              : 'bg-[#130307] border-[#E6C49F]/15 text-[#E6C49F]/25'
+                              ? 'bg-[#6E182B] border-[#6E182B] text-[#F3D9B1] shadow-sm'
+                              : 'bg-[#F6EFE6] border-[#E8DDD0] text-[#BCA89D]'
                           }`}
                         >
                           <Coffee className="w-4 h-4" />
@@ -510,26 +550,35 @@ export default function App() {
                   </div>
                 </div>
               )}
+
+              {/* Live Admin Earn-Rule Pill */}
+              <div className="roma-beige-inset rounded-2xl px-3.5 py-2.5 flex items-start gap-2">
+                <Info className="w-4 h-4 text-[#6E182B] shrink-0 mt-0.5" />
+                <p className="text-[11px] text-[#5C3F38] font-semibold leading-relaxed">{earnRuleText}</p>
+              </div>
             </section>
 
             {/* Quick Available Rewards Preview */}
             {availableRewards.length > 0 && (
               <section
                 onClick={() => setActiveTab('rewards')}
-                className="rounded-3xl bg-gradient-to-l from-emerald-950/75 to-[#230710] border border-emerald-400/45 p-4 cursor-pointer active:scale-[0.99] transition-transform shadow-md"
+                className="rounded-3xl bg-[#ECF8F1] border border-[#B9E4CA] p-4 cursor-pointer active:scale-[0.99] transition-transform shadow-sm"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
-                    <Gift className="w-5 h-5 text-emerald-300" />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#1D6B42] text-white flex items-center justify-center shrink-0">
+                      <Gift className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-[#175133]">
+                        لديك {availableRewards.length} هدية جاهزة الآن!
+                      </p>
+                      <p className="text-[11px] text-[#286B47] font-semibold mt-0.5 truncate">
+                        {availableRewards[0].title} — أبرز الكرت للكاشير
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-black text-emerald-200">
-                      لديك {availableRewards.length} هدية جاهزة للاستخدام الآن! 🎉
-                    </p>
-                    <p className="text-[11px] text-emerald-100/80 font-semibold mt-0.5 truncate">
-                      {availableRewards[0].title} — أبرز الكرت للكاشير لاستبدالها
-                    </p>
-                  </div>
+                  <ChevronLeft className="w-5 h-5 text-[#1D6B42] shrink-0" />
                 </div>
               </section>
             )}
@@ -540,74 +589,118 @@ export default function App() {
               initialSubscribed={pushSubscribed}
               onSubscribedChange={setPushSubscribed}
             />
+
+            {/* Practical 3-Step Guide */}
+            <section className="roma-apple-surface rounded-3xl p-4 space-y-3">
+              <h3 className="text-sm font-black text-[#2B1017]">كيف تعمل بطاقة ROMA Club؟</h3>
+              <div className="space-y-2.5">
+                <div className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
+                    <strong className="text-[#2B1017]">أبرز الباركود للكاشير:</strong> افتح بطاقتك عند الطلب أو الدفع ليمسحها الكاشير بالليزر خلال ثانية.
+                  </p>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
+                    <strong className="text-[#2B1017]">اجمع نقاطك تلقائياً:</strong> تُضاف نقاطك وأختامك فور إغلاق الفاتورة ويصلك إشعار مباشر على هاتفك.
+                  </p>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#6E182B] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                  <p className="text-xs text-[#4F3630] font-semibold leading-relaxed">
+                    <strong className="text-[#2B1017]">استبدلها مجاناً:</strong> استخدم هداياك أو استبدل نقاطك مباشرة بأصناف مجانية من منيو مقهى روما!
+                  </p>
+                </div>
+              </div>
+            </section>
           </>
         )}
 
         {activeTab === 'rewards' && (
-          <section className="space-y-3">
-            <h2 className="text-base font-black text-white flex items-center gap-2 px-1">
-              <Gift className="w-5 h-5 text-[#E6C49F]" />
-              <span>هداياي وكوبوناتي ({availableRewards.length} متاحة)</span>
+          <section className="space-y-4">
+            <h2 className="text-base font-black text-[#2B1017] flex items-center gap-2 px-1">
+              <Gift className="w-5 h-5 text-[#6E182B]" />
+              <span>هداياي وكوبوناتي</span>
             </h2>
 
-            {(portal?.rewards || []).length === 0 ? (
-              <div className="rounded-3xl bg-[#230710] border border-[#E6C49F]/15 p-8 text-center">
-                <Gift className="w-10 h-10 text-[#E6C49F]/40 mx-auto mb-2" />
-                <p className="text-sm font-bold text-[#E6C49F]">لا توجد هدايا مضافة حالياً</p>
-                <p className="text-xs text-[#E6C49F]/65 mt-1 leading-relaxed">
-                  امسح كرتك في كل زيارة لتجمع النقاط وتفتح هداياك تلقائياً!
-                </p>
-              </div>
-            ) : (
-              (portal?.rewards || []).map((reward) => {
-                const isAvail = isRewardAvailable(reward);
-                return (
-                  <div
-                    key={reward.id}
-                    className={`rounded-2xl p-4 border ${
-                      isAvail
-                        ? 'bg-[#260912] border-emerald-400/45 shadow-md'
-                        : 'bg-[#1D060D] border-[#E6C49F]/10 opacity-65'
-                    }`}
-                  >
+            {/* Ready Now */}
+            <div className="space-y-2.5">
+              <p className="text-xs font-extrabold text-[#1D6B42] px-1">
+                جاهزة للاستخدام الآن ({availableRewards.length})
+              </p>
+
+              {availableRewards.length === 0 ? (
+                <div className="roma-apple-surface rounded-3xl p-7 text-center">
+                  <Gift className="w-10 h-10 text-[#C7B3A8] mx-auto mb-2" />
+                  <p className="text-sm font-bold text-[#4C152A]">لا توجد هدايا جاهزة حالياً</p>
+                  <p className="text-xs text-[#7A5E57] mt-1 leading-relaxed">
+                    استمر بمسح كرتك في كل زيارة لتفتح هداياك تلقائياً!
+                  </p>
+                </div>
+              ) : (
+                availableRewards.map((reward) => (
+                  <div key={reward.id} className="roma-apple-surface rounded-2xl p-4 border border-[#B9E4CA]">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-black text-white">{reward.title}</p>
-                        <p className="text-xs font-bold text-[#E6C49F] mt-1">
+                        <p className="text-sm font-black text-[#2B1017]">{reward.title}</p>
+                        <p className="text-xs font-bold text-[#6E182B] mt-1">
                           {formatRewardBadge(reward)}
                         </p>
+                        {reward.expires_at && (
+                          <p className="text-[10.5px] text-[#7A5E57] font-semibold mt-1">
+                            صالحة حتى: {new Date(reward.expires_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          </p>
+                        )}
                       </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
-                          isAvail
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                            : 'bg-neutral-800 text-neutral-300'
-                        }`}
-                      >
-                        {isAvail ? 'متاحة الآن' : reward.status === 'Redeemed' ? 'تم الاستخدام' : 'منتهية'}
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#ECF8F1] text-[#1D6B42] border border-[#B9E4CA] shrink-0">
+                        متاحة الآن
                       </span>
                     </div>
-                    {isAvail && (
-                      <p className="text-[11px] text-emerald-200/85 font-semibold mt-2 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        أبرز الباركود للكاشير لتطبيق هذه الهدية فوراً على فاتورتك
-                      </p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('card')}
+                      className="mt-3 w-full py-2.5 rounded-xl bg-[#6E182B] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>اعرض الباركود لاستخدام الهدية</span>
+                    </button>
                   </div>
-                );
-              })
+                ))
+              )}
+            </div>
+
+            {/* Past / Used / Expired */}
+            {pastRewards.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-extrabold text-[#7A5E57] px-1">
+                  الهدايا السابقة ({pastRewards.length})
+                </p>
+                {pastRewards.map((reward) => (
+                  <div key={reward.id} className="roma-beige-inset rounded-2xl p-3.5 opacity-80">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-[#4B3530]">{reward.title}</p>
+                        <p className="text-xs text-[#7A5E57] mt-0.5">{formatRewardBadge(reward)}</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#E8DFD4] text-[#5C4440] shrink-0">
+                        {reward.status === 'Redeemed' ? 'تم الاستخدام' : 'منتهية'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         )}
 
         {activeTab === 'notifs' && (
           <section className="space-y-3">
-            <h2 className="text-base font-black text-white flex items-center gap-2 px-1">
-              <Bell className="w-5 h-5 text-[#E6C49F]" />
+            <h2 className="text-base font-black text-[#2B1017] flex items-center gap-2 px-1">
+              <Bell className="w-5 h-5 text-[#6E182B]" />
               <span>العروض والإشعارات</span>
             </h2>
 
-            {/* Always show Push Activation Card here too if not yet enabled! */}
             <PushBanner
               compact
               token={token}
@@ -617,10 +710,10 @@ export default function App() {
             />
 
             {visibleNotifications.length === 0 ? (
-              <div className="rounded-3xl bg-[#230710] border border-[#E6C49F]/15 p-8 text-center">
-                <Bell className="w-10 h-10 text-[#E6C49F]/40 mx-auto mb-2" />
-                <p className="text-sm font-bold text-[#E6C49F]">لا توجد إشعارات جديدة بعد</p>
-                <p className="text-xs text-[#E6C49F]/65 mt-1">
+              <div className="roma-apple-surface rounded-3xl p-8 text-center">
+                <Bell className="w-10 h-10 text-[#C7B3A8] mx-auto mb-2" />
+                <p className="text-sm font-bold text-[#4C152A]">لا توجد إشعارات جديدة بعد</p>
+                <p className="text-xs text-[#7A5E57] mt-1">
                   ستظهر هنا جميع العروض والهدايا والتحديثات الخاصة بك منذ لحظة تسجيلك.
                 </p>
               </div>
@@ -629,21 +722,19 @@ export default function App() {
                 const meta = getNotifBadgeMeta(n.notif_type);
                 const IconComp = meta.icon;
                 return (
-                  <div key={n.id} className="rounded-2xl bg-[#240710] border border-[#E6C49F]/20 p-4 space-y-2">
+                  <div key={n.id} className="roma-apple-surface rounded-2xl p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border flex items-center gap-1 shrink-0 ${meta.tone}`}>
-                          <IconComp className="w-3 h-3" />
-                          {meta.label}
-                        </span>
-                        <p className="text-sm font-black text-white truncate">{n.title}</p>
-                      </div>
-                      <span className="text-[10px] text-[#E6C49F]/70 font-semibold shrink-0 flex items-center gap-1">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold border inline-flex items-center gap-1 shrink-0 ${meta.tone}`}>
+                        <IconComp className="w-3 h-3" />
+                        {meta.label}
+                      </span>
+                      <span className="text-[10.5px] text-[#8E7068] font-semibold shrink-0 flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {formatRelativeTimeAr(n.created_at)}
                       </span>
                     </div>
-                    <p className="text-xs text-[#FAF5EE]/85 font-semibold leading-relaxed">{n.body}</p>
+                    <p className="text-sm font-black text-[#2B1017] leading-snug">{n.title}</p>
+                    <p className="text-xs text-[#5A4039] font-semibold leading-relaxed">{n.body}</p>
                   </div>
                 );
               })
@@ -653,38 +744,58 @@ export default function App() {
 
         {activeTab === 'history' && (
           <section className="space-y-3">
-            <h2 className="text-base font-black text-white flex items-center gap-2 px-1">
-              <History className="w-5 h-5 text-[#E6C49F]" />
+            <h2 className="text-base font-black text-[#2B1017] flex items-center gap-2 px-1">
+              <History className="w-5 h-5 text-[#6E182B]" />
               <span>سجل زياراتي ونقاطي</span>
             </h2>
 
             {(portal?.transactions || []).length === 0 ? (
-              <div className="rounded-3xl bg-[#230710] border border-[#E6C49F]/15 p-8 text-center">
-                <History className="w-10 h-10 text-[#E6C49F]/40 mx-auto mb-2" />
-                <p className="text-sm font-bold text-[#E6C49F]">لم تُسجل زيارات بعد</p>
-                <p className="text-xs text-[#E6C49F]/65 mt-1">
-                  امسح بطاقتك عند الكاشير لتظهر زياراتك ونقاطك هنا فوراً.
+              <div className="roma-apple-surface rounded-3xl p-8 text-center">
+                <History className="w-10 h-10 text-[#C7B3A8] mx-auto mb-2" />
+                <p className="text-sm font-bold text-[#4C152A]">لم تُسجل زيارات بعد</p>
+                <p className="text-xs text-[#7A5E57] mt-1">
+                  امسح بطاقتك عند الكاشير لتظهر زياراتك وتفاصيل طلباتك هنا فوراً.
                 </p>
               </div>
             ) : (
               (portal?.transactions || []).map((tx) => (
-                <div key={tx.id} className="rounded-2xl bg-[#240710] border border-[#E6C49F]/15 p-3.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-white truncate">{tx.notes || tx.tx_type}</p>
-                    <p className="text-[10px] text-[#E6C49F]/65 font-semibold mt-0.5">
-                      {formatRelativeTimeAr(tx.created_at)}
-                    </p>
+                <div key={tx.id} className="roma-apple-surface rounded-2xl p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F6EFE6] text-[#5C1422] mb-1">
+                        {formatTxTypeAr(tx.tx_type)}
+                      </span>
+                      <p className="text-xs font-extrabold text-[#2B1017] leading-snug">
+                        {tx.notes || formatTxTypeAr(tx.tx_type)}
+                      </p>
+                    </div>
+                    <div className="text-left shrink-0 space-y-0.5">
+                      {tx.points_delta !== 0 && (
+                        <p className={`text-xs font-black px-2 py-0.5 rounded-full inline-block ${tx.points_delta > 0 ? 'bg-[#ECF8F1] text-[#1D6B42]' : 'bg-[#F8E9ED] text-[#6E182B]'}`}>
+                          {tx.points_delta > 0 ? `+${tx.points_delta}` : tx.points_delta} نقطة
+                        </p>
+                      )}
+                      {tx.stamps_delta !== 0 && (
+                        <p className={`text-xs font-black px-2 py-0.5 rounded-full inline-block ${tx.stamps_delta > 0 ? 'bg-[#ECF8F1] text-[#1D6B42]' : 'bg-[#F8E9ED] text-[#6E182B]'}`}>
+                          {tx.stamps_delta > 0 ? `+${tx.stamps_delta}` : tx.stamps_delta} ختم
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-left shrink-0">
-                    {tx.points_delta !== 0 && (
-                      <p className={`text-xs font-black ${tx.points_delta > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
-                        {tx.points_delta > 0 ? `+${tx.points_delta}` : tx.points_delta} نقطة
-                      </p>
-                    )}
-                    {tx.stamps_delta !== 0 && (
-                      <p className={`text-xs font-black ${tx.stamps_delta > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
-                        {tx.stamps_delta > 0 ? `+${tx.stamps_delta}` : tx.stamps_delta} ختم
-                      </p>
+
+                  {tx.items_summary && (
+                    <p className="roma-beige-inset rounded-xl px-2.5 py-1.5 text-[11px] text-[#5A4039] font-semibold leading-relaxed">
+                      {tx.items_summary}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-between text-[10.5px] text-[#8E7068] font-semibold pt-0.5">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {formatRelativeTimeAr(tx.scanned_at || tx.created_at)}
+                    </span>
+                    {Number(tx.order_total) > 0 && (
+                      <span className="font-bold text-[#4C152A]">قيمة الفاتورة: {Number(tx.order_total).toFixed(2)} ₪</span>
                     )}
                   </div>
                 </div>
@@ -694,31 +805,31 @@ export default function App() {
         )}
       </main>
 
-      {/* Bottom Glass Navigation Bar (Safe-Area Aware) */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 roma-glass border-t border-[#E6C49F]/20 px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
+      {/* Frosted Ivory Apple Bottom Tab Bar */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 roma-glass border-t border-[#5C1422]/10 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
         <div className="max-w-lg mx-auto grid grid-cols-4 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('card')}
             className={`py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-extrabold transition-all ${
-              activeTab === 'card' ? 'bg-[#E6C49F]/15 text-[#E6C49F]' : 'text-[#FAF5EE]/60'
+              activeTab === 'card' ? 'bg-[#6E182B] text-white shadow-sm' : 'text-[#7A5E57]'
             }`}
           >
             <CreditCard className="w-5 h-5" />
-            <span>كرتي</span>
+            <span>بطاقتي</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('rewards')}
             className={`py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-extrabold relative transition-all ${
-              activeTab === 'rewards' ? 'bg-[#E6C49F]/15 text-[#E6C49F]' : 'text-[#FAF5EE]/60'
+              activeTab === 'rewards' ? 'bg-[#6E182B] text-white shadow-sm' : 'text-[#7A5E57]'
             }`}
           >
             <Gift className="w-5 h-5" />
-            <span>الهدايا</span>
+            <span>هداياي</span>
             {availableRewards.length > 0 && (
-              <span className="absolute top-1 left-3.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-[#120408] text-[10px] font-black flex items-center justify-center">
+              <span className="absolute top-1.5 right-[26%] min-w-[16px] h-4 px-1 rounded-full bg-[#1D6B42] text-white text-[9.5px] font-black flex items-center justify-center shadow">
                 {availableRewards.length}
               </span>
             )}
@@ -728,13 +839,13 @@ export default function App() {
             type="button"
             onClick={openNotificationsTab}
             className={`py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-extrabold relative transition-all ${
-              activeTab === 'notifs' ? 'bg-[#E6C49F]/15 text-[#E6C49F]' : 'text-[#FAF5EE]/60'
+              activeTab === 'notifs' ? 'bg-[#6E182B] text-white shadow-sm' : 'text-[#7A5E57]'
             }`}
           >
             <Bell className="w-5 h-5" />
-            <span>العروض</span>
+            <span>إشعاراتي</span>
             {unreadCount > 0 && (
-              <span className="absolute top-1 left-3.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
+              <span className="absolute top-1.5 right-[24%] min-w-[16px] h-4 px-1 rounded-full bg-[#C98A2C] text-white text-[9.5px] font-black flex items-center justify-center shadow">
                 {unreadCount}
               </span>
             )}
@@ -744,11 +855,11 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('history')}
             className={`py-2 rounded-2xl flex flex-col items-center gap-1 text-[11px] font-extrabold transition-all ${
-              activeTab === 'history' ? 'bg-[#E6C49F]/15 text-[#E6C49F]' : 'text-[#FAF5EE]/60'
+              activeTab === 'history' ? 'bg-[#6E182B] text-white shadow-sm' : 'text-[#7A5E57]'
             }`}
           >
             <History className="w-5 h-5" />
-            <span>السجل</span>
+            <span>زياراتي</span>
           </button>
         </div>
       </nav>

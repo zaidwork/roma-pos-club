@@ -38,7 +38,7 @@ export default function AuthScreen({ onAuthenticated }) {
   const handleShareLink = async () => {
     const shareData = {
       title: 'ROMA Club ☕ — بطاقة الولاء الرقمية',
-      text: 'سجّل الآن في بطاقة ROMA Club لمقهى روما واجمع نقاطك وهداياك والعروض الحصرية!',
+      text: 'سجّل الآن في بطاقة ROMA Club لمقهى روما واحصل على نقاطك وهداياك والعروض الحصرية!',
       url: ROMA_CLUB_URL,
     };
 
@@ -83,7 +83,6 @@ export default function AuthScreen({ onAuthenticated }) {
       return;
     }
 
-    // Login mode
     const cleanPhone = normalizePhone(phone);
     if (cleanPhone.length < 8 || !password) {
       setError('يرجى إدخال رقم الهاتف وكلمة المرور.');
@@ -106,96 +105,94 @@ export default function AuthScreen({ onAuthenticated }) {
   };
 
   return (
-    <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center px-3.5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-md space-y-3.5">
-        {/* Compact Brand Header + Quick Share Link Button */}
-        <div className="flex items-center justify-between gap-2 px-1">
+    <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center px-4 pt-[max(18px,env(safe-area-inset-top))] pb-[max(26px,env(safe-area-inset-bottom))]">
+      <div className="w-full max-w-md space-y-4">
+        {/* Clean Apple-Style Brand Header */}
+        <div className="flex items-center justify-between gap-2 px-0.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#E6C49F] via-[#B87D55] to-[#632531] p-[1.5px] shadow-md shrink-0">
-              <div className="w-full h-full rounded-[14px] bg-[#160308] flex items-center justify-center overflow-hidden p-1">
-                <img src="/logo.png" alt="ROMA Cafe" className="w-full h-full object-contain" />
-              </div>
-            </div>
+            <img
+              src="/logo.png"
+              alt="ROMA Cafe"
+              className="w-11 h-11 rounded-2xl object-cover shadow-md border border-[#6E182B]/15 shrink-0"
+            />
             <div>
-              <h1 className="text-lg font-black text-white tracking-wide flex items-center gap-1 leading-tight">
+              <h1 className="text-lg font-black text-[#4C152A] tracking-tight flex items-center gap-1 leading-tight">
                 <span>ROMA CLUB</span>
-                <Sparkles className="w-4 h-4 text-[#E6C49F]" />
+                <Sparkles className="w-4 h-4 text-[#B8863B]" />
               </h1>
-              <p className="text-[11px] text-[#E6C49F]/80 font-bold">كرت الولاء والهدايا الرقمي — مقهى روما</p>
+              <p className="text-[11px] text-[#7A5C54] font-bold">بطاقة الولاء الرقمية — مقهى روما</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={handleShareLink}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#270811] border border-[#E6C49F]/25 text-[#E6C49F] text-[11px] font-extrabold active:scale-95 transition-transform shrink-0"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white border border-[#6E182B]/12 text-[#5C1422] text-[11px] font-bold shadow-sm active:scale-95 transition-transform shrink-0"
             title="مشاركة رابط بطاقة ROMA Club"
           >
-            {sharedFeedback ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
+            {sharedFeedback ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Share2 className="w-3.5 h-3.5" />}
             <span>{sharedFeedback || 'مشاركة'}</span>
           </button>
         </div>
 
-        {/* Live Interactive Card Preview (lets every visitor experience the ROMA VIP card immediately!) */}
-        <div className="roma-card-shimmer rounded-3xl p-4 border border-[#E6C49F]/30 shadow-[0_14px_38px_rgba(0,0,0,0.5)] relative overflow-hidden">
+        {/* Live Apple Wallet Card Preview */}
+        <div className="roma-card-shimmer rounded-[26px] p-4 border border-[#E6C49F]/35 shadow-[0_14px_34px_rgba(76,21,42,0.26)] relative overflow-hidden">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#E6C49F]/85 bg-[#E6C49F]/10 border border-[#E6C49F]/25 px-2 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#F6E2C4] bg-white/10 border border-white/20 px-2.5 py-0.5 rounded-full">
                 ✨ معاينة بطاقتك الرقمية
               </span>
-              <p className="text-sm font-black text-white truncate mt-1">{previewName}</p>
+              <p className="text-base font-black text-white truncate mt-1">{previewName}</p>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-200 border border-emerald-400/35 shrink-0">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-[#FCECC7] text-[#3D0B17] shrink-0">
               مجانية 100%
             </span>
           </div>
 
-          <div className="bg-white/95 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 border border-[#E6C49F]/50">
-            <div className="flex items-stretch gap-[2px] h-9 flex-1 justify-center overflow-hidden" aria-hidden="true">
+          <div className="bg-white rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shadow-inner">
+            <div className="flex items-stretch gap-[2px] h-8 flex-1 justify-center overflow-hidden" aria-hidden="true">
               {DEMO_BARS.map((w, i) => (
                 <span
                   key={i}
-                  className={w === 0 ? 'w-[3px]' : w === 1 ? 'w-[2px] bg-neutral-900' : w === 2 ? 'w-[4px] bg-neutral-900' : 'w-[6px] bg-neutral-900'}
+                  className={w === 0 ? 'w-[3px]' : w === 1 ? 'w-[2px] bg-[#1A0A0E]' : w === 2 ? 'w-[4px] bg-[#1A0A0E]' : 'w-[6px] bg-[#1A0A0E]'}
                 />
               ))}
             </div>
-            <div className="text-left shrink-0 border-r border-neutral-200 pr-2.5">
-              <p className="text-[10px] font-extrabold text-[#722F37]">كود المسح</p>
-              <p className="text-xs font-black font-mono text-neutral-900 tracking-wider" dir="ltr">
+            <div className="text-left shrink-0 border-r border-[#EFE6DC] pr-2.5">
+              <p className="text-[10px] font-extrabold text-[#6E182B]">كود المسح</p>
+              <p className="text-xs font-black font-mono text-[#2B1017] tracking-wider" dir="ltr">
                 RM-••••••
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 mt-3 text-[10px] font-extrabold text-[#F5E4D0]/90">
-            <div className="rounded-xl bg-black/25 border border-[#E6C49F]/15 py-1.5 px-2 flex items-center justify-center gap-1">
-              <Coffee className="w-3 h-3 text-[#E6C49F] shrink-0" />
+          <div className="grid grid-cols-3 gap-1.5 mt-3 text-[10px] font-bold text-[#F8EBDA]">
+            <div className="rounded-xl bg-white/10 border border-white/10 py-1.5 px-2 flex items-center justify-center gap-1">
+              <Coffee className="w-3 h-3 text-[#F3D9B1] shrink-0" />
               <span className="truncate">نقاط وأختام</span>
             </div>
-            <div className="rounded-xl bg-black/25 border border-[#E6C49F]/15 py-1.5 px-2 flex items-center justify-center gap-1">
-              <Gift className="w-3 h-3 text-emerald-300 shrink-0" />
+            <div className="rounded-xl bg-white/10 border border-white/10 py-1.5 px-2 flex items-center justify-center gap-1">
+              <Gift className="w-3 h-3 text-[#A8E0BE] shrink-0" />
               <span className="truncate">هدايا مجانية</span>
             </div>
-            <div className="rounded-xl bg-black/25 border border-[#E6C49F]/15 py-1.5 px-2 flex items-center justify-center gap-1">
-              <BellRing className="w-3 h-3 text-amber-300 shrink-0" />
+            <div className="rounded-xl bg-white/10 border border-white/10 py-1.5 px-2 flex items-center justify-center gap-1">
+              <BellRing className="w-3 h-3 text-[#FCE3A4] shrink-0" />
               <span className="truncate">عروض فورية</span>
             </div>
           </div>
         </div>
 
-        {/* Auth Form Card */}
-        <div className="rounded-3xl bg-[#22070E]/95 border border-[#E6C49F]/20 shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-5 relative overflow-hidden">
-          <div className="absolute top-0 left-10 right-10 h-[2px] bg-gradient-to-r from-transparent via-[#E6C49F]/70 to-transparent" />
-
-          {/* Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#140308] border border-[#E6C49F]/15 mb-4">
+        {/* Crisp White Apple Form Card */}
+        <div className="roma-apple-surface rounded-[28px] p-5">
+          {/* Segmented Control Switcher */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#F3ECE2] mb-4">
             <button
               type="button"
               onClick={() => { setMode('register'); setError(''); }}
               className={`py-2.5 rounded-xl text-xs font-extrabold transition-all ${
                 mode === 'register'
-                  ? 'bg-[#E6C49F] text-[#22070E] shadow-md'
-                  : 'text-[#E6C49F]/75 hover:text-white'
+                  ? 'bg-white text-[#5C1422] shadow-[0_2px_8px_rgba(76,21,42,0.1)]'
+                  : 'text-[#7A5E57] hover:text-[#4C152A]'
               }`}
             >
               إنشاء كرت جديد
@@ -205,8 +202,8 @@ export default function AuthScreen({ onAuthenticated }) {
               onClick={() => { setMode('login'); setError(''); }}
               className={`py-2.5 rounded-xl text-xs font-extrabold transition-all ${
                 mode === 'login'
-                  ? 'bg-[#E6C49F] text-[#22070E] shadow-md'
-                  : 'text-[#E6C49F]/75 hover:text-white'
+                  ? 'bg-white text-[#5C1422] shadow-[0_2px_8px_rgba(76,21,42,0.1)]'
+                  : 'text-[#7A5E57] hover:text-[#4C152A]'
               }`}
             >
               لدي كرت بالفعل
@@ -214,8 +211,8 @@ export default function AuthScreen({ onAuthenticated }) {
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-2xl bg-red-950/75 border border-red-500/40 text-red-200 text-xs font-bold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+            <div className="mb-4 p-3 rounded-2xl bg-[#FDEEEF] border border-[#F2C3C8] text-[#8A1824] text-xs font-bold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#B42333]" />
               <span>{error}</span>
             </div>
           )}
@@ -223,9 +220,9 @@ export default function AuthScreen({ onAuthenticated }) {
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === 'register' && (
               <div>
-                <label className="block text-xs font-bold text-[#E6C49F] mb-1">الاسم الكامل *</label>
+                <label className="block text-xs font-bold text-[#4C152A] mb-1">الاسم الكامل *</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#E6C49F]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User className="w-4 h-4 text-[#8E7068] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     required
@@ -233,16 +230,16 @@ export default function AuthScreen({ onAuthenticated }) {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="مثال: أحمد محمد"
-                    className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#140408] border border-[#E6C49F]/20 text-base text-white placeholder-[#E6C49F]/35 focus:outline-none focus:border-[#E6C49F]"
+                    className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-base text-[#2B1017] placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B] transition-colors"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-[#E6C49F] mb-1">رقم الهاتف *</label>
+              <label className="block text-xs font-bold text-[#4C152A] mb-1">رقم الهاتف *</label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-[#E6C49F]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Phone className="w-4 h-4 text-[#8E7068] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="tel"
                   inputMode="tel"
@@ -252,15 +249,15 @@ export default function AuthScreen({ onAuthenticated }) {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="059xxxxxxx"
-                  className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#140408] border border-[#E6C49F]/20 text-base text-white text-right placeholder-[#E6C49F]/35 focus:outline-none focus:border-[#E6C49F]"
+                  className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-base text-[#2B1017] text-right placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B] transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#E6C49F] mb-1">كلمة المرور *</label>
+              <label className="block text-xs font-bold text-[#4C152A] mb-1">كلمة المرور *</label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#E6C49F]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[#8E7068] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showPwd ? 'text' : 'password'}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
@@ -269,12 +266,12 @@ export default function AuthScreen({ onAuthenticated }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="4 أحرف أو أرقام على الأقل"
-                  className="w-full pr-10 pl-10 py-3 rounded-2xl bg-[#140408] border border-[#E6C49F]/20 text-base text-white placeholder-[#E6C49F]/35 focus:outline-none focus:border-[#E6C49F]"
+                  className="w-full pr-10 pl-10 py-3 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-base text-[#2B1017] placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPwd((v) => !v)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#E6C49F]/65 hover:text-white p-1"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7A5E57] hover:text-[#4C152A] p-1"
                   aria-label="إظهار أو إخفاء كلمة المرور"
                 >
                   {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -285,9 +282,9 @@ export default function AuthScreen({ onAuthenticated }) {
             {mode === 'register' && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-[#E6C49F] mb-1">تأكيد كلمة المرور *</label>
+                  <label className="block text-xs font-bold text-[#4C152A] mb-1">تأكيد كلمة المرور *</label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#E6C49F]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-[#8E7068] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type={showPwd ? 'text' : 'password'}
                       autoComplete="new-password"
@@ -296,35 +293,35 @@ export default function AuthScreen({ onAuthenticated }) {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="أعد كتابة كلمة المرور للتأكيد"
-                      className={`w-full pr-10 pl-10 py-3 rounded-2xl bg-[#140408] border text-base text-white placeholder-[#E6C49F]/35 focus:outline-none ${
+                      className={`w-full pr-10 pl-10 py-3 rounded-2xl bg-[#F8F3EC] border text-base text-[#2B1017] placeholder-[#A58F87] focus:outline-none focus:bg-white transition-colors ${
                         confirmPassword.length > 0
                           ? passwordsMatch
-                            ? 'border-emerald-500/70'
-                            : 'border-red-500/70'
-                          : 'border-[#E6C49F]/20 focus:border-[#E6C49F]'
+                            ? 'border-emerald-500'
+                            : 'border-red-400'
+                          : 'border-[#E6DACB] focus:border-[#6E182B]'
                       }`}
                     />
                     {passwordsMatch && (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#E6C49F] mb-1">
-                    تاريخ الميلاد <span className="text-[#E6C49F]/60 font-semibold">(اختياري)</span>
+                  <label className="block text-xs font-bold text-[#4C152A] mb-1">
+                    تاريخ الميلاد <span className="text-[#8E7068] font-semibold">(اختياري)</span>
                   </label>
                   <div className="relative">
-                    <Calendar className="w-4 h-4 text-[#E6C49F]/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Calendar className="w-4 h-4 text-[#8E7068] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="date"
                       value={birthDate}
                       onChange={(e) => setBirthDate(e.target.value)}
-                      className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#140408] border border-[#E6C49F]/20 text-base text-white focus:outline-none focus:border-[#E6C49F]"
+                      className="w-full pr-10 pl-3 py-3 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-base text-[#2B1017] focus:outline-none focus:bg-white focus:border-[#6E182B] transition-colors"
                     />
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#E6C49F]/85 bg-[#E6C49F]/10 border border-[#E6C49F]/20 rounded-xl px-3 py-2 font-semibold">
-                    🎁 اختياري — نستخدم تاريخ ميلادك لإرسال هدية خاصة لك في عيد ميلادك، ويمكنك التسجيل بدونه بكل سهولة.
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#5C3D35] bg-[#FAF3E8] border border-[#EBDDC8] rounded-xl px-3 py-2 font-semibold">
+                    🎁 اختياري — نستخدمه لإرسال هدية خاصة في عيد ميلادك، ويمكنك التسجيل بدونه بكل سهولة.
                   </p>
                 </div>
               </>
@@ -333,21 +330,21 @@ export default function AuthScreen({ onAuthenticated }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-l from-[#E6C49F] to-[#C89362] text-[#22070E] font-black text-sm shadow-lg hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-l from-[#6E182B] to-[#4C1020] text-white font-extrabold text-sm shadow-[0_10px_22px_rgba(92,20,34,0.28)] hover:brightness-105 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-1"
             >
-              <Coffee className="w-4 h-4" />
+              <Coffee className="w-4 h-4 text-[#F3D9B1]" />
               <span>
                 {loading
-                  ? 'جاري تجهيز كرتك...'
+                  ? 'جاري تجهيز بطاقتك...'
                   : mode === 'register'
-                  ? 'احصل على كرت ROMA الآن'
-                  : 'دخول إلى كرتي'}
+                  ? 'احصل على بطاقة ROMA الآن'
+                  : 'دخول إلى بطاقتي'}
               </span>
             </button>
           </form>
         </div>
 
-        <p className="text-center text-[11px] text-[#E6C49F]/50 font-bold" dir="ltr">
+        <p className="text-center text-[11px] text-[#8E7068] font-bold" dir="ltr">
           romaclub.netlify.app
         </p>
       </div>

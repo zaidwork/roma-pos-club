@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.3.0" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.3.2" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
@@ -476,12 +476,38 @@ Deno.serve(async (req: Request) => {
       }
 
       case "send_notification": {
-        const customerId = body?.customer_id ? Number(body.customer_id) : null;
         const title = String(body?.title ?? "").trim().slice(0, 120);
         const msgBody = String(body?.body ?? "").trim().slice(0, 500);
-        const notifType = String(body?.notif_type ?? "Offer");
+        const notifType = String(body?.notif_type ?? "Offer").trim().slice(0, 32);
         if (!title || !msgBody) return jsonRes({ ok: false, error: "MISSING_CONTENT" }, 400);
 
+        if (Array.isArray(body?.customer_ids) && body.customer_ids.length > 0) {
+          const uniqueIds = Array.from(
+            new Set(
+              body.customer_ids
+                .map((v: unknown) => Math.trunc(Number(v)))
+                .filter((n: number) => Number.isFinite(n) && n > 0)
+            )
+          ).slice(0, 2500);
+
+          if (uniqueIds.length === 0) return jsonRes({ ok: false, error: "INVALID_RECIPIENTS" }, 400);
+
+          for (let i = 0; i < uniqueIds.length; i += 200) {
+            const batch = uniqueIds.slice(i, i + 200).map((cid) => ({
+              customer_id: cid,
+              title,
+              body: msgBody,
+              notif_type: notifType,
+            }));
+            const { error } = await admin.from("roma_loyalty_notifications").insert(batch);
+            if (error) return jsonRes({ ok: false, error: error.message }, 400);
+          }
+
+          const sent = await deliverWebPushInternal(admin, null, uniqueIds, title, msgBody, notifType.toLowerCase());
+          return jsonRes({ ok: true, push_sent: sent, recipients_count: uniqueIds.length });
+        }
+
+        const customerId = body?.customer_id ? Number(body.customer_id) : null;
         const { error } = await admin.from("roma_loyalty_notifications").insert({
           customer_id: customerId,
           title,
@@ -491,7 +517,7 @@ Deno.serve(async (req: Request) => {
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
 
         const sent = await deliverWebPushInternal(admin, customerId, null, title, msgBody, notifType.toLowerCase());
-        return jsonRes({ ok: true, push_sent: sent });
+        return jsonRes({ ok: true, push_sent: sent, recipients_count: customerId ? 1 : 0 });
       }
 
       case "run_reminders": {

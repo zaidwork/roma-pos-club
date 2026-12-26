@@ -2037,5 +2037,80 @@ namespace DoubleShoter.Tests
                 .PublishSingleProductToCustomerMenuAsync(new Product { Id = 0, NameAr = "جديد" });
             Assert.False(invalid.Ok);
         }
+
+        [Fact]
+        public void LoyaltyService_FilterAudience_FiltersBySearchSpendRecencyDatesTierPointsAndBirthday()
+        {
+            var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+            var list = new List<LoyaltyCustomer>
+            {
+                new LoyaltyCustomer { Id = 1, FullName = "أحمد خالد", Phone = "0591111111", CardCode = "RM-100001", TotalSpent = 250, Points = 120, Tier = "VIP", BirthDate = "1996-12-10", LastVisitAt = now.AddHours(-2), CreatedAt = now.AddDays(-60) },
+                new LoyaltyCustomer { Id = 2, FullName = "سارة محمد", Phone = "0592222222", CardCode = "RM-100002", TotalSpent = 80, Points = 40, Tier = "Silver", BirthDate = "1999-05-03", LastVisitAt = now.AddDays(-18), CreatedAt = now.AddDays(-25) },
+                new LoyaltyCustomer { Id = 3, FullName = "رامي علي", Phone = "0593333333", CardCode = "RM-100003", TotalSpent = 0, Points = 0, Tier = "Bronze", BirthDate = null, LastVisitAt = null, CreatedAt = now.AddDays(-5) }
+            };
+
+            // Search by name
+            Assert.Single(DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { SearchQuery = "سارة" }, now));
+            // Search by card
+            Assert.Single(DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { SearchQuery = "RM-100001" }, now));
+            // Spend range
+            var spend = DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { MinSpent = 100, MaxSpent = 300 }, now);
+            Assert.Equal(1, spend.Single().Id);
+            // Recency
+            Assert.Equal(1, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { RecencyMode = "Today" }, now).Single().Id);
+            Assert.Equal(2, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { RecencyMode = "Inactive14" }, now).Single().Id);
+            Assert.Equal(3, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { RecencyMode = "NeverVisited" }, now).Single().Id);
+            // Last visit date range
+            Assert.Equal(2, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { LastVisitFrom = now.AddDays(-20).Date, LastVisitTo = now.AddDays(-10).Date }, now).Single().Id);
+            // Joined date range
+            Assert.Equal(3, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { JoinedFrom = now.AddDays(-7).Date, JoinedTo = now.Date }, now).Single().Id);
+            // Tier & MinPoints & Birthday
+            Assert.Equal(1, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { Tier = "VIP" }, now).Single().Id);
+            Assert.Equal(1, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { MinPoints = 100 }, now).Single().Id);
+            Assert.Equal(1, DoubleShoter.Services.LoyaltyService.FilterCustomersForCampaign(list, new LoyaltyAudienceFilter { BirthdayThisMonthOnly = true }, now).Single().Id);
+        }
+
+        [Fact]
+        public void LoyaltyService_FormatNotificationTitleWithType_PrefixesTypeCleanlyWithoutDuplication()
+        {
+            Assert.Equal("🔥 عرض خاص: قهوة مجانية", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Offer", "قهوة مجانية", true));
+            Assert.Equal("✨ عروضات روما: خصم الجمعة", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Promos", "خصم الجمعة", true));
+            Assert.Equal("📢 إعلان عام: ساعات الدوام", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("General", "ساعات الدوام", true));
+            Assert.Equal("🎁 هدية ومكافأة: كوبون لك", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Reward", "كوبون لك", true));
+            Assert.Equal("👋 تذكير: اشتقنالك", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Reminder", "اشتقنالك", true));
+            Assert.Equal("🎂 عيد ميلاد: كل عام وأنت بخير", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Birthday", "كل عام وأنت بخير", true));
+
+            // No double-prefixing
+            Assert.Equal("🔥 عرض خاص: خصم 20%", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Offer", "🔥 عرض خاص: خصم 20%", true));
+            Assert.Equal("عرض خاص: خصم 20%", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Offer", "عرض خاص: خصم 20%", true));
+
+            // Disabled prefix returns raw title
+            Assert.Equal("رسالة بدون بادئة", DoubleShoter.Services.LoyaltyService.FormatNotificationTitleWithType("Offer", "رسالة بدون بادئة", false));
+        }
+
+        [Fact]
+        public void LoyaltyService_CrmSnapshotCache_HydratesInstantlyWithoutNetwork()
+        {
+            var svc = DoubleShoter.Services.LoyaltyService.Instance;
+            try
+            {
+                svc.ClearCache();
+                Assert.False(svc.TryGetCachedCrmSnapshot(out _, out _, out _));
+
+                svc.SeedCrmSnapshotCacheForTests(
+                    new List<LoyaltyCustomer> { new LoyaltyCustomer { Id = 99, FullName = "اختبار سريع", CardCode = "RM-990099", Phone = "0599999999" } },
+                    new LoyaltySettings { PointsTarget = 120 },
+                    new List<LoyaltyNotification> { new LoyaltyNotification { Id = 7, Title = "ترحيب" } });
+
+                Assert.True(svc.TryGetCachedCrmSnapshot(out var custs, out var settings, out var notifs));
+                Assert.Single(custs);
+                Assert.Equal(120, settings.PointsTarget);
+                Assert.Single(notifs);
+            }
+            finally
+            {
+                svc.ClearCache();
+            }
+        }
     }
 }

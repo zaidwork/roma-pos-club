@@ -475,4 +475,19 @@ namespace DoubleShoter.Models
         public string? RedeemedItemName { get; set; }
         public int Attempts { get; set; }
     }
+
+    public sealed class LoyaltyAudienceFilter
+    {
+        public string? SearchQuery { get; set; }
+        public double? MinSpent { get; set; }
+        public double? MaxSpent { get; set; }
+        public int? MinPoints { get; set; }
+        public string? Tier { get; set; } = "All"; // All, Bronze, Silver, Gold, VIP
+        public string? RecencyMode { get; set; } = "All"; // All, Today, Last7Days, Last30Days, Inactive7, Inactive14, Inactive30, NeverVisited
+        public DateTime? LastVisitFrom { get; set; }
+        public DateTime? LastVisitTo { get; set; }
+        public DateTime? JoinedFrom { get; set; }
+        public DateTime? JoinedTo { get; set; }
+        public bool BirthdayThisMonthOnly { get; set; }
+    }
 }

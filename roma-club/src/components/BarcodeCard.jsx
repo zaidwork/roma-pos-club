@@ -11,7 +11,7 @@ function Code128Svg({ value, height = 70, width = 2.0, fontSize = 17 }) {
     try {
       JsBarcode(svgRef.current, value, {
         format: 'CODE128',
-        lineColor: '#000000',
+        lineColor: '#1A0A0E',
         background: '#FFFFFF',
         width,
         height,
@@ -49,43 +49,45 @@ export default function BarcodeCard({ customer }) {
 
   return (
     <>
-      <section className="roma-card-shimmer rounded-3xl p-4 sm:p-5 border border-[#E6C49F]/30 shadow-[0_18px_48px_rgba(0,0,0,0.55)] relative overflow-hidden">
-        <div className="absolute -top-12 -left-12 w-40 h-40 rounded-full bg-[#E6C49F]/10 blur-2xl pointer-events-none" />
+      <section className="roma-card-shimmer rounded-[28px] p-4 sm:p-5 border border-[#E6C49F]/35 shadow-[0_18px_42px_rgba(76,21,42,0.28)] relative overflow-hidden text-[#FAF6F0]">
+        <div className="absolute -top-12 -left-12 w-40 h-40 rounded-full bg-[#F3E0C2]/15 blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-10 -right-10 w-36 h-36 rounded-full bg-[#A8344E]/25 blur-2xl pointer-events-none" />
 
-        {/* Card Top Row */}
-        <div className="flex items-center justify-between gap-2 mb-3.5 relative z-10">
+        {/* Wallet Pass Header */}
+        <div className="flex items-center justify-between gap-2 mb-4 relative z-10">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/logo.png"
               alt="ROMA Cafe"
-              className="w-10 h-10 rounded-2xl object-contain border border-[#E6C49F]/40 bg-[#18050A] p-1 shadow-md shrink-0"
+              className="w-11 h-11 rounded-2xl object-cover border border-[#F3E0C2]/45 shadow-md shrink-0 bg-[#3D0B17]"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm sm:text-base font-black tracking-wider text-[#FAF5EE]">ROMA CLUB</span>
-                <Sparkles className="w-3.5 h-3.5 text-[#E6C49F] shrink-0" />
+                <span className="text-sm sm:text-base font-black tracking-wide text-white">ROMA CLUB</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#F3D9B1] shrink-0" />
               </div>
-              <p className="text-[11px] text-[#E6C49F]/80 font-semibold truncate">بطاقة العضوية والمكافآت الرقمية</p>
+              <p className="text-[11px] text-[#F3DFC4]/85 font-semibold truncate">بطاقة العضوية والمكافآت الرقمية</p>
             </div>
           </div>
 
-          <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${tierInfo.color}`}>
+          <span className={`px-3 py-1 rounded-full text-[11px] font-black border shadow-sm shrink-0 ${tierInfo.color}`}>
             {tierInfo.badge}
           </span>
         </div>
 
-        {/* Member Name, Phone & VIP Permanent Auto-Discount Badge */}
-        <div className="mb-3.5 relative z-10 flex items-end justify-between gap-2 flex-wrap">
+        {/* Member Identity & Permanent VIP Discount */}
+        <div className="mb-4 relative z-10 flex items-end justify-between gap-2 flex-wrap">
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-black text-white leading-snug truncate">{customer?.full_name}</h2>
-            <p className="text-xs text-[#E6C49F]/75 font-semibold mt-0.5" dir="ltr">
+            <p className="text-[10.5px] font-bold text-[#F3DFC4]/70 mb-0.5">حامل البطاقة</p>
+            <h2 className="text-xl font-black text-white leading-tight truncate">{customer?.full_name}</h2>
+            <p className="text-xs text-[#F3DFC4]/85 font-semibold mt-0.5" dir="ltr">
               {customer?.phone}
             </p>
           </div>
           {customer?.auto_discount_type &&
             customer.auto_discount_type !== 'None' &&
             Number(customer.auto_discount_value) > 0 && (
-              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 shadow-sm">
+              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#E9F7EF] text-[#1A5E3A] border border-[#A8E0BE] shadow-sm">
                 🏷️ خصم دائم:{' '}
                 {customer.auto_discount_type === 'Percent'
                   ? `${Number(customer.auto_discount_value)}%`
@@ -94,34 +96,34 @@ export default function BarcodeCard({ customer }) {
             )}
         </div>
 
-        {/* High-Contrast White Code 128 Barcode Box (Laser-Scanner Optimized!) */}
+        {/* High-Contrast Apple Wallet White Barcode Well */}
         <div
           onClick={() => setExpanded(true)}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && setExpanded(true)}
-          className="bg-white rounded-2xl px-2.5 py-3 shadow-inner border-2 border-[#E6C49F]/55 cursor-pointer active:scale-[0.99] transition-transform relative z-10"
+          className="bg-white rounded-2xl px-3 pt-3 pb-2.5 shadow-[0_8px_22px_rgba(0,0,0,0.22)] cursor-pointer active:scale-[0.99] transition-transform relative z-10"
         >
-          <Code128Svg value={cardCode} height={66} width={1.95} fontSize={16} />
+          <Code128Svg value={cardCode} height={68} width={1.95} fontSize={16} />
 
-          <div className="mt-2 pt-2 border-t border-neutral-200 flex items-center justify-between gap-2 text-[11px] text-neutral-600 font-bold px-1">
-            <span className="flex items-center gap-1 truncate">
-              <Coffee className="w-3.5 h-3.5 text-[#722F37] shrink-0" />
-              <span className="truncate">أبرز الكرت للكاشير</span>
+          <div className="mt-2 pt-2 border-t border-[#EFE6DC] flex items-center justify-between gap-2 text-[11px] text-[#5C4440] font-bold px-0.5">
+            <span className="flex items-center gap-1.5 truncate">
+              <Coffee className="w-3.5 h-3.5 text-[#6E182B] shrink-0" />
+              <span className="truncate">أبرز الشاشة للماسح عند الكاشير</span>
             </span>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-neutral-100 text-neutral-700 hover:bg-neutral-200 active:scale-95 transition-transform"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F6EFE6] text-[#4C152A] hover:bg-[#EDE2D4] active:scale-95 transition-transform"
                 title="نسخ رقم الكرت"
               >
-                {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                {copied ? <Check className="w-3 h-3 text-emerald-700" /> : <Copy className="w-3 h-3" />}
                 <span>{copied ? 'نُسخ' : 'نسخ'}</span>
               </button>
-              <span className="flex items-center gap-1 text-[#722F37]">
-                <Maximize2 className="w-3.5 h-3.5" />
+              <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#6E182B]/10 text-[#6E182B]">
+                <Maximize2 className="w-3 h-3" />
                 تكبير
               </span>
             </div>
@@ -129,32 +131,32 @@ export default function BarcodeCard({ customer }) {
         </div>
       </section>
 
-      {/* Fullscreen High-Brightness Scanner Modal */}
+      {/* Fullscreen High-Brightness Scanner Sheet */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-5 text-neutral-900"
+          className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-5 text-[#2B1017]"
           onClick={() => setExpanded(false)}
         >
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="absolute top-[max(20px,env(safe-area-inset-top))] left-5 w-11 h-11 rounded-full bg-neutral-100 border border-neutral-300 flex items-center justify-center text-neutral-800 shadow-sm"
+            className="absolute top-[max(20px,env(safe-area-inset-top))] left-5 w-11 h-11 rounded-full bg-[#F6EFE6] border border-[#E5D8C8] flex items-center justify-center text-[#4C152A] shadow-sm"
             aria-label="إغلاق"
           >
             <X className="w-6 h-6" />
           </button>
 
-          <p className="text-sm font-extrabold text-[#722F37] mb-1">ROMA Club — كرت الزبون</p>
-          <h3 className="text-2xl font-black text-neutral-900 mb-6 text-center">{customer?.full_name}</h3>
+          <p className="text-xs font-extrabold tracking-wide text-[#6E182B] mb-1">ROMA Club — بطاقة الولاء</p>
+          <h3 className="text-2xl font-black text-[#2B1017] mb-6 text-center">{customer?.full_name}</h3>
 
           <div
-            className="w-full max-w-md bg-white p-4 rounded-2xl border-2 border-neutral-200 shadow-sm"
+            className="w-full max-w-md bg-white p-5 rounded-3xl border border-[#E5D8C8] shadow-[0_12px_36px_rgba(76,21,42,0.1)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <Code128Svg value={cardCode} height={112} width={2.45} fontSize={22} />
+            <Code128Svg value={cardCode} height={114} width={2.45} fontSize={22} />
           </div>
 
-          <p className="text-xs text-neutral-500 font-bold mt-6 text-center max-w-xs leading-relaxed">
+          <p className="text-xs text-[#6E544E] font-bold mt-6 text-center max-w-xs leading-relaxed">
             قرّب شاشة الهاتف من ماسح الكاشير (ارفع السطوع لقراءة فورية) — اضغط في أي مكان للإغلاق
           </p>
         </div>

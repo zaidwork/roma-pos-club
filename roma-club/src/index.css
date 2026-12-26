@@ -4,9 +4,9 @@
 
 @layer base {
   html {
-    font-family: 'Cairo', 'Tajawal', 'Segoe UI', sans-serif;
-    background-color: #140308;
-    color: #FAF5EE;
+    font-family: 'Cairo', 'Tajawal', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #FAF6F0;
+    color: #2B1017;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-y: none;
@@ -14,8 +14,8 @@
 
   body {
     min-height: 100dvh;
-    background-color: #140308;
-    color: #FAF5EE;
+    background-color: #FAF6F0;
+    color: #2B1017;
     overflow-x: hidden;
   }
 
@@ -27,20 +27,35 @@
 
 .roma-bg-shell {
   background:
-    radial-gradient(circle at 85% -5%, rgba(230, 196, 159, 0.14), transparent 42%),
-    radial-gradient(circle at 12% 35%, rgba(128, 32, 54, 0.22), transparent 48%),
-    linear-gradient(180deg, #21060D 0%, #140308 55%, #0E0205 100%);
+    radial-gradient(circle at 88% -4%, rgba(110, 24, 43, 0.09), transparent 38%),
+    radial-gradient(circle at 8% 36%, rgba(216, 174, 130, 0.22), transparent 45%),
+    linear-gradient(180deg, #FAF6F0 0%, #F5EFE6 55%, #F2E9DE 100%);
 }
 
+/* Flagship Apple Wallet Pass Surface (Royal ROMA Burgundy + Satin Beige Glow) */
 .roma-card-shimmer {
   background:
-    radial-gradient(circle at 86% 14%, rgba(230, 196, 159, 0.25), transparent 50%),
-    radial-gradient(circle at 10% 95%, rgba(155, 45, 68, 0.28), transparent 52%),
-    linear-gradient(135deg, #42101F 0%, #26060F 54%, #160308 100%);
+    radial-gradient(circle at 85% 12%, rgba(243, 224, 194, 0.24), transparent 48%),
+    radial-gradient(circle at 12% 96%, rgba(168, 52, 78, 0.34), transparent 52%),
+    linear-gradient(145deg, #6E182B 0%, #521020 55%, #3D0B17 100%);
 }
 
+/* Crisp Apple Elevated White Surface */
+.roma-apple-surface {
+  background: #FFFFFF;
+  border: 1px solid rgba(92, 20, 34, 0.085);
+  box-shadow: 0 8px 26px rgba(76, 21, 42, 0.055), 0 1px 3px rgba(76, 21, 42, 0.04);
+}
+
+/* Soft Warm Beige Inset Tile */
+.roma-beige-inset {
+  background: #F6EFE6;
+  border: 1px solid rgba(92, 20, 34, 0.08);
+}
+
+/* Frosted Light Ivory Apple Glass */
 .roma-glass {
-  background: rgba(34, 7, 15, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(250, 246, 240, 0.88);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
 }

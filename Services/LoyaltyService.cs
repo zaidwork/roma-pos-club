@@ -37,6 +37,9 @@ namespace DoubleShoter.Services
         private readonly ConcurrentDictionary<string, LoyaltyCustomer> _cacheByCardCode = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, LoyaltyCustomer> _cacheByPhone = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<long, List<CustomerReward>> _cacheRewardsByCustomerId = new();
+        private readonly ConcurrentDictionary<long, LoyaltyCustomerDetail> _cacheDetailByCustomerId = new();
+        private volatile List<LoyaltyCustomer>? _cachedCrmCustomers;
+        private volatile List<LoyaltyNotification>? _cachedCrmNotifications;
         private readonly SemaphoreSlim _queueFlushLock = new(1, 1);
         private volatile LoyaltySettings _cachedSettings = new();
 
@@ -73,7 +76,178 @@ namespace DoubleShoter.Services
             _cacheByCardCode.Clear();
             _cacheByPhone.Clear();
             _cacheRewardsByCustomerId.Clear();
+            _cacheDetailByCustomerId.Clear();
+            _cachedCrmCustomers = null;
+            _cachedCrmNotifications = null;
             _cachedSettings = new LoyaltySettings();
+        }
+
+        public bool TryGetCachedCrmSnapshot(
+            out List<LoyaltyCustomer> customers,
+            out LoyaltySettings settings,
+            out List<LoyaltyNotification> notifications)
+        {
+            settings = _cachedSettings;
+            var cachedCusts = _cachedCrmCustomers;
+            if (cachedCusts != null)
+            {
+                customers = cachedCusts.ToList();
+                notifications = _cachedCrmNotifications?.ToList() ?? new List<LoyaltyNotification>();
+                return true;
+            }
+            if (!_cacheByCardCode.IsEmpty)
+            {
+                customers = _cacheByCardCode.Values.ToList();
+                notifications = _cachedCrmNotifications?.ToList() ?? new List<LoyaltyNotification>();
+                return true;
+            }
+            customers = new List<LoyaltyCustomer>();
+            notifications = new List<LoyaltyNotification>();
+            return false;
+        }
+
+        public LoyaltyCustomerDetail? TryGetCachedCustomerDetail(long customerId)
+        {
+            if (customerId <= 0) return null;
+            return _cacheDetailByCustomerId.TryGetValue(customerId, out var detail) ? detail : null;
+        }
+
+        public void SeedCrmSnapshotCacheForTests(
+            List<LoyaltyCustomer> customers,
+            LoyaltySettings settings,
+            List<LoyaltyNotification> notifications)
+        {
+            _cachedCrmCustomers = customers?.ToList() ?? new List<LoyaltyCustomer>();
+            _cachedSettings = settings ?? new LoyaltySettings();
+            _cachedCrmNotifications = notifications?.ToList() ?? new List<LoyaltyNotification>();
+            foreach (var c in _cachedCrmCustomers)
+            {
+                UpsertCustomerCache(c);
+            }
+        }
+
+        public static string FormatNotificationTitleWithType(string? notifType, string? rawTitle, bool includeTypePrefix = true)
+        {
+            string cleanTitle = (rawTitle ?? string.Empty).Trim();
+            if (!includeTypePrefix) return cleanTitle;
+
+            (string Prefix, string PlainLabel) = (notifType ?? string.Empty).Trim() switch
+            {
+                "Offer" => ("🔥 عرض خاص", "عرض خاص"),
+                "Promos" => ("✨ عروضات روما", "عروضات روما"),
+                "Reward" => ("🎁 هدية ومكافأة", "هدية ومكافأة"),
+                "General" => ("📢 إعلان عام", "إعلان عام"),
+                "Reminder" => ("👋 تذكير", "تذكير"),
+                "Birthday" => ("🎂 عيد ميلاد", "عيد ميلاد"),
+                _ => (string.Empty, string.Empty)
+            };
+
+            if (string.IsNullOrEmpty(Prefix)) return cleanTitle;
+            if (string.IsNullOrEmpty(cleanTitle)) return Prefix;
+
+            if (cleanTitle.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) ||
+                cleanTitle.StartsWith(PlainLabel + ":", StringComparison.OrdinalIgnoreCase) ||
+                cleanTitle.StartsWith(PlainLabel + " :", StringComparison.OrdinalIgnoreCase) ||
+                cleanTitle.StartsWith(PlainLabel + " -", StringComparison.OrdinalIgnoreCase))
+            {
+                return cleanTitle;
+            }
+
+            return $"{Prefix}: {cleanTitle}";
+        }
+
+        public static List<LoyaltyCustomer> FilterCustomersForCampaign(
+            IEnumerable<LoyaltyCustomer>? customers,
+            LoyaltyAudienceFilter? filter,
+            DateTimeOffset? nowUtc = null)
+        {
+            if (customers == null) return new List<LoyaltyCustomer>();
+            if (filter == null) return customers.Where(c => c != null).ToList();
+
+            var now = (nowUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+            var localToday = now.ToLocalTime().Date;
+            int currentMonth = now.Month;
+
+            IEnumerable<LoyaltyCustomer> query = customers.Where(c => c != null);
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
+            {
+                string q = filter.SearchQuery.Trim();
+                string normPhone = NormalizePhone(q);
+                string normCard = NormalizeCardCode(q);
+                query = query.Where(c =>
+                    (!string.IsNullOrEmpty(normCard) && c.CardCode.Equals(normCard, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(normPhone) && c.Phone.Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
+                    c.CardCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    c.Phone.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    ArabicSearchHelper.IsMatch(c.FullName, q));
+            }
+
+            if (filter.MinSpent.HasValue && double.IsFinite(filter.MinSpent.Value))
+            {
+                double min = filter.MinSpent.Value;
+                query = query.Where(c => c.TotalSpent >= min);
+            }
+            if (filter.MaxSpent.HasValue && double.IsFinite(filter.MaxSpent.Value))
+            {
+                double max = filter.MaxSpent.Value;
+                query = query.Where(c => c.TotalSpent <= max);
+            }
+            if (filter.MinPoints.HasValue)
+            {
+                int minPts = filter.MinPoints.Value;
+                query = query.Where(c => c.Points >= minPts);
+            }
+            if (!string.IsNullOrWhiteSpace(filter.Tier) && !string.Equals(filter.Tier, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                string tier = filter.Tier.Trim();
+                query = query.Where(c => string.Equals(c.Tier, tier, StringComparison.OrdinalIgnoreCase));
+            }
+
+            string recency = (filter.RecencyMode ?? "All").Trim();
+            query = recency switch
+            {
+                "Today" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() >= now.AddHours(-24)),
+                "Last7Days" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() >= now.AddDays(-7)),
+                "Last30Days" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() >= now.AddDays(-30)),
+                "Inactive7" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() <= now.AddDays(-7)),
+                "Inactive14" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() <= now.AddDays(-14)),
+                "Inactive30" => query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToUniversalTime() <= now.AddDays(-30)),
+                "NeverVisited" => query.Where(c => !c.LastVisitAt.HasValue),
+                _ => query
+            };
+
+            if (filter.LastVisitFrom.HasValue)
+            {
+                var from = filter.LastVisitFrom.Value.Date;
+                query = query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToLocalTime().Date >= from);
+            }
+            if (filter.LastVisitTo.HasValue)
+            {
+                var to = filter.LastVisitTo.Value.Date;
+                query = query.Where(c => c.LastVisitAt.HasValue && c.LastVisitAt.Value.ToLocalTime().Date <= to);
+            }
+            if (filter.JoinedFrom.HasValue)
+            {
+                var jFrom = filter.JoinedFrom.Value.Date;
+                query = query.Where(c => c.CreatedAt.HasValue && c.CreatedAt.Value.ToLocalTime().Date >= jFrom);
+            }
+            if (filter.JoinedTo.HasValue)
+            {
+                var jTo = filter.JoinedTo.Value.Date;
+                query = query.Where(c => c.CreatedAt.HasValue && c.CreatedAt.Value.ToLocalTime().Date <= jTo);
+            }
+            if (filter.BirthdayThisMonthOnly)
+            {
+                query = query.Where(c =>
+                    !string.IsNullOrWhiteSpace(c.BirthDate) &&
+                    DateTime.TryParse(c.BirthDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var bd) &&
+                    bd.Month == currentMonth);
+            }
+
+            _ = localToday;
+            return query.ToList();
         }
 
         public void UpsertCustomerCache(LoyaltyCustomer? customer, LoyaltySettings? settings = null, List<CustomerReward>? rewards = null)
@@ -574,6 +748,8 @@ namespace DoubleShoter.Services
                 : new List<LoyaltyNotification>();
 
             _cachedSettings = settings;
+            _cachedCrmCustomers = customers.ToList();
+            _cachedCrmNotifications = notifs.ToList();
             foreach (var c in customers) UpsertCustomerCache(c);
 
             return (customers, settings, notifs);
@@ -707,8 +883,10 @@ namespace DoubleShoter.Services
                 ? (JsonSerializer.Deserialize<List<LoyaltyTransaction>>(tp.GetRawText(), JsonOptions) ?? new List<LoyaltyTransaction>())
                 : new List<LoyaltyTransaction>();
 
+            var detail = new LoyaltyCustomerDetail(customer, settings, rewards, txs);
             UpsertCustomerCache(customer, settings, rewards.Where(r => r.IsAvailable).ToList());
-            return new LoyaltyCustomerDetail(customer, settings, rewards, txs);
+            _cacheDetailByCustomerId[customerId] = detail;
+            return detail;
         }
 
         public async Task<List<LoyaltyNotification>> GetRecentNotificationsAsync(int limit = 40, CancellationToken ct = default)
@@ -1099,8 +1277,21 @@ namespace DoubleShoter.Services
             return processed;
         }
 
-        public async Task<(bool Ok, int PushSent, string Message)> SendNotificationAsync(
+        public Task<(bool Ok, int PushSent, string Message)> SendNotificationAsync(
             long? customerId,
+            string title,
+            string body,
+            string notifType = "Offer",
+            CancellationToken ct = default)
+        {
+            IReadOnlyList<long>? ids = customerId.HasValue && customerId.Value > 0
+                ? new[] { customerId.Value }
+                : null;
+            return SendTargetedNotificationAsync(ids, title, body, notifType, ct);
+        }
+
+        public async Task<(bool Ok, int PushSent, string Message)> SendTargetedNotificationAsync(
+            IReadOnlyList<long>? customerIds,
             string title,
             string body,
             string notifType = "Offer",
@@ -1111,14 +1302,29 @@ namespace DoubleShoter.Services
                 return (false, 0, "يرجى إدخال عنوان ونص الإشعار والتأكد من تفعيل مفتاح السحابة الأمني.");
             }
 
-            using var doc = await CallPosGatewayAsync(new
-            {
-                action = "send_notification",
-                customer_id = customerId,
-                title = title.Trim(),
-                body = body.Trim(),
-                notif_type = notifType
-            }, ct).ConfigureAwait(false);
+            long[]? cleanIds = customerIds != null && customerIds.Count > 0
+                ? customerIds.Where(id => id > 0).Distinct().ToArray()
+                : null;
+
+            object payload = cleanIds != null && cleanIds.Length > 1
+                ? new
+                {
+                    action = "send_notification",
+                    customer_ids = cleanIds,
+                    title = title.Trim(),
+                    body = body.Trim(),
+                    notif_type = notifType
+                }
+                : new
+                {
+                    action = "send_notification",
+                    customer_id = cleanIds != null && cleanIds.Length == 1 ? (long?)cleanIds[0] : null,
+                    title = title.Trim(),
+                    body = body.Trim(),
+                    notif_type = notifType
+                };
+
+            using var doc = await CallPosGatewayAsync(payload, ct).ConfigureAwait(false);
 
             if (doc == null || !doc.RootElement.TryGetProperty("ok", out var okp) || okp.ValueKind != JsonValueKind.True)
             {
@@ -1126,9 +1332,14 @@ namespace DoubleShoter.Services
             }
 
             int sent = doc.RootElement.TryGetProperty("push_sent", out var ps) ? ps.GetInt32() : 0;
+            int recipients = doc.RootElement.TryGetProperty("recipients_count", out var rc)
+                ? rc.GetInt32()
+                : (cleanIds?.Length ?? 0);
+
+            string targetNote = cleanIds != null ? $"إلى {recipients} زبون محدد" : "لجميع الزبائن";
             return (true, sent, sent > 0
-                ? $"تم إرسال الإشعار بنجاح (وصل فوراً عبر Push إلى {sent} جهاز + صندوق التطبيق)!"
-                : "تم إرسال الإشعار إلى صندوق تطبيق الزبائن بنجاح!");
+                ? $"تم إرسال الإشعار {targetNote} بنجاح (وصل فوراً عبر Push إلى {sent} جهاز + صندوق التطبيق)!"
+                : $"تم إرسال الإشعار {targetNote} إلى صندوق تطبيق الزبائن بنجاح!");
         }
 
         public async Task<(int BirthdayCount, int InactiveRemindedCount)> RunAutomatedRemindersAsync(bool sendInactivityReminders, CancellationToken ct = default)

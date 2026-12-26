@@ -14,6 +14,7 @@ namespace DoubleShoter.ViewModels
     {
         [ObservableProperty]
         private ObservableObject? _currentViewModel;
+        private LoyaltyViewModel? _cachedLoyaltyViewModel;
 
         partial void OnCurrentViewModelChanging(ObservableObject? oldValue, ObservableObject? newValue)
         {
@@ -445,6 +446,7 @@ namespace DoubleShoter.ViewModels
             ActiveShift = null;
             IsYoutubeVisible = false;
             IsYoutubeMiniVisible = false;
+            _cachedLoyaltyViewModel = null;
             CurrentViewModel = new LoginViewModel(this);
 
             if (Application.Current is App app)
@@ -462,12 +464,28 @@ namespace DoubleShoter.ViewModels
         [RelayCommand]
         public void NavigateToLoyalty()
         {
-            CurrentViewModel = new LoyaltyViewModel(this);
+            if (_cachedLoyaltyViewModel == null)
+            {
+                _cachedLoyaltyViewModel = new LoyaltyViewModel(this);
+            }
+            else
+            {
+                _cachedLoyaltyViewModel.RefreshInBackground();
+            }
+            CurrentViewModel = _cachedLoyaltyViewModel;
         }
 
         public void NavigateToLoyaltyCustomer(long customerId)
         {
-            CurrentViewModel = new LoyaltyViewModel(this, customerId);
+            if (_cachedLoyaltyViewModel == null)
+            {
+                _cachedLoyaltyViewModel = new LoyaltyViewModel(this, customerId);
+            }
+            else
+            {
+                _cachedLoyaltyViewModel.RefreshInBackground(customerId);
+            }
+            CurrentViewModel = _cachedLoyaltyViewModel;
         }
 
         public void HandleGlobalBarcodeScanned(string cardCode)

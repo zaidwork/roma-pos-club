@@ -13,9 +13,9 @@
     <Description>نظام إدارة مقهى روما - نقاط البيع والمخزون</Description>
     <Company>ROMA Cafe</Company>
     <Copyright>Copyright © 2026 ROMA Cafe</Copyright>
-    <Version>4.3.1</Version>
-    <AssemblyVersion>4.3.1.0</AssemblyVersion>
-    <FileVersion>4.3.1.0</FileVersion>
+    <Version>4.3.2</Version>
+    <AssemblyVersion>4.3.2.0</AssemblyVersion>
+    <FileVersion>4.3.2.0</FileVersion>
     <!-- GC & Startup Optimizations for Low-Spec Cashiers (Celeron J1900, 4GB RAM) -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
