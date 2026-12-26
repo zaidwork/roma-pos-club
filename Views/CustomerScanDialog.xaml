@@ -72,7 +72,7 @@
                             <StackPanel Grid.Column="0">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <TextBlock x:Name="CustomerNameText" Text="—" FontSize="18" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" VerticalAlignment="Center"/>
-                                    <Border Background="#FFF4E5" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="CustomerTierBadge" Background="#FFF4E5" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
                                         <TextBlock x:Name="CustomerTierText" Text="🥉 برونزي" FontSize="11.5" FontWeight="Bold" Foreground="#8C4A00"/>
                                     </Border>
                                 </StackPanel>
@@ -92,30 +92,56 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Points & Stamps Balances -->
+                    <!-- Points, Wallet Balance & Stamps Balances -->
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="8"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition x:Name="StampsColDef" Width="*"/>
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="12" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
                             <StackPanel>
                                 <TextBlock Text="رصيد النقاط" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeWarmBrush}"/>
-                                <TextBlock x:Name="PointsBalanceText" Text="0 / 100 نقطة" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,2,0,6"/>
+                                <TextBlock x:Name="PointsBalanceText" Text="0 / 100 نقطة" FontSize="15" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,2,0,6"/>
                                 <ProgressBar x:Name="PointsProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" Foreground="{StaticResource CoffeeWarmBrush}" Background="{StaticResource CoffeeLightTanBrush}"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="12" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
+                        <Border Grid.Column="2" Background="#EDF7F0" CornerRadius="10" Padding="12" BorderBrush="#9ED3B0" BorderThickness="1.2">
                             <StackPanel>
-                                <TextBlock Text="رصيد الأختام (الكاسات)" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeWarmBrush}"/>
-                                <TextBlock x:Name="StampsBalanceText" Text="0 / 7 أختام" FontSize="16" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,2,0,6"/>
+                                <TextBlock Text="💳 رصيد المحفظة" FontSize="11.5" FontWeight="Bold" Foreground="#1E5631"/>
+                                <TextBlock x:Name="WalletBalanceText" Text="0.00 ₪" FontSize="17" FontWeight="Black" Foreground="#145A32" Margin="0,2,0,2"/>
+                                <TextBlock Text="جاهز للخصم الجزئي/الكامل" FontSize="10" FontWeight="SemiBold" Foreground="#2D6A4F"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="StampsBalanceCard" Grid.Column="4" Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="12" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="رصيد الأختام" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CoffeeWarmBrush}"/>
+                                <TextBlock x:Name="StampsBalanceText" Text="0 / 7 أختام" FontSize="15" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,2,0,6"/>
                                 <ProgressBar x:Name="StampsProgressBar" Height="8" Minimum="0" Maximum="7" Value="0" Foreground="{StaticResource SuccessBrush}" Background="{StaticResource CoffeeLightTanBrush}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
+
+                    <!-- Wallet Balance Deduction Panel (Shown when customer has wallet balance > 0) -->
+                    <Border x:Name="WalletUsePanel" Background="#E8F6EE" CornerRadius="10" Padding="12" BorderBrush="#2D6A4F" BorderThickness="1.5" Margin="0,0,0,12" Visibility="Collapsed">
+                        <StackPanel>
+                            <CheckBox x:Name="UseWalletCheck" Content="خصم من رصيد المحفظة في هذه الفاتورة" FontSize="13.5" FontWeight="Bold" Foreground="#145A32" Checked="UseWalletCheck_Changed" Unchecked="UseWalletCheck_Changed"/>
+                            <Grid x:Name="WalletAmountRow" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="الحد الأقصى للخصم (₪):" FontSize="12" FontWeight="Bold" Foreground="#1E5631" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBox x:Name="WalletMaxAmountBox" Grid.Column="1" MinHeight="44" Height="44" FontSize="14" FontWeight="Bold" VerticalContentAlignment="Center" Padding="10,4"/>
+                            </Grid>
+                            <TextBlock Text="إن كانت الفاتورة أقل من رصيد المحفظة يُخصم مبلغ الفاتورة فقط ويبقى الباقي محفوظاً في محفظة الزبون." FontSize="11" FontWeight="SemiBold" Foreground="#1E5631" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- Available Rewards & Gifts Selector -->
                     <Border Background="{StaticResource WhiteBrush}" CornerRadius="10" Padding="12" BorderBrush="{StaticResource CoffeeLightTanBrush}" BorderThickness="1" Margin="0,0,0,12">

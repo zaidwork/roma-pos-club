@@ -347,6 +347,7 @@ namespace DoubleShoter.DataAccess
                 AddColumnIfNotExists(connection, "products", "isBestSeller", "INTEGER NOT NULL DEFAULT 0");
                 AddColumnIfNotExists(connection, "products", "customerDescription", "TEXT NOT NULL DEFAULT ''");
                 AddColumnIfNotExists(connection, "pending_loyalty_awards", "pointsSpent", "INTEGER NOT NULL DEFAULT 0");
+                AddColumnIfNotExists(connection, "pending_loyalty_awards", "walletSpent", "REAL NOT NULL DEFAULT 0");
                 AddColumnIfNotExists(connection, "pending_loyalty_awards", "redeemedItemName", "TEXT NULL");
 
                 using (var shiftIdxCmd = new SqliteCommand("CREATE INDEX IF NOT EXISTS idx_orders_shiftId ON orders(shiftId);", connection))
@@ -4844,10 +4845,10 @@ namespace DoubleShoter.DataAccess
                 using var cmd = new SqliteCommand(@"
                     INSERT OR IGNORE INTO pending_loyalty_awards
                         (idempotencyKey, customerId, customerName, orderTotal, orderId, tableNumber, cashierName,
-                         redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, pointsSpent, redeemedItemName, attempts, createdAt)
+                         redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, pointsSpent, walletSpent, redeemedItemName, attempts, createdAt)
                     VALUES
                         (@idem, @cid, @cname, @total, @oid, @tnum, @cashier,
-                         @rid, @itemsJson, @itemsSummary, @scannedAt, @visitNote, @redeemOnly, @pointsSpent, @redeemedItemName, 0, @createdAt);", conn, existingTx);
+                         @rid, @itemsJson, @itemsSummary, @scannedAt, @visitNote, @redeemOnly, @pointsSpent, @walletSpent, @redeemedItemName, 0, @createdAt);", conn, existingTx);
                 cmd.Parameters.AddWithValue("@idem", rec.IdempotencyKey.Trim());
                 cmd.Parameters.AddWithValue("@cid", rec.CustomerId);
                 cmd.Parameters.AddWithValue("@cname", rec.CustomerName ?? string.Empty);
@@ -4864,6 +4865,7 @@ namespace DoubleShoter.DataAccess
                 cmd.Parameters.AddWithValue("@visitNote", (object?)rec.VisitNote ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@redeemOnly", rec.RedeemOnly ? 1 : 0);
                 cmd.Parameters.AddWithValue("@pointsSpent", Math.Max(0, rec.PointsSpent));
+                cmd.Parameters.AddWithValue("@walletSpent", Math.Round(Math.Max(0, rec.WalletSpent), 2));
                 cmd.Parameters.AddWithValue("@redeemedItemName", (object?)rec.RedeemedItemName ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@createdAt", DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
                 cmd.ExecuteNonQuery();
@@ -4881,7 +4883,7 @@ namespace DoubleShoter.DataAccess
             using var cmd = new SqliteCommand(@"
                 SELECT id, idempotencyKey, customerId, customerName, orderTotal, orderId, tableNumber, cashierName,
                        redeemedRewardId, itemsJson, itemsSummary, scannedAtIso, visitNote, redeemOnly, attempts,
-                       COALESCE(pointsSpent, 0), redeemedItemName
+                       COALESCE(pointsSpent, 0), COALESCE(walletSpent, 0), redeemedItemName
                 FROM pending_loyalty_awards
                 ORDER BY id ASC
                 LIMIT @lim;", conn);
@@ -4907,7 +4909,8 @@ namespace DoubleShoter.DataAccess
                     RedeemOnly = r.GetInt32(13) != 0,
                     Attempts = r.GetInt32(14),
                     PointsSpent = r.IsDBNull(15) ? 0 : Math.Max(0, r.GetInt32(15)),
-                    RedeemedItemName = r.IsDBNull(16) ? null : r.GetString(16)
+                    WalletSpent = r.IsDBNull(16) ? 0 : Math.Round(Math.Max(0, r.GetDouble(16)), 2),
+                    RedeemedItemName = r.IsDBNull(17) ? null : r.GetString(17)
                 });
             }
             return list;

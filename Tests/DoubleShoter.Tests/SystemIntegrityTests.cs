@@ -1341,7 +1341,7 @@ namespace DoubleShoter.Tests
             Assert.Equal("آيس لاتيه", analytics.TopItems[0].ItemName);
             Assert.Equal(4, analytics.TopItems[0].TotalQuantity);
             Assert.Equal(39.0, analytics.AverageSpendPerVisit, 2);
-            Assert.Contains("مساءً", analytics.PeakAttendancePeriod);
+            Assert.Matches(@"الساعة\s+\d{2}:\d{2}\s*[صم]", analytics.PeakAttendancePeriod);
         }
 
         [Fact]
@@ -2111,6 +2111,189 @@ namespace DoubleShoter.Tests
             {
                 svc.ClearCache();
             }
+        }
+
+        [Fact]
+        public void ComputeCombinedOrderDiscounts_WalletPartialDeduction_PreservesRemainderAndHandlesFullDeduction()
+        {
+            // Case 1: Order (32) < Wallet (50) => deducts 32, net 0, 18 remains in wallet!
+            var att1 = new LoyaltyCustomer
+            {
+                Id = 1,
+                FullName = "زبون محفظة",
+                WalletBalance = 50.00
+            };
+            var list1 = new List<OrderLoyaltyAttachment>
+            {
+                new OrderLoyaltyAttachment { Customer = att1, UseWalletBalance = true }
+            };
+            var res1 = DoubleShoter.Services.LoyaltyService.ComputeCombinedOrderDiscounts(32.00, 0, list1);
+            Assert.Equal(32.00, res1.WalletDiscount);
+            Assert.Equal(0.00, res1.NetTotal);
+            Assert.Equal(32.00, list1[0].WalletAmountToSpend);
+
+            // Case 2: Order (70) > Wallet (50) => deducts 50, net 20!
+            var att2 = new LoyaltyCustomer
+            {
+                Id = 2,
+                FullName = "زبون محفظة",
+                WalletBalance = 50.00
+            };
+            var list2 = new List<OrderLoyaltyAttachment>
+            {
+                new OrderLoyaltyAttachment { Customer = att2, UseWalletBalance = true }
+            };
+            var res2 = DoubleShoter.Services.LoyaltyService.ComputeCombinedOrderDiscounts(70.00, 0, list2);
+            Assert.Equal(50.00, res2.WalletDiscount);
+            Assert.Equal(20.00, res2.NetTotal);
+            Assert.Equal(50.00, list2[0].WalletAmountToSpend);
+
+            // Case 3: Custom wallet cap (20) on bill 70 => deducts only 20, net 50!
+            var att3 = new LoyaltyCustomer
+            {
+                Id = 3,
+                FullName = "زبون محفظة",
+                WalletBalance = 50.00
+            };
+            var list3 = new List<OrderLoyaltyAttachment>
+            {
+                new OrderLoyaltyAttachment { Customer = att3, UseWalletBalance = true, MaxWalletBalanceSnapshot = 20.00 }
+            };
+            var res3 = DoubleShoter.Services.LoyaltyService.ComputeCombinedOrderDiscounts(70.00, 0, list3);
+            Assert.Equal(20.00, res3.WalletDiscount);
+            Assert.Equal(50.00, res3.NetTotal);
+            Assert.Equal(20.00, list3[0].WalletAmountToSpend);
+        }
+
+        [Fact]
+        public void AnalyzeCustomerProfile_ReportsExactClockTime_NotVagueRanges()
+        {
+            var localOffset = DateTimeOffset.Now.Offset;
+            var txs = new List<LoyaltyTransaction>
+            {
+                new LoyaltyTransaction
+                {
+                    TxType = "OrderEarn",
+                    OrderTotal = 25,
+                    ScannedAt = new DateTimeOffset(2026, 12, 20, 16, 20, 0, localOffset)
+                },
+                new LoyaltyTransaction
+                {
+                    TxType = "OrderEarn",
+                    OrderTotal = 35,
+                    ScannedAt = new DateTimeOffset(2026, 12, 21, 16, 24, 0, localOffset)
+                }
+            };
+
+            var analytics = DoubleShoter.Services.LoyaltyService.AnalyzeCustomerProfile(txs);
+            Assert.DoesNotContain("12 ظ - 5 م", analytics.PeakAttendancePeriod);
+            Assert.DoesNotContain("5 م - 10 م", analytics.PeakAttendancePeriod);
+            Assert.Matches(@"\d{1,2}:\d{2}\s*[صم]", analytics.PeakAttendancePeriod);
+        }
+
+        [Fact]
+        public void PrinterHelper_PrepareLogoForThermalPrint_ConvertsDarkBurgundyLogoToBlackOnWhite()
+        {
+            const int w = 64, h = 64;
+            int stride = w * 4;
+            byte[] pixels = new byte[stride * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * stride + x * 4;
+                    bool isEmblem = x >= 20 && x <= 44 && y >= 20 && y <= 44;
+                    if (isEmblem)
+                    {
+                        // Cream #F7EAD7 (BGR)
+                        pixels[idx] = 0xD7;
+                        pixels[idx + 1] = 0xEA;
+                        pixels[idx + 2] = 0xF7;
+                        pixels[idx + 3] = 0xFF;
+                    }
+                    else
+                    {
+                        // Dark burgundy #4A0E17 (BGR)
+                        pixels[idx] = 0x17;
+                        pixels[idx + 1] = 0x0E;
+                        pixels[idx + 2] = 0x4A;
+                        pixels[idx + 3] = 0xFF;
+                    }
+                }
+            }
+
+            var src = System.Windows.Media.Imaging.BitmapSource.Create(
+                w, h, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, stride);
+
+            var prepared = DoubleShoter.Helpers.PrinterHelper.PrepareLogoForThermalPrint(src);
+            Assert.NotNull(prepared);
+
+            byte[] outPixels = new byte[stride * h];
+            prepared!.CopyPixels(outPixels, stride, 0);
+
+            // Corner (dark burgundy background) MUST become pure white (>= 245)
+            Assert.True(outPixels[0] >= 245 && outPixels[1] >= 245 && outPixels[2] >= 245,
+                $"Expected white corner, got B={outPixels[0]} G={outPixels[1]} R={outPixels[2]}");
+
+            // Center (cream ROMA emblem) MUST become pure black (<= 20)
+            int cIdx = 32 * stride + 32 * 4;
+            Assert.True(outPixels[cIdx] <= 20 && outPixels[cIdx + 1] <= 20 && outPixels[cIdx + 2] <= 20,
+                $"Expected black emblem, got B={outPixels[cIdx]} G={outPixels[cIdx + 1]} R={outPixels[cIdx + 2]}");
+        }
+
+        [Fact]
+        public void PrinterHelper_BuildReceiptVisual_RespectsReceiptNotesFontSize()
+        {
+            Exception? staEx = null;
+            int prevSize = DoubleShoter.Helpers.SettingsHelper.Current.ReceiptNotesFontSize;
+            var t = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    DoubleShoter.Helpers.SettingsHelper.Current.ReceiptNotesFontSize = 24;
+                    var items = new List<DoubleShoter.ViewModels.POSOrderItem>
+                    {
+                        new DoubleShoter.ViewModels.POSOrderItem
+                        {
+                            ProductId = 1,
+                            NameAr = "لاتيه",
+                            BasePrice = 12,
+                            Quantity = 1,
+                            Note = "بدون سكر نهائياً"
+                        }
+                    };
+                    var visual = DoubleShoter.Helpers.PrinterHelper.BuildReceiptVisual(
+                        5, 101, "أحمد", items, 12, 0, "تجهيز سريع للضيوف");
+
+                    var textBlocks = new List<System.Windows.Controls.TextBlock>();
+                    void Walk(System.Windows.DependencyObject obj)
+                    {
+                        if (obj is System.Windows.Controls.TextBlock tb) textBlocks.Add(tb);
+                        if (obj is System.Windows.Controls.Border b && b.Child != null) Walk(b.Child);
+                        else if (obj is System.Windows.Controls.Panel p)
+                        {
+                            foreach (System.Windows.UIElement child in p.Children) Walk(child);
+                        }
+                    }
+                    Walk(visual);
+
+                    var itemNote = textBlocks.FirstOrDefault(tb => tb.Text.Contains("بدون سكر نهائياً"));
+                    var orderNote = textBlocks.FirstOrDefault(tb => tb.Text.Contains("تجهيز سريع للضيوف"));
+                    Assert.NotNull(itemNote);
+                    Assert.NotNull(orderNote);
+                    Assert.Equal(24, itemNote!.FontSize);
+                    Assert.Equal(24, orderNote!.FontSize);
+                }
+                catch (Exception ex) { staEx = ex; }
+                finally
+                {
+                    DoubleShoter.Helpers.SettingsHelper.Current.ReceiptNotesFontSize = prevSize;
+                }
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.Start();
+            t.Join();
+            if (staEx != null) throw new Exception("STA visual test failed", staEx);
         }
     }
 }

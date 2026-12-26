@@ -132,7 +132,9 @@ namespace DoubleShoter.Helpers
             double manualDiscountBaseline,
             int pointsToSpend = 0,
             string? pointsRedeemedProductName = null,
-            double pointsRedemptionDiscountAmount = 0)
+            double pointsRedemptionDiscountAmount = 0,
+            bool useWalletBalance = false,
+            double maxWalletCap = 0)
         {
             if (orderId <= 0 || customer == null) return;
 
@@ -142,6 +144,10 @@ namespace DoubleShoter.Helpers
                 : null;
             double cleanProdDisc = cleanPoints > 0 && double.IsFinite(pointsRedemptionDiscountAmount) && pointsRedemptionDiscountAmount > 0
                 ? Math.Round(pointsRedemptionDiscountAmount, 2)
+                : 0;
+            bool cleanUseWallet = useWalletBalance && customer.WalletBalance > 0.001;
+            double cleanWalletCap = cleanUseWallet && double.IsFinite(maxWalletCap) && maxWalletCap > 0
+                ? Math.Round(Math.Min(customer.WalletBalance, maxWalletCap), 2)
                 : 0;
 
             lock (_syncLock)
@@ -160,6 +166,9 @@ namespace DoubleShoter.Helpers
                     existing.PointsToSpend = cleanPoints;
                     existing.PointsRedeemedProductName = cleanProdName;
                     existing.PointsRedemptionDiscountAmount = cleanProdDisc;
+                    existing.UseWalletBalance = cleanUseWallet;
+                    existing.MaxWalletBalanceSnapshot = cleanWalletCap;
+                    if (!cleanUseWallet) existing.WalletAmountToSpend = 0;
                 }
                 else
                 {
@@ -170,6 +179,8 @@ namespace DoubleShoter.Helpers
                         PointsToSpend = cleanPoints,
                         PointsRedeemedProductName = cleanProdName,
                         PointsRedemptionDiscountAmount = cleanProdDisc,
+                        UseWalletBalance = cleanUseWallet,
+                        MaxWalletBalanceSnapshot = cleanWalletCap,
                         ScannedAt = DateTimeOffset.UtcNow
                     });
                 }

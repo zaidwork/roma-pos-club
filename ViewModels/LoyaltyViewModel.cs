@@ -62,8 +62,69 @@ namespace DoubleShoter.ViewModels
         public bool IsAdmin => _mainViewModel.IsAdmin;
 
         [ObservableProperty] private int _selectedTabIndex = 0;
+        [ObservableProperty] private int _customerSubTabIndex = 0; // 0 = الملخص والحضور, 1 = المحفظة والهدايا والخصم, 2 = سجل الزيارات والبيانات
+        [ObservableProperty] private bool _showAdvancedAudienceFilters = false;
         [ObservableProperty] private bool _isBusy = false;
         [ObservableProperty] private string _statusBanner = string.Empty;
+
+        public ObservableCollection<Product> MenuProducts { get; } = new();
+        [ObservableProperty] private Product? _selectedManualGiftProduct;
+        [ObservableProperty] private Product? _selectedWelcomeProduct;
+        [ObservableProperty] private Product? _selectedAutoRewardProduct;
+        [ObservableProperty] private Product? _selectedBirthdayProduct;
+
+        partial void OnSelectedManualGiftProductChanged(Product? value)
+        {
+            if (value == null) return;
+            NewGiftTitle = $"{value.NameAr} مجاناً";
+            NewGiftType = "FreeDrink";
+            NewGiftValue = Math.Round(Math.Max(0, value.Price), 2);
+        }
+
+        partial void OnSelectedWelcomeProductChanged(Product? value)
+        {
+            if (value == null) return;
+            SettingWelcomeRewardTitle = $"{value.NameAr} مجاناً (هدية الترحيب)";
+            SettingWelcomeRewardType = "FreeDrink";
+            SettingWelcomeRewardValue = Math.Round(Math.Max(0, value.Price), 2);
+        }
+
+        partial void OnSelectedAutoRewardProductChanged(Product? value)
+        {
+            if (value == null) return;
+            SettingAutoRewardTitle = $"{value.NameAr} مجاناً";
+            SettingAutoRewardType = "FreeDrink";
+            SettingAutoRewardValue = Math.Round(Math.Max(0, value.Price), 2);
+        }
+
+        partial void OnSelectedBirthdayProductChanged(Product? value)
+        {
+            if (value == null) return;
+            SettingBirthdayRewardTitle = $"هدية عيد ميلادك: {value.NameAr} مجاناً!";
+            SettingBirthdayRewardType = "FreeDrink";
+            SettingBirthdayRewardValue = Math.Round(Math.Max(0, value.Price), 2);
+        }
+
+        public bool IsSubTabSummary => CustomerSubTabIndex == 0;
+        public bool IsSubTabWalletAndGifts => CustomerSubTabIndex == 1;
+        public bool IsSubTabHistoryAndInfo => CustomerSubTabIndex == 2;
+
+        partial void OnCustomerSubTabIndexChanged(int value)
+        {
+            OnPropertyChanged(nameof(IsSubTabSummary));
+            OnPropertyChanged(nameof(IsSubTabWalletAndGifts));
+            OnPropertyChanged(nameof(IsSubTabHistoryAndInfo));
+        }
+
+        [RelayCommand]
+        private void SetCustomerSubTab(string? indexStr)
+        {
+            if (int.TryParse(indexStr, out int idx))
+                CustomerSubTabIndex = Math.Clamp(idx, 0, 2);
+        }
+
+        [RelayCommand]
+        private void ToggleAdvancedFilters() => ShowAdvancedAudienceFilters = !ShowAdvancedAudienceFilters;
 
         // Customers List & Search
         [ObservableProperty] private ObservableCollection<LoyaltyCustomer> _customers = new();
@@ -83,6 +144,7 @@ namespace DoubleShoter.ViewModels
                 EditBirthDate = value.BirthDate ?? string.Empty;
                 EditAutoDiscountType = string.IsNullOrWhiteSpace(value.AutoDiscountType) ? "None" : value.AutoDiscountType;
                 EditAutoDiscountValue = value.AutoDiscountValue;
+                EditCustomerTierSelection = value.TierLocked && !string.IsNullOrWhiteSpace(value.Tier) ? value.Tier : "Auto";
 
                 // Instant 0ms detail hydration from cache before refreshing from cloud
                 var cachedDetail = LoyaltyService.Instance.TryGetCachedCustomerDetail(value.Id);
@@ -125,6 +187,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private string _editBirthDate = string.Empty;
         [ObservableProperty] private string _editAutoDiscountType = "None";
         [ObservableProperty] private double _editAutoDiscountValue = 0.0;
+        [ObservableProperty] private string _editCustomerTierSelection = "Auto";
         [ObservableProperty] private ObservableCollection<CustomerReward> _selectedCustomerRewards = new();
         [ObservableProperty] private ObservableCollection<LoyaltyTransaction> _selectedCustomerTransactions = new();
 
@@ -136,9 +199,10 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private string _firstVisitDisplay = "لا توجد زيارات بعد";
         [ObservableProperty] private string _lastScanDisplay = "لا توجد عمليات مسح بعد";
 
-        // Manual Balance Adjustment
+        // Manual Balance Adjustment (Points, Stamps & Wallet Credit)
         [ObservableProperty] private int _adjustPointsDelta = 0;
         [ObservableProperty] private int _adjustStampsDelta = 0;
+        [ObservableProperty] private double _adjustWalletDelta = 0.0;
         [ObservableProperty] private string _adjustNotes = string.Empty;
 
         // Grant Manual Gift Form
@@ -226,22 +290,53 @@ namespace DoubleShoter.ViewModels
         partial void OnAudienceJoinedToChanged(DateTime? value) => ApplyAudienceFilter();
         partial void OnAudienceBirthdayThisMonthOnlyChanged(bool value) => ApplyAudienceFilter();
 
-        // Admin-Configurable Loyalty Settings Tab
+        // Admin-Configurable Loyalty Settings Tab (100% Admin Control — Zero Hidden Rules)
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingMode = "Points";
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingCurrencyUnit = 1.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingPointsPerCurrency = 1.0;
-        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private int _settingPointsTarget = 100;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private int _settingPointsTarget = 100;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingStampMinOrder = 10.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private int _settingStampsTarget = 7;
-        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingAutoRewardType = "FreeDrink";
-        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingAutoRewardValue = 15.0;
+
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(IsAutoRewardWalletCredit))] private bool _settingAutoRewardEnabled = true;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(IsAutoRewardWalletCredit))] private string _settingAutoRewardType = "FreeDrink";
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingAutoRewardValue = 15.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingAutoRewardTitle = "كاسة مجانية من ROMA Cafe";
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingPointValueIls = 0.5;
+
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private bool _settingWelcomeEnabled = true;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardType = "FreeDrink";
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingWelcomeRewardValue = 5.0;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardTitle = "اسبريسو وسط مجاناً (هدية الترحيب)";
+        [ObservableProperty] private int _settingWelcomeExpiryDays = 30;
+
+        [ObservableProperty] private bool _settingTiersEnabled = true;
+        [ObservableProperty] private int _settingTierSilverVisits = 8;
+        [ObservableProperty] private double _settingTierSilverSpent = 200.0;
+        [ObservableProperty] private int _settingTierGoldVisits = 20;
+        [ObservableProperty] private double _settingTierGoldSpent = 600.0;
+        [ObservableProperty] private int _settingTierVipVisits = 40;
+        [ObservableProperty] private double _settingTierVipSpent = 1500.0;
+
         [ObservableProperty] private bool _settingBirthdayEnabled = true;
         [ObservableProperty] private string _settingBirthdayRewardType = "FreeDrink";
         [ObservableProperty] private double _settingBirthdayRewardValue = 20.0;
         [ObservableProperty] private string _settingBirthdayRewardTitle = "هدية عيد ميلادك من ROMA Cafe!";
         [ObservableProperty] private int _settingInactivityDays = 14;
         [ObservableProperty] private string _settingInactivityMessage = string.Empty;
+
+        public bool IsAutoRewardWalletCredit => SettingAutoRewardEnabled && string.Equals(SettingAutoRewardType, "WalletCredit", StringComparison.OrdinalIgnoreCase);
+
+        public string WalletGoalPreviewText
+        {
+            get
+            {
+                int target = Math.Max(1, SettingPointsTarget);
+                double pVal = Math.Max(0, SettingPointValueIls);
+                double credit = pVal > 0 ? Math.Round(target * pVal, 2) : Math.Round(Math.Max(0, SettingAutoRewardValue), 2);
+                return $"عند جمع {target} نقطة × {pVal:0.##} ₪ = يُحوّل تلقائياً إلى {credit:F2} ₪ رصيد محفظة جاهز للصرف عند الكاشير!";
+            }
+        }
 
         public string RulesLivePreviewText
         {
@@ -259,11 +354,31 @@ namespace DoubleShoter.ViewModels
                 var calc = LoyaltyService.CalculateEarnedLoyalty(sample, 30.0);
                 var parts = new List<string>();
                 if (SettingMode == "Points" || SettingMode == "Both")
-                    parts.Add($"+{calc.PointsEarned} نقطة (والمكافأة عند {sample.PointsTarget} نقطة)");
+                    parts.Add($"+{calc.PointsEarned} نقطة (الهدف {sample.PointsTarget} نقطة)");
                 if (SettingMode == "Stamps" || SettingMode == "Both")
-                    parts.Add($"+{calc.StampsEarned} ختم (والمكافأة عند {sample.StampsTarget} أختام)");
-                string title = string.IsNullOrWhiteSpace(SettingAutoRewardTitle) ? "المكافأة التلقائية" : SettingAutoRewardTitle.Trim();
-                return $"مثال حي: فاتورة بقيمة 30 ₪ تمنح الزبون {string.Join(" و ", parts)} ← ثم تفتح له تلقائياً: «{title}».";
+                    parts.Add($"+{calc.StampsEarned} ختم (الهدف {sample.StampsTarget} أختام)");
+
+                string outcome;
+                if (!SettingAutoRewardEnabled)
+                {
+                    outcome = "بدون تحويل تلقائي (تجميع نقاط فقط)";
+                }
+                else if (string.Equals(SettingAutoRewardType, "WalletCredit", StringComparison.OrdinalIgnoreCase))
+                {
+                    double credit = SettingPointValueIls > 0 ? Math.Round(sample.PointsTarget * SettingPointValueIls, 2) : Math.Round(Math.Max(0, SettingAutoRewardValue), 2);
+                    outcome = $"تُحوّل تلقائياً إلى رصيد محفظة {credit:F2} ₪";
+                }
+                else
+                {
+                    string title = string.IsNullOrWhiteSpace(SettingAutoRewardTitle) ? "المكافأة التلقائية" : SettingAutoRewardTitle.Trim();
+                    outcome = $"تُفتح له هدية: «{title}»";
+                }
+
+                string welcome = SettingWelcomeEnabled
+                    ? $" | هدية الترحيب للتسجيل الجديد: «{SettingWelcomeRewardTitle}» ({SettingWelcomeRewardValue:0.##} ₪)"
+                    : " | هدية الترحيب: معطلة";
+
+                return $"مثال حي: فاتورة 30 ₪ تمنح الزبون {string.Join(" و ", parts)} ← {outcome}{welcome}.";
             }
         }
 
@@ -281,7 +396,25 @@ namespace DoubleShoter.ViewModels
             new() { Key = "Both", Label = "الاثنان معاً (نقاط + أختام)" }
         };
 
+        public List<KeyLabelOption> CustomerTierOptions { get; } = new()
+        {
+            new() { Key = "Auto", Label = "تلقائي (حسب الزيارات والإنفاق)" },
+            new() { Key = "Bronze", Label = "برونزي" },
+            new() { Key = "Silver", Label = "فضي" },
+            new() { Key = "Gold", Label = "ذهبي" },
+            new() { Key = "VIP", Label = "ماسي VIP" }
+        };
+
         public List<KeyLabelOption> RewardTypes { get; } = new()
+        {
+            new() { Key = "WalletCredit", Label = "تحويل لرصيد محفظة نقدي (₪)" },
+            new() { Key = "FreeDrink", Label = "مشروب / كاسة مجانية (حد أقصى ₪)" },
+            new() { Key = "PercentDiscount", Label = "خصم نسبة مئوية (%)" },
+            new() { Key = "FixedDiscount", Label = "خصم مبلغ ثابت (₪)" },
+            new() { Key = "CustomGift", Label = "هدية مخصصة (بقيمة ₪)" }
+        };
+
+        public List<KeyLabelOption> ManualGiftTypes { get; } = new()
         {
             new() { Key = "FreeDrink", Label = "مشروب / كاسة مجانية (حد أقصى ₪)" },
             new() { Key = "PercentDiscount", Label = "خصم نسبة مئوية (%)" },
@@ -324,6 +457,15 @@ namespace DoubleShoter.ViewModels
         {
             _mainViewModel = mainViewModel;
             _initialCustomerId = initialCustomerId;
+
+            try
+            {
+                var products = DataAccess.DatabaseHelper.GetProducts(false)
+                    .OrderBy(p => p.NameAr, StringComparer.CurrentCulture)
+                    .ToList();
+                foreach (var p in products) MenuProducts.Add(p);
+            }
+            catch { }
 
             // 0ms Instant Hydration from in-memory cache so opening Loyalty tab never freezes or shows blank screen!
             bool hadCache = LoyaltyService.Instance.TryGetCachedCrmSnapshot(out var cachedCusts, out var cachedSettings, out var cachedNotifs);
@@ -606,15 +748,89 @@ namespace DoubleShoter.ViewModels
             SettingPointsTarget = s.PointsTarget;
             SettingStampMinOrder = s.StampMinOrder;
             SettingStampsTarget = s.StampsTarget;
-            SettingAutoRewardType = s.AutoRewardType;
+            SettingAutoRewardEnabled = s.AutoRewardEnabled;
+            SettingAutoRewardType = string.IsNullOrWhiteSpace(s.AutoRewardType) ? "FreeDrink" : s.AutoRewardType;
             SettingAutoRewardValue = s.AutoRewardValue;
             SettingAutoRewardTitle = s.AutoRewardTitle;
+            SettingPointValueIls = s.PointValueIls >= 0 ? s.PointValueIls : 0.5;
+            SettingWelcomeEnabled = s.WelcomeRewardEnabled;
+            SettingWelcomeRewardType = string.IsNullOrWhiteSpace(s.WelcomeRewardType) ? "FreeDrink" : s.WelcomeRewardType;
+            SettingWelcomeRewardValue = s.WelcomeRewardValue;
+            SettingWelcomeRewardTitle = string.IsNullOrWhiteSpace(s.WelcomeRewardTitle) ? "اسبريسو وسط مجاناً (هدية الترحيب)" : s.WelcomeRewardTitle;
+            SettingWelcomeExpiryDays = s.WelcomeRewardExpiryDays;
+            SettingTiersEnabled = s.TiersEnabled;
+            SettingTierSilverVisits = Math.Max(1, s.TierSilverVisits);
+            SettingTierSilverSpent = Math.Max(0, s.TierSilverSpent);
+            SettingTierGoldVisits = Math.Max(1, s.TierGoldVisits);
+            SettingTierGoldSpent = Math.Max(0, s.TierGoldSpent);
+            SettingTierVipVisits = Math.Max(1, s.TierVipVisits);
+            SettingTierVipSpent = Math.Max(0, s.TierVipSpent);
             SettingBirthdayEnabled = s.BirthdayRewardEnabled;
             SettingBirthdayRewardType = s.BirthdayRewardType;
             SettingBirthdayRewardValue = s.BirthdayRewardValue;
             SettingBirthdayRewardTitle = s.BirthdayRewardTitle;
             SettingInactivityDays = s.InactivityReminderDays;
             SettingInactivityMessage = s.InactivityReminderMessage;
+        }
+
+        [RelayCommand]
+        private async Task SaveCustomerTierAsync()
+        {
+            if (SelectedCustomer == null) return;
+            var (ok, tier, locked) = await LoyaltyService.Instance.UpdateCustomerTierAsync(SelectedCustomer.Id, EditCustomerTierSelection);
+            if (ok)
+            {
+                SelectedCustomer.Tier = tier;
+                SelectedCustomer.TierLocked = locked;
+                string label = locked ? $"تم تثبيت فئة {SelectedCustomer.TierArabic}" : $"تم تفعيل الحساب التلقائي للفئة ({SelectedCustomer.TierArabic})";
+                ToastManager.ShowSuccess(label, "فئة الزبون");
+                await LoadAllAsync(silent: true, focusCustomerId: SelectedCustomer.Id);
+            }
+            else
+            {
+                ToastManager.ShowWarning("تعذر تحديث فئة الزبون حالياً.", "فئة الزبون");
+            }
+        }
+
+        [RelayCommand]
+        private async Task DeleteSelectedCustomerAsync()
+        {
+            if (SelectedCustomer == null) return;
+            var target = SelectedCustomer;
+            var confirm = MessageBox.Show(
+                $"هل أنت متأكد من حذف الزبون «{target.FullName}» ({target.CardCode}) نهائياً؟\nسيتم حذف بطاقته وهداياه وسجل زياراته بالكامل.",
+                "تأكيد حذف الزبون",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No,
+                MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            IsBusy = true;
+            try
+            {
+                bool ok = await LoyaltyService.Instance.DeleteCustomerAsync(target.Id);
+                if (ok)
+                {
+                    _selectedRecipientIds.Remove(target.Id);
+                    _allCustomers.RemoveAll(c => c.Id == target.Id);
+                    SelectedCustomer = null;
+                    TotalMembersCount = _allCustomers.Count;
+                    TotalVisitsSum = _allCustomers.Sum(c => c.TotalVisits);
+                    TotalVipDiscountMembersCount = _allCustomers.Count(c => c.HasAutoDiscount);
+                    ApplyCustomerFilter();
+                    ApplyAudienceFilter();
+                    ToastManager.ShowSuccess($"تم حذف حساب الزبون «{target.FullName}» بنجاح.", "حذف الزبون");
+                }
+                else
+                {
+                    ToastManager.ShowWarning("تعذر حذف الزبون حالياً.", "حذف الزبون");
+                }
+            }
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
         [RelayCommand]
@@ -720,9 +936,9 @@ namespace DoubleShoter.ViewModels
         private async Task ApplyManualBalanceAdjustAsync()
         {
             if (SelectedCustomer == null) return;
-            if (AdjustPointsDelta == 0 && AdjustStampsDelta == 0)
+            if (AdjustPointsDelta == 0 && AdjustStampsDelta == 0 && Math.Abs(AdjustWalletDelta) < 0.001)
             {
-                ToastManager.ShowWarning("أدخل قيمة موجبة أو سالبة لتعديل النقاط أو الأختام.", "تعديل الرصيد");
+                ToastManager.ShowWarning("أدخل قيمة موجبة أو سالبة لتعديل النقاط أو الأختام أو رصيد المحفظة.", "تعديل الرصيد");
                 return;
             }
 
@@ -732,15 +948,17 @@ namespace DoubleShoter.ViewModels
                 AdjustPointsDelta,
                 AdjustStampsDelta,
                 AdjustNotes,
-                adminName);
+                adminName,
+                AdjustWalletDelta);
 
             if (ok)
             {
                 AdjustPointsDelta = 0;
                 AdjustStampsDelta = 0;
+                AdjustWalletDelta = 0;
                 AdjustNotes = string.Empty;
-                ToastManager.ShowSuccess("تم تعديل رصيد الزبون وتسجيل الحركة بنجاح!", "تعديل الرصيد");
-                await LoadAllAsync(silent: true);
+                ToastManager.ShowSuccess("تم تعديل رصيد الزبون والمحفظة وتسجيل الحركة بنجاح!", "تعديل الرصيد");
+                await LoadAllAsync(silent: true, focusCustomerId: SelectedCustomer.Id);
             }
             else
             {
@@ -939,9 +1157,23 @@ namespace DoubleShoter.ViewModels
                     PointsTarget = SettingPointsTarget,
                     StampMinOrder = SettingStampMinOrder,
                     StampsTarget = SettingStampsTarget,
+                    AutoRewardEnabled = SettingAutoRewardEnabled,
                     AutoRewardType = SettingAutoRewardType,
                     AutoRewardValue = SettingAutoRewardValue,
                     AutoRewardTitle = SettingAutoRewardTitle,
+                    PointValueIls = Math.Max(0, SettingPointValueIls),
+                    WelcomeRewardEnabled = SettingWelcomeEnabled,
+                    WelcomeRewardType = SettingWelcomeRewardType,
+                    WelcomeRewardValue = Math.Max(0, SettingWelcomeRewardValue),
+                    WelcomeRewardTitle = SettingWelcomeRewardTitle,
+                    WelcomeRewardExpiryDays = Math.Max(0, SettingWelcomeExpiryDays),
+                    TiersEnabled = SettingTiersEnabled,
+                    TierSilverVisits = Math.Max(1, SettingTierSilverVisits),
+                    TierSilverSpent = Math.Max(0, SettingTierSilverSpent),
+                    TierGoldVisits = Math.Max(1, SettingTierGoldVisits),
+                    TierGoldSpent = Math.Max(0, SettingTierGoldSpent),
+                    TierVipVisits = Math.Max(1, SettingTierVipVisits),
+                    TierVipSpent = Math.Max(0, SettingTierVipSpent),
                     BirthdayRewardEnabled = SettingBirthdayEnabled,
                     BirthdayRewardType = SettingBirthdayRewardType,
                     BirthdayRewardValue = SettingBirthdayRewardValue,

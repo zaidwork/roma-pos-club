@@ -16,6 +16,8 @@ import {
   isRewardAvailable,
   formatEarnRuleSummaryAr,
   formatTxTypeAr,
+  computeTierProgress,
+  formatExactDateTimeAr,
 } from './loyaltyHelpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -163,7 +165,7 @@ test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-de
   assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
 
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.6/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /roma-club-v4\.7/, 'sw.js cache name must be bumped');
   assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
 
   const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
@@ -175,7 +177,7 @@ test('brand icons and transparent notification badge are properly configured for
     assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
   }
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.6/);
+  assert.match(swSrc, /roma-club-v4\.7/);
   assert.match(swSrc, /\/badge\.png/);
 
   const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
@@ -203,4 +205,62 @@ test('formatEarnRuleSummaryAr, formatTxTypeAr, and Apple burgundy-beige theme ar
   const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
   assert.match(appSrc, /formatEarnRuleSummaryAr/, 'App.jsx must display live earn rule summary');
   assert.match(appSrc, /كيف تعمل بطاقة ROMA Club/, 'App.jsx must include practical 3-step guide');
+});
+
+test('wallet cashback balance, goal rewards, tier toggles, exact clock time, and long-notification overflow guards work cleanly', () => {
+  const walletProgress = computeProgress(
+    { points: 60, stamps: 2, wallet_balance: 50 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'WalletCredit', point_value_ils: 0.5, tiers_enabled: true }
+  );
+  assert.equal(walletProgress.walletBalance, 50);
+  assert.equal(walletProgress.autoRewardEnabled, true);
+  assert.equal(walletProgress.pointsRemaining, 40);
+  assert.match(walletProgress.pointsGoalRewardLabel, /50/);
+  assert.match(walletProgress.pointsGoalRewardLabel, /محفظ/);
+
+  const disabledAuto = computeProgress(
+    { points: 40, wallet_balance: 0 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: false, tiers_enabled: false }
+  );
+  assert.equal(disabledAuto.autoRewardEnabled, false);
+  assert.equal(disabledAuto.tiersEnabled, false);
+
+  const walletRule = formatEarnRuleSummaryAr({
+    mode: 'Points',
+    currency_unit: 1,
+    points_per_currency: 1,
+    points_target: 100,
+    auto_reward_enabled: true,
+    auto_reward_type: 'WalletCredit',
+    point_value_ils: 0.5,
+  });
+  assert.match(walletRule, /50/);
+  assert.match(walletRule, /محفظ/);
+
+  const tierDisabled = computeTierProgress(
+    { tier: 'Bronze', total_visits: 3, total_spent: 60 },
+    { tiers_enabled: false }
+  );
+  assert.equal(tierDisabled.enabled, false);
+
+  const tierOn = computeTierProgress(
+    { tier: 'Bronze', total_visits: 3, total_spent: 60 },
+    { tiers_enabled: true, tier_silver_visits: 8, tier_silver_spent: 200, tier_gold_visits: 20, tier_gold_spent: 600, tier_vip_visits: 40, tier_vip_spent: 1500 }
+  );
+  assert.equal(tierOn.enabled, true);
+  assert.equal(tierOn.nextTierLabel, 'فضي');
+  assert.equal(tierOn.spentRemaining, 140);
+
+  assert.equal(formatTxTypeAr('WalletCredit'), 'إضافة رصيد للمحفظة');
+  assert.equal(formatTxTypeAr('WalletSpent'), 'خصم من رصيد المحفظة');
+  assert.equal(formatTxTypeAr('WelcomeGift'), 'هدية الترحيب');
+
+  const exactDt = formatExactDateTimeAr('2026-12-25T14:20:00.000Z');
+  assert.match(exactDt, /\d{1,2}:\d{2}/);
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /overflow-wrap:anywhere|break-words/, 'App.jsx must guard long notifications against horizontal overflow');
+  assert.match(appSrc, /line-clamp-3/, 'App.jsx must clamp long notification bodies in feed');
+  assert.match(appSrc, /اقرأ كامل الإشعار/, 'App.jsx must provide a reading sheet button for long notifications');
+  assert.match(appSrc, /رصيد محفظتك/, 'App.jsx must prominently display customer wallet balance');
 });

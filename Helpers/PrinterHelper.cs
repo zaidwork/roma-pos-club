@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -661,6 +662,138 @@ namespace DoubleShoter.Helpers
             };
         }
 
+        private static readonly ConcurrentDictionary<string, BitmapSource> _thermalLogoCache = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Converts any logo (including dark burgundy backgrounds with cream emblems like ROMA Cafe)
+        /// into a crisp, high-contrast black-on-white thermal bitmap so thermal printers NEVER print a solid black box.
+        /// </summary>
+        public static BitmapSource? PrepareLogoForThermalPrint(BitmapSource? source)
+        {
+            if (source == null) return null;
+            try
+            {
+                BitmapSource bgra = source.Format == PixelFormats.Bgra32
+                    ? source
+                    : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+
+                int width = bgra.PixelWidth;
+                int height = bgra.PixelHeight;
+                if (width <= 0 || height <= 0) return source;
+
+                int stride = width * 4;
+                byte[] pixels = new byte[stride * height];
+                bgra.CopyPixels(pixels, stride, 0);
+
+                // Sample border pixels (top/bottom/left/right strips) to detect dark-background logos
+                double borderLumSum = 0;
+                int borderCount = 0;
+                double maxLum = 0;
+                double minLum = 255;
+
+                int band = Math.Max(1, Math.Min(4, Math.Min(width, height) / 10));
+                for (int y = 0; y < height; y++)
+                {
+                    bool isYBorder = y < band || y >= height - band;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int idx = y * stride + x * 4;
+                        byte a = pixels[idx + 3];
+                        if (a < 128) continue;
+
+                        double lum = 0.114 * pixels[idx] + 0.587 * pixels[idx + 1] + 0.299 * pixels[idx + 2];
+                        if (lum > maxLum) maxLum = lum;
+                        if (lum < minLum) minLum = lum;
+
+                        if (isYBorder || x < band || x >= width - band)
+                        {
+                            borderLumSum += lum;
+                            borderCount++;
+                        }
+                    }
+                }
+
+                double avgBorderLum = borderCount > 0 ? borderLumSum / borderCount : 255;
+                bool isDarkBackgroundWithLightArt = borderCount > 0 && avgBorderLum < 120 && (maxLum - avgBorderLum) >= 55;
+                double invThreshold = avgBorderLum + (maxLum - avgBorderLum) * 0.45;
+
+                byte[] output = new byte[stride * height];
+                for (int i = 0; i < pixels.Length; i += 4)
+                {
+                    byte b = pixels[i];
+                    byte g = pixels[i + 1];
+                    byte r = pixels[i + 2];
+                    byte a = pixels[i + 3];
+
+                    byte outVal;
+                    if (isDarkBackgroundWithLightArt)
+                    {
+                        if (a < 96)
+                        {
+                            outVal = 255;
+                        }
+                        else
+                        {
+                            double lum = 0.114 * b + 0.587 * g + 0.299 * r;
+                            outVal = lum >= invThreshold ? (byte)0 : (byte)255;
+                        }
+                    }
+                    else
+                    {
+                        // Composite onto white for light/transparent logos
+                        double alpha = a / 255.0;
+                        double cb = b * alpha + 255.0 * (1.0 - alpha);
+                        double cg = g * alpha + 255.0 * (1.0 - alpha);
+                        double cr = r * alpha + 255.0 * (1.0 - alpha);
+                        double lum = 0.114 * cb + 0.587 * cg + 0.299 * cr;
+                        outVal = lum < 175 ? (byte)0 : (byte)255;
+                    }
+
+                    output[i] = outVal;
+                    output[i + 1] = outVal;
+                    output[i + 2] = outVal;
+                    output[i + 3] = 255;
+                }
+
+                var result = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
+                result.WritePixels(new Int32Rect(0, 0, width, height), output, stride, 0);
+                result.Freeze();
+                return result;
+            }
+            catch
+            {
+                return source;
+            }
+        }
+
+        public static BitmapSource? GetThermalReceiptLogo(string? customLogoPath)
+        {
+            string key = string.IsNullOrWhiteSpace(customLogoPath)
+                ? "pack://application:,,,/maine logo.png"
+                : customLogoPath.Trim();
+
+            if (_thermalLogoCache.TryGetValue(key, out var cached))
+                return cached;
+
+            BitmapSource? raw = null;
+            if (!string.IsNullOrWhiteSpace(customLogoPath))
+            {
+                try { raw = ImageCacheHelper.GetImage(customLogoPath, 320); } catch { }
+            }
+            if (raw == null)
+            {
+                try { raw = ImageCacheHelper.GetImage("pack://application:,,,/maine logo.png", 320); } catch { }
+            }
+
+            if (raw == null) return null;
+            var prepared = PrepareLogoForThermalPrint(raw);
+            if (prepared != null)
+            {
+                _thermalLogoCache[key] = prepared;
+            }
+            return prepared;
+        }
+
         /// <summary>
         /// Builds a self-contained, fully rendered visual receipt element with explicit layout and typography.
         /// Does NOT depend on un-evaluated Window templates, guaranteeing 100% complete items, modifiers, and notes.
@@ -685,6 +818,7 @@ namespace DoubleShoter.Helpers
             double headerFontSize = settings.ReceiptHeaderFontSize > 14 ? settings.ReceiptHeaderFontSize : 26;
             double itemFontSize = settings.ReceiptItemFontSize > 10 ? settings.ReceiptItemFontSize : 18;
             double priceFontSize = settings.ReceiptPriceFontSize > 12 ? settings.ReceiptPriceFontSize : 22;
+            double notesFontSize = Math.Clamp(settings.ReceiptNotesFontSize > 0 ? settings.ReceiptNotesFontSize : 20, 12, 36);
             double dividerThickness = settings.ReceiptDividerThickness > 0.5 ? settings.ReceiptDividerThickness : 2.0;
 
             var rootBorder = new Border
@@ -729,30 +863,10 @@ namespace DoubleShoter.Helpers
                 mainStack.Children.Add(badgeBorder);
             }
 
-            // Logo (if enabled and present)
+            // Logo (automatically converted to crisp black-on-white thermal bitmap — never prints a solid black square!)
             if (settings.ShowReceiptLogo)
             {
-                string logoPath = settings.ReceiptLogoPath;
-                ImageSource? logoSource = null;
-
-                if (!string.IsNullOrWhiteSpace(logoPath))
-                {
-                    try
-                    {
-                        logoSource = ImageCacheHelper.GetImage(logoPath, 300);
-                    }
-                    catch { }
-                }
-
-                if (logoSource == null)
-                {
-                    try
-                    {
-                        logoSource = ImageCacheHelper.GetImage("pack://application:,,,/maine logo.png", 300);
-                    }
-                    catch { }
-                }
-
+                ImageSource? logoSource = GetThermalReceiptLogo(settings.ReceiptLogoPath);
                 if (logoSource != null)
                 {
                     double logoSize = Math.Max(30, Math.Min(140, settings.ReceiptLogoSize));
@@ -955,16 +1069,16 @@ namespace DoubleShoter.Helpers
                     });
                 }
 
-                // Item Specific Note
+                // Item Specific Note (bold & configurable size for crisp laser/thermal readability)
                 if (settings.ShowItemNotes && !string.IsNullOrWhiteSpace(item.Note))
                 {
                     itemDetails.Children.Add(new TextBlock
                     {
                         Text = $"📝 ملاحظة: {item.Note}",
-                        FontSize = Math.Max(10, itemFontSize - 2),
-                        FontWeight = titleWeight,
+                        FontSize = notesFontSize,
+                        FontWeight = FontWeights.Black,
                         TextWrapping = TextWrapping.Wrap,
-                        Margin = new Thickness(4, 2, 0, 0)
+                        Margin = new Thickness(4, 3, 0, 2)
                     });
                 }
 
@@ -1053,31 +1167,31 @@ namespace DoubleShoter.Helpers
             grandGrid.Children.Add(grandVal);
             mainStack.Children.Add(grandGrid);
 
-            // General Order Notes
+            // General Order Notes (prominent box + configurable bold font size for kitchen/laser clarity)
             if (settings.ShowOrderNotes && !string.IsNullOrWhiteSpace(orderNotes))
             {
                 var notesBorder = new Border
                 {
                     BorderBrush = Brushes.Black,
-                    BorderThickness = new Thickness(1.5),
+                    BorderThickness = new Thickness(2.0),
                     CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(10, 6, 10, 6),
-                    Margin = new Thickness(0, 6, 0, 6)
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Margin = new Thickness(0, 8, 0, 8)
                 };
                 var notesStack = new StackPanel();
                 notesStack.Children.Add(new TextBlock
                 {
                     Text = "📝 ملاحظات الطلب:",
-                    FontSize = 13,
-                    FontWeight = titleWeight
+                    FontSize = Math.Max(14, notesFontSize - 2),
+                    FontWeight = FontWeights.Black
                 });
                 notesStack.Children.Add(new TextBlock
                 {
                     Text = orderNotes,
-                    FontSize = 15,
-                    FontWeight = titleWeight,
+                    FontSize = notesFontSize,
+                    FontWeight = FontWeights.Black,
                     TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 3, 0, 0)
+                    Margin = new Thickness(0, 4, 0, 0)
                 });
                 notesBorder.Child = notesStack;
                 mainStack.Children.Add(notesBorder);

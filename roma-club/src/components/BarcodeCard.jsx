@@ -30,11 +30,12 @@ function Code128Svg({ value, height = 70, width = 2.0, fontSize = 17 }) {
   return <svg ref={svgRef} className="w-full max-w-[300px] h-auto mx-auto block" />;
 }
 
-export default function BarcodeCard({ customer }) {
+export default function BarcodeCard({ customer, tiersEnabled = true }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const tierInfo = formatTierArabic(customer?.tier);
   const cardCode = customer?.card_code || 'RM-000000';
+  const walletBal = Math.max(0, Number(customer?.wallet_balance || 0));
 
   const handleCopyCode = async (e) => {
     e.stopPropagation();
@@ -70,12 +71,14 @@ export default function BarcodeCard({ customer }) {
             </div>
           </div>
 
-          <span className={`px-3 py-1 rounded-full text-[11px] font-black border shadow-sm shrink-0 ${tierInfo.color}`}>
-            {tierInfo.badge}
-          </span>
+          {tiersEnabled && (
+            <span className={`px-3 py-1 rounded-full text-[11px] font-black border shadow-sm shrink-0 ${tierInfo.color}`}>
+              {tierInfo.badge}
+            </span>
+          )}
         </div>
 
-        {/* Member Identity & Permanent VIP Discount */}
+        {/* Member Identity, Wallet Credit Pill & Permanent VIP Discount */}
         <div className="mb-4 relative z-10 flex items-end justify-between gap-2 flex-wrap">
           <div className="min-w-0">
             <p className="text-[10.5px] font-bold text-[#F3DFC4]/70 mb-0.5">حامل البطاقة</p>
@@ -84,16 +87,23 @@ export default function BarcodeCard({ customer }) {
               {customer?.phone}
             </p>
           </div>
-          {customer?.auto_discount_type &&
-            customer.auto_discount_type !== 'None' &&
-            Number(customer.auto_discount_value) > 0 && (
-              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#E9F7EF] text-[#1A5E3A] border border-[#A8E0BE] shadow-sm">
-                🏷️ خصم دائم:{' '}
-                {customer.auto_discount_type === 'Percent'
-                  ? `${Number(customer.auto_discount_value)}%`
-                  : `${Number(customer.auto_discount_value)} ₪`}
+          <div className="flex flex-wrap gap-1.5 items-center">
+            {walletBal > 0 && (
+              <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#E9F7EF] text-[#145A32] border border-[#9ED3B0] shadow-sm">
+                💳 محفظتك: {walletBal.toFixed(2)} ₪
               </span>
             )}
+            {customer?.auto_discount_type &&
+              customer.auto_discount_type !== 'None' &&
+              Number(customer.auto_discount_value) > 0 && (
+                <span className="px-3 py-1 rounded-full text-[11px] font-black bg-[#E9F7EF] text-[#1A5E3A] border border-[#A8E0BE] shadow-sm">
+                  🏷️ خصم دائم:{' '}
+                  {customer.auto_discount_type === 'Percent'
+                    ? `${Number(customer.auto_discount_value)}%`
+                    : `${Number(customer.auto_discount_value)} ₪`}
+                </span>
+              )}
+          </div>
         </div>
 
         {/* High-Contrast Apple Wallet White Barcode Well */}

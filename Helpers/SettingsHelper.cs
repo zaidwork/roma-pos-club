@@ -55,6 +55,7 @@ namespace DoubleShoter.Helpers
         public int ReceiptItemFontSize { get; set; } = 18; // 12 - 26 px
         public int ReceiptHeaderFontSize { get; set; } = 26; // 16 - 36 px
         public int ReceiptPriceFontSize { get; set; } = 22; // 13 - 32 px
+        public int ReceiptNotesFontSize { get; set; } = 20; // 12 - 36 px
         public double ReceiptDividerThickness { get; set; } = 2.0; // 0.5 - 4.0 px
         public int ReceiptPaperPadding { get; set; } = 10; // 0 - 30 px
         public string ReceiptDividerStyle { get; set; } = "Solid"; // "Solid", "Dashed", "Dotted"

@@ -148,9 +148,23 @@ CREATE TABLE IF NOT EXISTS public.roma_loyalty_settings (
     points_target INT NOT NULL DEFAULT 100 CHECK (points_target > 0),
     stamp_min_order NUMERIC(10, 2) NOT NULL DEFAULT 10.00 CHECK (stamp_min_order >= 0),
     stamps_target INT NOT NULL DEFAULT 7 CHECK (stamps_target > 0),
-    auto_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (auto_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift')),
+    auto_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    auto_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (auto_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit')),
     auto_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 15.00 CHECK (auto_reward_value >= 0),
     auto_reward_title TEXT NOT NULL DEFAULT 'كاسة مجانية من ROMA Cafe ☕',
+    point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0),
+    welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (welcome_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit')),
+    welcome_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 5.00 CHECK (welcome_reward_value >= 0),
+    welcome_reward_title TEXT NOT NULL DEFAULT 'اسبريسو وسط مجاناً (هدية الترحيب)',
+    welcome_reward_expiry_days INT NOT NULL DEFAULT 30 CHECK (welcome_reward_expiry_days >= 0),
+    tiers_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    tier_silver_visits INT NOT NULL DEFAULT 8 CHECK (tier_silver_visits >= 1),
+    tier_silver_spent NUMERIC(10, 2) NOT NULL DEFAULT 200.00 CHECK (tier_silver_spent >= 0),
+    tier_gold_visits INT NOT NULL DEFAULT 20 CHECK (tier_gold_visits >= 1),
+    tier_gold_spent NUMERIC(10, 2) NOT NULL DEFAULT 600.00 CHECK (tier_gold_spent >= 0),
+    tier_vip_visits INT NOT NULL DEFAULT 40 CHECK (tier_vip_visits >= 1),
+    tier_vip_spent NUMERIC(10, 2) NOT NULL DEFAULT 1500.00 CHECK (tier_vip_spent >= 0),
     birthday_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     birthday_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (birthday_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift')),
     birthday_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 20.00 CHECK (birthday_reward_value >= 0),
@@ -173,6 +187,8 @@ CREATE TABLE IF NOT EXISTS public.roma_customers (
     total_visits INT NOT NULL DEFAULT 0 CHECK (total_visits >= 0),
     total_spent NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (total_spent >= 0),
     tier TEXT NOT NULL DEFAULT 'Bronze' CHECK (tier IN ('Bronze', 'Silver', 'Gold', 'VIP')),
+    tier_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    wallet_balance NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (wallet_balance >= 0),
     auto_discount_type TEXT NOT NULL DEFAULT 'None' CHECK (auto_discount_type IN ('None', 'Percent', 'Fixed')),
     auto_discount_value NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (auto_discount_value >= 0),
     last_visit_at TIMESTAMPTZ NULL,
@@ -213,7 +229,7 @@ CREATE TABLE IF NOT EXISTS public.roma_customer_rewards (
     title TEXT NOT NULL,
     reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift')),
     reward_value NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (reward_value >= 0),
-    source TEXT NOT NULL DEFAULT 'Manual' CHECK (source IN ('AutoPoints', 'AutoStamps', 'Birthday', 'Manual', 'Campaign')),
+    source TEXT NOT NULL DEFAULT 'Manual' CHECK (source IN ('AutoPoints', 'AutoStamps', 'Birthday', 'Manual', 'Campaign', 'Welcome')),
     notes TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'Available' CHECK (status IN ('Available', 'Redeemed', 'Expired', 'Revoked')),
     expires_at TIMESTAMPTZ NULL,
@@ -227,9 +243,10 @@ CREATE TABLE IF NOT EXISTS public.roma_customer_rewards (
 CREATE TABLE IF NOT EXISTS public.roma_loyalty_transactions (
     id BIGSERIAL PRIMARY KEY,
     customer_id BIGINT NOT NULL REFERENCES public.roma_customers(id) ON DELETE CASCADE,
-    tx_type TEXT NOT NULL CHECK (tx_type IN ('OrderEarn', 'ManualAdjust', 'RewardEarned', 'RewardRedeemed', 'BirthdayGift')),
+    tx_type TEXT NOT NULL CHECK (tx_type IN ('OrderEarn', 'ManualAdjust', 'RewardEarned', 'RewardRedeemed', 'BirthdayGift', 'PointsRedeemed', 'WalletCredit', 'WalletSpent', 'WelcomeGift')),
     points_delta INT NOT NULL DEFAULT 0,
     stamps_delta INT NOT NULL DEFAULT 0,
+    wallet_delta NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     order_total NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     order_id BIGINT NULL,
     table_number INT NULL,
@@ -280,6 +297,59 @@ ALTER TABLE public.roma_loyalty_transactions
     ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE public.roma_loyalty_transactions
     ADD COLUMN IF NOT EXISTS idempotency_key TEXT NULL;
+ALTER TABLE public.roma_loyalty_transactions
+    ADD COLUMN IF NOT EXISTS wallet_delta NUMERIC(12, 2) NOT NULL DEFAULT 0.00;
+
+-- Idempotent v4.4.0 upgrades: wallet balance, tier lock, welcome gift, full admin control toggles & dynamic tier thresholds
+ALTER TABLE public.roma_customers
+    ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (wallet_balance >= 0);
+ALTER TABLE public.roma_customers
+    ADD COLUMN IF NOT EXISTS tier_locked BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS auto_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink';
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS welcome_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 5.00 CHECK (welcome_reward_value >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS welcome_reward_title TEXT NOT NULL DEFAULT 'اسبريسو وسط مجاناً (هدية الترحيب)';
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS welcome_reward_expiry_days INT NOT NULL DEFAULT 30 CHECK (welcome_reward_expiry_days >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tiers_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_silver_visits INT NOT NULL DEFAULT 8 CHECK (tier_silver_visits >= 1);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_silver_spent NUMERIC(10, 2) NOT NULL DEFAULT 200.00 CHECK (tier_silver_spent >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_gold_visits INT NOT NULL DEFAULT 20 CHECK (tier_gold_visits >= 1);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_gold_spent NUMERIC(10, 2) NOT NULL DEFAULT 600.00 CHECK (tier_gold_spent >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_vip_visits INT NOT NULL DEFAULT 40 CHECK (tier_vip_visits >= 1);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS tier_vip_spent NUMERIC(10, 2) NOT NULL DEFAULT 1500.00 CHECK (tier_vip_spent >= 0);
+
+ALTER TABLE public.roma_loyalty_settings DROP CONSTRAINT IF EXISTS roma_loyalty_settings_auto_reward_type_check;
+ALTER TABLE public.roma_loyalty_settings ADD CONSTRAINT roma_loyalty_settings_auto_reward_type_check
+    CHECK (auto_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit'));
+
+ALTER TABLE public.roma_loyalty_settings DROP CONSTRAINT IF EXISTS roma_loyalty_settings_welcome_reward_type_check;
+ALTER TABLE public.roma_loyalty_settings ADD CONSTRAINT roma_loyalty_settings_welcome_reward_type_check
+    CHECK (welcome_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit'));
+
+ALTER TABLE public.roma_customer_rewards DROP CONSTRAINT IF EXISTS roma_customer_rewards_source_check;
+ALTER TABLE public.roma_customer_rewards ADD CONSTRAINT roma_customer_rewards_source_check
+    CHECK (source IN ('AutoPoints', 'AutoStamps', 'Birthday', 'Manual', 'Campaign', 'Welcome'));
+
+ALTER TABLE public.roma_loyalty_transactions DROP CONSTRAINT IF EXISTS roma_loyalty_transactions_tx_type_check;
+ALTER TABLE public.roma_loyalty_transactions ADD CONSTRAINT roma_loyalty_transactions_tx_type_check
+    CHECK (tx_type IN ('OrderEarn', 'ManualAdjust', 'RewardEarned', 'RewardRedeemed', 'BirthdayGift', 'PointsRedeemed', 'WalletCredit', 'WalletSpent', 'WelcomeGift'));
 
 -- Indexes for fast lookup, barcode scan, CRM search, and batch push delivery
 CREATE UNIQUE INDEX IF NOT EXISTS idx_roma_loyalty_tx_idempotency
@@ -355,7 +425,34 @@ BEGIN
 END;
 $$;
 
--- 5A. Register New Customer (Name + Phone + Password + Optional BirthDate)
+CREATE OR REPLACE FUNCTION public.roma_compute_tier_dynamic(
+    p_visits INT,
+    p_spent NUMERIC,
+    p_s_visits INT,
+    p_s_spent NUMERIC,
+    p_g_visits INT,
+    p_g_spent NUMERIC,
+    p_v_visits INT,
+    p_v_spent NUMERIC
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = ''
+AS $$
+BEGIN
+    IF p_spent >= COALESCE(p_v_spent, 1500) OR p_visits >= COALESCE(p_v_visits, 40) THEN
+        RETURN 'VIP';
+    ELSIF p_spent >= COALESCE(p_g_spent, 600) OR p_visits >= COALESCE(p_g_visits, 20) THEN
+        RETURN 'Gold';
+    ELSIF p_spent >= COALESCE(p_s_spent, 200) OR p_visits >= COALESCE(p_s_visits, 8) THEN
+        RETURN 'Silver';
+    END IF;
+    RETURN 'Bronze';
+END;
+$$;
+
+-- 5A. Register New Customer (Name + Phone + Password + Optional BirthDate + Admin-Controlled Welcome Gift)
 CREATE OR REPLACE FUNCTION public.register_roma_customer(
     p_full_name TEXT,
     p_phone TEXT,
@@ -376,6 +473,9 @@ DECLARE
     v_token_hash TEXT;
     v_attempt INT := 0;
     v_customer JSONB;
+    v_settings RECORD;
+    v_welcome_title TEXT;
+    v_welcome_msg TEXT;
 BEGIN
     v_name := TRIM(COALESCE(p_full_name, ''));
     v_phone := public.roma_normalize_phone(p_phone);
@@ -424,12 +524,47 @@ BEGIN
     INSERT INTO public.roma_customer_sessions (token_hash, customer_id, expires_at)
     VALUES (v_token_hash, v_customer_id, NOW() + INTERVAL '90 days');
 
+    SELECT * INTO v_settings FROM public.roma_loyalty_settings WHERE id = 1;
+    v_welcome_msg := 'تم تفعيل كرتك الرقمي بنجاح! أبرز الباركود للكاشير في كل زيارة لتجمع نقاطك وهداياك.';
+
+    IF FOUND AND COALESCE(v_settings.welcome_reward_enabled, FALSE) THEN
+        v_welcome_title := COALESCE(NULLIF(TRIM(v_settings.welcome_reward_title), ''), 'هدية الترحيب من ROMA Cafe');
+        IF v_settings.welcome_reward_type = 'WalletCredit' AND COALESCE(v_settings.welcome_reward_value, 0) > 0 THEN
+            UPDATE public.roma_customers
+            SET wallet_balance = ROUND(wallet_balance + v_settings.welcome_reward_value, 2),
+                updated_at = NOW()
+            WHERE id = v_customer_id;
+
+            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, wallet_delta, notes, created_by)
+            VALUES (v_customer_id, 'WelcomeGift', ROUND(v_settings.welcome_reward_value, 2), 'هدية الترحيب: إضافة ' || ROUND(v_settings.welcome_reward_value, 2)::TEXT || ' ₪ لمحفظتك', 'System');
+
+            v_welcome_msg := 'تم تفعيل كرتك الرقمي وإضافة رصيد ترحيبي بقيمة ' || ROUND(v_settings.welcome_reward_value, 2)::TEXT || ' ₪ في محفظتك! أبرز الباركود للكاشير لاستخدامه.';
+        ELSE
+            INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, expires_at, created_by)
+            VALUES (
+                v_customer_id,
+                v_welcome_title,
+                COALESCE(v_settings.welcome_reward_type, 'FreeDrink'),
+                COALESCE(v_settings.welcome_reward_value, 5.00),
+                'Welcome',
+                'هدية ترحيب تلقائية عند تسجيل حساب جديد',
+                CASE WHEN COALESCE(v_settings.welcome_reward_expiry_days, 30) > 0 THEN NOW() + (v_settings.welcome_reward_expiry_days || ' days')::INTERVAL ELSE NULL END,
+                'System'
+            );
+
+            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, notes, created_by)
+            VALUES (v_customer_id, 'WelcomeGift', 'هدية الترحيب: ' || v_welcome_title, 'System');
+
+            v_welcome_msg := 'تم تفعيل كرتك الرقمي ومنحك هدية الترحيب: ' || v_welcome_title || '! أبرز الباركود للكاشير للاستمتاع بها.';
+        END IF;
+    END IF;
+
     INSERT INTO public.roma_loyalty_notifications (customer_id, title, body, notif_type)
     VALUES (
         v_customer_id,
         'أهلاً بك في ROMA Club ☕✨',
-        'تم تفعيل كرتك الرقمي بنجاح! أبرز الباركود للكاشير في كل زيارة لتجمع نقاطك وهداياك.',
-        'General'
+        v_welcome_msg,
+        CASE WHEN FOUND AND COALESCE(v_settings.welcome_reward_enabled, FALSE) THEN 'Reward' ELSE 'General' END
     );
 
     SELECT to_jsonb(c) INTO v_customer FROM public.roma_customers c WHERE c.id = v_customer_id;
@@ -772,10 +907,11 @@ BEGIN
 END;
 $$;
 
--- 5H. Atomic Order Award & Reward Redemption RPC (called by POS on payment, split payment & paid debt!)
+-- 5H. Atomic Order Award, Wallet Cashback & Reward Redemption RPC (called by POS on payment, split payment & paid debt!)
 DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT);
 DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT);
 DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN);
+DROP FUNCTION IF EXISTS public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT);
 
 CREATE OR REPLACE FUNCTION public.award_loyalty_for_order(
     p_customer_id BIGINT,
@@ -791,7 +927,8 @@ CREATE OR REPLACE FUNCTION public.award_loyalty_for_order(
     p_idempotency_key TEXT DEFAULT NULL,
     p_redeem_only BOOLEAN DEFAULT FALSE,
     p_points_spent INT DEFAULT 0,
-    p_redeemed_item_name TEXT DEFAULT NULL
+    p_redeemed_item_name TEXT DEFAULT NULL,
+    p_wallet_spent NUMERIC DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -804,6 +941,11 @@ DECLARE
     v_points_earned INT := 0;
     v_stamps_earned INT := 0;
     v_points_spent INT := GREATEST(0, COALESCE(p_points_spent, 0));
+    v_wallet_spent NUMERIC(12, 2) := ROUND(GREATEST(0, COALESCE(p_wallet_spent, 0)), 2);
+    v_actual_wallet_spent NUMERIC(12, 2) := 0.00;
+    v_wallet_credited NUMERIC(12, 2) := 0.00;
+    v_credit NUMERIC(12, 2) := 0.00;
+    v_new_wallet NUMERIC(12, 2) := 0.00;
     v_redeemed_item TEXT := NULLIF(LEFT(TRIM(COALESCE(p_redeemed_item_name, '')), 120), '');
     v_new_points INT;
     v_new_stamps INT;
@@ -830,7 +972,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'CUSTOMER_NOT_FOUND');
     END IF;
 
-    -- Idempotency guard: safe retries never double-award points or double-redeem gifts!
+    -- Idempotency guard: safe retries never double-award points, wallet credit, or double-redeem gifts!
     IF v_idem IS NOT NULL AND EXISTS (
         SELECT 1 FROM public.roma_loyalty_transactions WHERE idempotency_key = v_idem
     ) THEN
@@ -841,12 +983,15 @@ BEGIN
             'stamps_earned', 0,
             'new_points', v_cust.points,
             'new_stamps', v_cust.stamps,
+            'new_wallet_balance', v_cust.wallet_balance,
+            'wallet_spent', 0,
+            'wallet_credited', 0,
             'tier', v_cust.tier,
             'unlocked_count', 0
         );
     END IF;
 
-    -- 0. Atomically verify and deduct direct product points redemption if supplied
+    -- 0A. Atomically verify and deduct direct product points redemption if supplied
     IF v_points_spent > 0 THEN
         IF v_cust.points < v_points_spent THEN
             RETURN jsonb_build_object('ok', false, 'error', 'INSUFFICIENT_POINTS', 'current_points', v_cust.points);
@@ -871,6 +1016,37 @@ BEGIN
             v_effective_summary,
             v_effective_scanned,
             'استبدال ' || v_points_spent::TEXT || ' نقطة مقابل: ' || COALESCE(v_redeemed_item, 'منتج مجاني'),
+            COALESCE(p_cashier_name, 'كاشير'),
+            CASE WHEN COALESCE(p_redeem_only, FALSE) AND p_redeemed_reward_id IS NULL AND v_wallet_spent = 0 THEN v_idem ELSE NULL END
+        );
+    END IF;
+
+    -- 0B. Atomically verify and deduct wallet balance (supports partial deduction keeping remainder!)
+    IF v_wallet_spent > 0 THEN
+        IF v_wallet_spent > COALESCE(v_cust.wallet_balance, 0) + 0.01 THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'INSUFFICIENT_WALLET', 'current_wallet_balance', v_cust.wallet_balance);
+        END IF;
+
+        v_actual_wallet_spent := ROUND(LEAST(COALESCE(v_cust.wallet_balance, 0), v_wallet_spent), 2);
+        v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) - v_actual_wallet_spent), 2);
+        UPDATE public.roma_customers
+        SET wallet_balance = v_new_wallet,
+            updated_at = NOW()
+        WHERE id = p_customer_id;
+        v_cust.wallet_balance := v_new_wallet;
+
+        INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, wallet_delta, order_total, order_id, table_number, items_json, items_summary, scanned_at, notes, created_by, idempotency_key)
+        VALUES (
+            p_customer_id,
+            'WalletSpent',
+            -v_actual_wallet_spent,
+            COALESCE(p_order_total, 0),
+            p_order_id,
+            p_table_number,
+            v_effective_items,
+            v_effective_summary,
+            v_effective_scanned,
+            'خصم من رصيد المحفظة (' || v_actual_wallet_spent::TEXT || ' ₪) — المتبقي في المحفظة: ' || v_new_wallet::TEXT || ' ₪',
             COALESCE(p_cashier_name, 'كاشير'),
             CASE WHEN COALESCE(p_redeem_only, FALSE) AND p_redeemed_reward_id IS NULL THEN v_idem ELSE NULL END
         );
@@ -906,7 +1082,7 @@ BEGIN
         END IF;
     END IF;
 
-    -- Debt checkout mode: redeem any used gift immediately so it cannot be reused,
+    -- Debt checkout mode: redeem gift/points/wallet immediately so they cannot be reused,
     -- but DO NOT grant points/stamps/visits/spend until the debt invoice is paid off in full!
     IF COALESCE(p_redeem_only, FALSE) THEN
         RETURN jsonb_build_object(
@@ -916,6 +1092,9 @@ BEGIN
             'stamps_earned', 0,
             'new_points', v_cust.points,
             'new_stamps', v_cust.stamps,
+            'new_wallet_balance', v_cust.wallet_balance,
+            'wallet_spent', v_actual_wallet_spent,
+            'wallet_credited', 0,
             'tier', v_cust.tier,
             'unlocked_count', 0,
             'redeemed_title', v_redeemed_title
@@ -935,39 +1114,79 @@ BEGIN
 
     v_new_points := v_cust.points + v_points_earned;
     v_new_stamps := v_cust.stamps + v_stamps_earned;
+    v_new_wallet := COALESCE(v_cust.wallet_balance, 0);
     v_new_visits := v_cust.total_visits + 1;
     v_new_spent := ROUND(v_cust.total_spent + GREATEST(0, COALESCE(p_order_total, 0)), 2);
 
-    -- 3. Auto-unlock rewards whenever points_target or stamps_target is reached
-    IF v_settings.mode IN ('Points', 'Both') AND v_settings.points_target > 0 THEN
-        WHILE v_new_points >= v_settings.points_target LOOP
-            v_new_points := v_new_points - v_settings.points_target;
-            v_unlocked_count := v_unlocked_count + 1;
-            INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, created_by)
-            VALUES (p_customer_id, v_settings.auto_reward_title, v_settings.auto_reward_type, v_settings.auto_reward_value, 'AutoPoints', 'مكافأة تلقائية لاكتمال النقاط', 'System');
+    -- 3. Auto-unlock rewards or convert directly to wallet credit (ONLY when auto_reward_enabled is ON!)
+    IF COALESCE(v_settings.auto_reward_enabled, TRUE) THEN
+        IF v_settings.mode IN ('Points', 'Both') AND v_settings.points_target > 0 THEN
+            WHILE v_new_points >= v_settings.points_target LOOP
+                v_new_points := v_new_points - v_settings.points_target;
+                v_unlocked_count := v_unlocked_count + 1;
 
-            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, order_id, table_number, scanned_at, notes, created_by)
-            VALUES (p_customer_id, 'RewardEarned', -v_settings.points_target, p_order_id, p_table_number, v_effective_scanned, 'فتح مكافأة تلقائية: ' || v_settings.auto_reward_title, 'System');
-        END LOOP;
+                IF v_settings.auto_reward_type = 'WalletCredit' THEN
+                    v_credit := CASE
+                        WHEN COALESCE(v_settings.point_value_ils, 0) > 0 THEN ROUND(v_settings.points_target * v_settings.point_value_ils, 2)
+                        ELSE ROUND(GREATEST(0, COALESCE(v_settings.auto_reward_value, 0)), 2)
+                    END;
+                    v_new_wallet := ROUND(v_new_wallet + v_credit, 2);
+                    v_wallet_credited := ROUND(v_wallet_credited + v_credit, 2);
+
+                    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, wallet_delta, order_id, table_number, scanned_at, notes, created_by)
+                    VALUES (p_customer_id, 'WalletCredit', -v_settings.points_target, v_credit, p_order_id, p_table_number, v_effective_scanned, 'تحويل تلقائي لرصيد المحفظة: +' || v_credit::TEXT || ' ₪', 'System');
+                ELSE
+                    INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, created_by)
+                    VALUES (p_customer_id, v_settings.auto_reward_title, v_settings.auto_reward_type, v_settings.auto_reward_value, 'AutoPoints', 'مكافأة تلقائية لاكتمال النقاط', 'System');
+
+                    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, order_id, table_number, scanned_at, notes, created_by)
+                    VALUES (p_customer_id, 'RewardEarned', -v_settings.points_target, p_order_id, p_table_number, v_effective_scanned, 'فتح مكافأة تلقائية: ' || v_settings.auto_reward_title, 'System');
+                END IF;
+            END LOOP;
+        END IF;
+
+        IF v_settings.mode IN ('Stamps', 'Both') AND v_settings.stamps_target > 0 THEN
+            WHILE v_new_stamps >= v_settings.stamps_target LOOP
+                v_new_stamps := v_new_stamps - v_settings.stamps_target;
+                v_unlocked_count := v_unlocked_count + 1;
+
+                IF v_settings.auto_reward_type = 'WalletCredit' THEN
+                    v_credit := ROUND(GREATEST(0, COALESCE(v_settings.auto_reward_value, 0)), 2);
+                    v_new_wallet := ROUND(v_new_wallet + v_credit, 2);
+                    v_wallet_credited := ROUND(v_wallet_credited + v_credit, 2);
+
+                    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, stamps_delta, wallet_delta, order_id, table_number, scanned_at, notes, created_by)
+                    VALUES (p_customer_id, 'WalletCredit', -v_settings.stamps_target, v_credit, p_order_id, p_table_number, v_effective_scanned, 'تحويل تلقائي لرصيد المحفظة: +' || v_credit::TEXT || ' ₪', 'System');
+                ELSE
+                    INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, created_by)
+                    VALUES (p_customer_id, v_settings.auto_reward_title, v_settings.auto_reward_type, v_settings.auto_reward_value, 'AutoStamps', 'مكافأة تلقائية لاكتمال الأختام', 'System');
+
+                    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, stamps_delta, order_id, table_number, scanned_at, notes, created_by)
+                    VALUES (p_customer_id, 'RewardEarned', -v_settings.stamps_target, p_order_id, p_table_number, v_effective_scanned, 'فتح مكافأة تلقائية: ' || v_settings.auto_reward_title, 'System');
+                END IF;
+            END LOOP;
+        END IF;
     END IF;
 
-    IF v_settings.mode IN ('Stamps', 'Both') AND v_settings.stamps_target > 0 THEN
-        WHILE v_new_stamps >= v_settings.stamps_target LOOP
-            v_new_stamps := v_new_stamps - v_settings.stamps_target;
-            v_unlocked_count := v_unlocked_count + 1;
-            INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, created_by)
-            VALUES (p_customer_id, v_settings.auto_reward_title, v_settings.auto_reward_type, v_settings.auto_reward_value, 'AutoStamps', 'مكافأة تلقائية لاكتمال الأختام', 'System');
-
-            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, stamps_delta, order_id, table_number, scanned_at, notes, created_by)
-            VALUES (p_customer_id, 'RewardEarned', -v_settings.stamps_target, p_order_id, p_table_number, v_effective_scanned, 'فتح مكافأة تلقائية: ' || v_settings.auto_reward_title, 'System');
-        END LOOP;
+    IF COALESCE(v_cust.tier_locked, FALSE) OR NOT COALESCE(v_settings.tiers_enabled, TRUE) THEN
+        v_new_tier := v_cust.tier;
+    ELSE
+        v_new_tier := public.roma_compute_tier_dynamic(
+            v_new_visits,
+            v_new_spent,
+            v_settings.tier_silver_visits,
+            v_settings.tier_silver_spent,
+            v_settings.tier_gold_visits,
+            v_settings.tier_gold_spent,
+            v_settings.tier_vip_visits,
+            v_settings.tier_vip_spent
+        );
     END IF;
-
-    v_new_tier := public.roma_compute_tier(v_new_visits, v_new_spent);
 
     UPDATE public.roma_customers
     SET points = v_new_points,
         stamps = v_new_stamps,
+        wallet_balance = v_new_wallet,
         total_visits = v_new_visits,
         total_spent = v_new_spent,
         tier = v_new_tier,
@@ -998,9 +1217,16 @@ BEGIN
     );
 
     -- 4. Build notification message & persist in customer's inbox
-    IF v_unlocked_count > 0 THEN
+    IF v_wallet_credited > 0 THEN
+        v_notif_title := '💰 مبروك يا ' || v_cust.full_name || '! تم تحويل نقاطك لرصيد نقدي';
+        v_notif_body := 'أُضيف ' || v_wallet_credited::TEXT || ' ₪ إلى محفظتك! رصيد محفظتك الآن: ' || v_new_wallet::TEXT || ' ₪ جاهزة للصرف عند الكاشير.';
+    ELSIF v_unlocked_count > 0 THEN
         v_notif_title := '🎉 مبروك يا ' || v_cust.full_name || '! فتحت هدية جديدة';
         v_notif_body := 'حصلت على: ' || v_settings.auto_reward_title || ' في ROMA Cafe! يمكنك استخدامها في زيارتك القادمة.';
+    ELSIF v_actual_wallet_spent > 0 THEN
+        v_notif_title := '💳 تم الخصم من محفظة ROMA Club';
+        v_notif_body := 'تم خصم ' || v_actual_wallet_spent::TEXT || ' ₪ من محفظتك — المتبقي في محفظتك: ' || v_new_wallet::TEXT || ' ₪' ||
+            CASE WHEN v_points_earned > 0 THEN ' (+' || v_points_earned::TEXT || ' نقطة جديدة).' ELSE '.' END;
     ELSIF v_points_spent > 0 THEN
         v_notif_title := '🎁 تم استبدال نقاطك بنجاح في ROMA Cafe';
         v_notif_body := 'تم خصم ' || v_points_spent::TEXT || ' نقطة مقابل ' || COALESCE(v_redeemed_item, 'منتج مجاني') ||
@@ -1017,7 +1243,7 @@ BEGIN
     END IF;
 
     INSERT INTO public.roma_loyalty_notifications (customer_id, title, body, notif_type)
-    VALUES (p_customer_id, v_notif_title, TRIM(v_notif_body), CASE WHEN v_unlocked_count > 0 THEN 'Reward' ELSE 'Points' END);
+    VALUES (p_customer_id, v_notif_title, TRIM(v_notif_body), CASE WHEN v_unlocked_count > 0 OR v_wallet_credited > 0 THEN 'Reward' ELSE 'Points' END);
 
     RETURN jsonb_build_object(
         'ok', true,
@@ -1025,9 +1251,16 @@ BEGIN
         'stamps_earned', v_stamps_earned,
         'new_points', v_new_points,
         'new_stamps', v_new_stamps,
+        'new_wallet_balance', v_new_wallet,
+        'wallet_spent', v_actual_wallet_spent,
+        'wallet_credited', v_wallet_credited,
         'tier', v_new_tier,
         'unlocked_count', v_unlocked_count,
-        'unlocked_title', CASE WHEN v_unlocked_count > 0 THEN v_settings.auto_reward_title ELSE NULL END,
+        'unlocked_title', CASE
+            WHEN v_wallet_credited > 0 THEN 'رصيد محفظة +' || v_wallet_credited::TEXT || ' ₪'
+            WHEN v_unlocked_count > 0 THEN v_settings.auto_reward_title
+            ELSE NULL
+        END,
         'redeemed_title', v_redeemed_title,
         'notification_title', v_notif_title,
         'notification_body', TRIM(v_notif_body)
@@ -1035,13 +1268,16 @@ BEGIN
 END;
 $$;
 
--- 5I. Manual Balance Adjustment RPC (from POS CRM)
+-- 5I. Manual Balance Adjustment RPC (Points, Stamps & Wallet Credit — from POS CRM)
+DROP FUNCTION IF EXISTS public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.adjust_roma_customer_balance(
     p_customer_id BIGINT,
     p_points_delta INT,
     p_stamps_delta INT,
     p_notes TEXT DEFAULT 'تعديل يدوي من الإدارة',
-    p_admin_name TEXT DEFAULT 'مدير النظام'
+    p_admin_name TEXT DEFAULT 'مدير النظام',
+    p_wallet_delta NUMERIC DEFAULT 0
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -1052,6 +1288,8 @@ DECLARE
     v_cust RECORD;
     v_new_points INT;
     v_new_stamps INT;
+    v_wallet_delta NUMERIC(12, 2) := ROUND(COALESCE(p_wallet_delta, 0), 2);
+    v_new_wallet NUMERIC(12, 2);
 BEGIN
     SELECT * INTO v_cust FROM public.roma_customers WHERE id = p_customer_id FOR UPDATE;
     IF NOT FOUND THEN
@@ -1060,17 +1298,27 @@ BEGIN
 
     v_new_points := GREATEST(0, v_cust.points + COALESCE(p_points_delta, 0));
     v_new_stamps := GREATEST(0, v_cust.stamps + COALESCE(p_stamps_delta, 0));
+    v_new_wallet := ROUND(GREATEST(0, COALESCE(v_cust.wallet_balance, 0) + v_wallet_delta), 2);
 
     UPDATE public.roma_customers
     SET points = v_new_points,
         stamps = v_new_stamps,
+        wallet_balance = v_new_wallet,
         updated_at = NOW()
     WHERE id = p_customer_id;
 
-    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, stamps_delta, notes, created_by)
-    VALUES (p_customer_id, 'ManualAdjust', COALESCE(p_points_delta, 0), COALESCE(p_stamps_delta, 0), COALESCE(NULLIF(TRIM(p_notes), ''), 'تعديل يدوي من الإدارة'), COALESCE(p_admin_name, 'مدير النظام'));
+    INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, stamps_delta, wallet_delta, notes, created_by)
+    VALUES (
+        p_customer_id,
+        'ManualAdjust',
+        COALESCE(p_points_delta, 0),
+        COALESCE(p_stamps_delta, 0),
+        v_wallet_delta,
+        COALESCE(NULLIF(TRIM(p_notes), ''), 'تعديل يدوي من الإدارة'),
+        COALESCE(p_admin_name, 'مدير النظام')
+    );
 
-    RETURN jsonb_build_object('ok', true, 'points', v_new_points, 'stamps', v_new_stamps);
+    RETURN jsonb_build_object('ok', true, 'points', v_new_points, 'stamps', v_new_stamps, 'wallet_balance', v_new_wallet);
 END;
 $$;
 
@@ -1155,13 +1403,13 @@ REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM PU
 REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) TO service_role;
 
-REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT) TO service_role;
+REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT, NUMERIC) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT, NUMERIC) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.award_loyalty_for_order(BIGINT, NUMERIC, BIGINT, INT, TEXT, BIGINT, JSONB, TEXT, TIMESTAMPTZ, TEXT, TEXT, BOOLEAN, INT, TEXT, NUMERIC) TO service_role;
 
-REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT) TO service_role;
+REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT, NUMERIC) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT, NUMERIC) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.adjust_roma_customer_balance(BIGINT, INT, INT, TEXT, TEXT, NUMERIC) TO service_role;
 
 REVOKE ALL ON FUNCTION public.issue_birthday_rewards_today() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.issue_birthday_rewards_today() FROM anon, authenticated;

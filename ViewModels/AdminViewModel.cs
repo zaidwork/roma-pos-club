@@ -216,6 +216,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private int _receiptItemFontSize = 15;
         [ObservableProperty] private int _receiptHeaderFontSize = 22;
         [ObservableProperty] private int _receiptPriceFontSize = 17;
+        [ObservableProperty] private int _receiptNotesFontSize = 20;
         [ObservableProperty] private double _receiptDividerThickness = 1.5;
         [ObservableProperty] private int _receiptPaperPadding = 8;
         [ObservableProperty] private string _receiptDividerStyle = "Dashed";
@@ -274,6 +275,7 @@ namespace DoubleShoter.ViewModels
             ReceiptHeaderFontSize = 28;
             ReceiptItemFontSize = 20;
             ReceiptPriceFontSize = 24;
+            ReceiptNotesFontSize = 22;
             ReceiptFontWeight = "ExtraBold";
             ReceiptPrintDarkness = "Maximum";
             ReceiptPaperPadding = 10;
@@ -326,7 +328,13 @@ namespace DoubleShoter.ViewModels
             }
         }
 
-        partial void OnReceiptLogoPathChanged(string value) => OnPropertyChanged(nameof(AbsoluteReceiptLogoPath));
+        public ImageSource? LiveReceiptLogoSource => PrinterHelper.GetThermalReceiptLogo(ReceiptLogoPath);
+
+        partial void OnReceiptLogoPathChanged(string value)
+        {
+            OnPropertyChanged(nameof(AbsoluteReceiptLogoPath));
+            OnPropertyChanged(nameof(LiveReceiptLogoSource));
+        }
 
         // Weather Location Settings
         [ObservableProperty] private ObservableCollection<string> _supportedCities = new();
@@ -522,6 +530,7 @@ namespace DoubleShoter.ViewModels
             ReceiptItemFontSize = SettingsHelper.Current.ReceiptItemFontSize;
             ReceiptHeaderFontSize = SettingsHelper.Current.ReceiptHeaderFontSize;
             ReceiptPriceFontSize = SettingsHelper.Current.ReceiptPriceFontSize;
+            ReceiptNotesFontSize = Math.Clamp(SettingsHelper.Current.ReceiptNotesFontSize > 0 ? SettingsHelper.Current.ReceiptNotesFontSize : 20, 12, 36);
             ReceiptDividerThickness = SettingsHelper.Current.ReceiptDividerThickness;
             ReceiptPaperPadding = SettingsHelper.Current.ReceiptPaperPadding;
             ReceiptDividerStyle = SettingsHelper.Current.ReceiptDividerStyle;
@@ -1496,6 +1505,7 @@ namespace DoubleShoter.ViewModels
             SettingsHelper.Current.ReceiptItemFontSize = ReceiptItemFontSize;
             SettingsHelper.Current.ReceiptHeaderFontSize = ReceiptHeaderFontSize;
             SettingsHelper.Current.ReceiptPriceFontSize = ReceiptPriceFontSize;
+            SettingsHelper.Current.ReceiptNotesFontSize = Math.Clamp(ReceiptNotesFontSize, 12, 36);
             SettingsHelper.Current.ReceiptDividerThickness = ReceiptDividerThickness;
             SettingsHelper.Current.ReceiptPaperPadding = ReceiptPaperPadding;
             SettingsHelper.Current.ReceiptDividerStyle = ReceiptDividerStyle;

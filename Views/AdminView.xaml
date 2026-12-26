@@ -1845,6 +1845,9 @@
                                     <TextBlock Text="{Binding ReceiptPriceFontSize, StringFormat={}حجم خط الأسعار والإجمالي: {0} بكسل}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDarkTextBrush}" Margin="0,0,0,4"/>
                                     <Slider Minimum="13" Maximum="45" Value="{Binding ReceiptPriceFontSize}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,10"/>
 
+                                    <TextBlock Text="{Binding ReceiptNotesFontSize, StringFormat={}حجم خط الملاحظات (للطلب والأصناف): {0} بكسل}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" Margin="0,0,0,4"/>
+                                    <Slider Minimum="12" Maximum="36" Value="{Binding ReceiptNotesFontSize}" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,10"/>
+
                                     <TextBlock Text="{Binding ReceiptDividerThickness, StringFormat={}سماكة خطوط الفواصل: {0:F1} بكسل}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDarkTextBrush}" Margin="0,0,0,4"/>
                                     <Slider Minimum="0.5" Maximum="5.0" Value="{Binding ReceiptDividerThickness}" TickFrequency="0.5" IsSnapToTickEnabled="True"/>
                                 </StackPanel>
@@ -1916,8 +1919,8 @@
                                                 <TextBlock Text="{Binding ReceiptCashierBadge}" FontSize="15" FontWeight="Black" Foreground="White" TextAlignment="Center"/>
                                             </Border>
 
-                                            <!-- Logo -->
-                                            <Image Source="{Binding AbsoluteReceiptLogoPath, Converter={StaticResource ImageThumbnailConverter}}" 
+                                            <!-- Logo (exact thermal black-on-white preview matching physical printout!) -->
+                                            <Image Source="{Binding LiveReceiptLogoSource}" 
                                                    Width="{Binding ReceiptLogoSize}" 
                                                    Height="{Binding ReceiptLogoSize}" 
                                                    HorizontalAlignment="Center" 
@@ -2089,7 +2092,7 @@
                                                             </Style>
                                                         </TextBlock.Style>
                                                     </TextBlock>
-                                                    <TextBlock Text="[ملاحظة: ساخن جداً]" FontSize="11" FontWeight="{Binding LiveReceiptTitleWeight}" Foreground="Black" TextWrapping="Wrap" Margin="5,1,0,0">
+                                                    <TextBlock Text="[ملاحظة: ساخن جداً]" FontSize="{Binding ReceiptNotesFontSize}" FontWeight="Black" Foreground="Black" TextWrapping="Wrap" Margin="5,2,0,0">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
                                                                 <Setter Property="Visibility" Value="Visible"/>
@@ -2236,8 +2239,8 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel>
-                                                    <TextBlock Text="📝 ملاحظات الطلب:" FontSize="11.5" FontWeight="{Binding LiveReceiptTitleWeight}" Foreground="Black"/>
-                                                    <TextBlock Text="تجهيز سريع - طاولة عيد ميلاد" FontSize="12.5" FontWeight="{Binding LiveReceiptFontWeight}" Foreground="Black" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                    <TextBlock Text="📝 ملاحظات الطلب:" FontSize="13.5" FontWeight="Black" Foreground="Black"/>
+                                                    <TextBlock Text="تجهيز سريع - طاولة عيد ميلاد" FontSize="{Binding ReceiptNotesFontSize}" FontWeight="Black" Foreground="Black" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                 </StackPanel>
                                             </Border>
 

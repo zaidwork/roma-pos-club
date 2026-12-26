@@ -530,7 +530,9 @@ namespace DoubleShoter.ViewModels
                 manualBaseline,
                 pointsToSpend,
                 redeemedProductName,
-                redeemedProductDiscount);
+                redeemedProductDiscount,
+                dialog.UseWalletBalance,
+                dialog.SelectedWalletCap);
             CalculateTotal();
             await SaveActiveOrder();
             SyncLoyaltyBannerForActiveOrder();
@@ -548,6 +550,8 @@ namespace DoubleShoter.ViewModels
                 appliedNotes.Add($"هدية ({dialog.SelectedReward.Title})");
             if (pointsToSpend > 0 && !string.IsNullOrWhiteSpace(redeemedProductName))
                 appliedNotes.Add($"مجاني بالنقاط ({redeemedProductName} - {pointsToSpend} نقطة)");
+            if (breakdown.WalletDiscount > 0)
+                appliedNotes.Add($"خصم من المحفظة ({breakdown.WalletDiscount:F2} ₪)");
 
             ToastManager.ShowSuccess(
                 appliedNotes.Count > 0
@@ -1953,8 +1957,8 @@ namespace DoubleShoter.ViewModels
                     if (isDebtCheckout)
                     {
                         // User rule: Debt orders do NOT earn points until the debt invoice is paid off in full!
-                        // However, any free gift/reward or direct points item used right now IS redeemed immediately so it cannot be reused.
-                        var cardsWithRewards = attachedCards.Where(a => a.SelectedReward != null || a.PointsToSpend > 0).ToList();
+                        // However, any free gift/reward, direct points item, or wallet credit used right now IS redeemed immediately so it cannot be reused.
+                        var cardsWithRewards = attachedCards.Where(a => a.SelectedReward != null || a.PointsToSpend > 0 || a.WalletAmountToSpend > 0).ToList();
                         if (cardsWithRewards.Count > 0)
                         {
                             _ = System.Threading.Tasks.Task.Run(async () =>
@@ -1972,10 +1976,13 @@ namespace DoubleShoter.ViewModels
                                         loyaltyAtt.SelectedReward?.Id,
                                         purchasedOrderItems,
                                         loyaltyAtt.ScannedAt,
-                                        loyaltyAtt.PointsToSpend > 0 ? $"استبدال نقاط مقابل {loyaltyAtt.PointsRedeemedProductName} على فاتورة دين" : "استخدام هدية على فاتورة دين",
+                                        loyaltyAtt.WalletAmountToSpend > 0
+                                            ? $"خصم من المحفظة ({loyaltyAtt.WalletAmountToSpend:F2} ₪) على فاتورة دين"
+                                            : (loyaltyAtt.PointsToSpend > 0 ? $"استبدال نقاط مقابل {loyaltyAtt.PointsRedeemedProductName} على فاتورة دين" : "استخدام هدية على فاتورة دين"),
                                         redeemOnly: true,
                                         pointsSpent: loyaltyAtt.PointsToSpend,
-                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName);
+                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName,
+                                        walletSpent: loyaltyAtt.WalletAmountToSpend);
                                 }
                             });
                         }
@@ -2012,15 +2019,20 @@ namespace DoubleShoter.ViewModels
                                         sharedVisitNote,
                                         redeemOnly: false,
                                         pointsSpent: loyaltyAtt.PointsToSpend,
-                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName);
+                                        redeemedItemName: loyaltyAtt.PointsRedeemedProductName,
+                                        walletSpent: loyaltyAtt.WalletAmountToSpend);
 
                                     if (awardRes.Ok)
                                     {
                                         Application.Current?.Dispatcher.BeginInvoke(() =>
                                         {
-                                            string msg = awardRes.UnlockedCount > 0
-                                                ? $"مبروك! فتح الزبون {loyaltyAtt.Customer.FullName} هدية جديدة: {awardRes.UnlockedTitle}"
-                                                : $"تم تحديث كرت {loyaltyAtt.Customer.FullName} (نقاط: {awardRes.NewPoints} | أختام: {awardRes.NewStamps}) وتسجيل أصناف طلبه.";
+                                            string msg = awardRes.WalletCredited > 0
+                                                ? $"💰 مبروك! تحولت نقاط {loyaltyAtt.Customer.FullName} إلى رصيد محفظة (+{awardRes.WalletCredited:F2} ₪) — رصيده الآن {awardRes.NewWalletBalance:F2} ₪"
+                                                : (awardRes.UnlockedCount > 0
+                                                    ? $"مبروك! فتح الزبون {loyaltyAtt.Customer.FullName} هدية جديدة: {awardRes.UnlockedTitle}"
+                                                    : (awardRes.WalletSpent > 0
+                                                        ? $"تم خصم {awardRes.WalletSpent:F2} ₪ من محفظة {loyaltyAtt.Customer.FullName} — المتبقي في محفظته: {awardRes.NewWalletBalance:F2} ₪"
+                                                        : $"تم تحديث كرت {loyaltyAtt.Customer.FullName} (نقاط: {awardRes.NewPoints} | أختام: {awardRes.NewStamps}) وتسجيل أصناف طلبه."));
                                             ToastManager.ShowSuccess(msg, "ROMA Club");
                                         });
                                     }

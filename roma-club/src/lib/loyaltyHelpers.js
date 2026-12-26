@@ -59,6 +59,26 @@ export function computeProgress(customer, settings) {
   const stampsTarget = Math.max(1, Number(settings?.stamps_target || 7));
   const points = Math.max(0, Number(customer?.points || 0));
   const stamps = Math.max(0, Number(customer?.stamps || 0));
+  const walletBalance = Math.max(0, Math.round(Number(customer?.wallet_balance || 0) * 100) / 100);
+  const autoRewardEnabled = settings?.auto_reward_enabled !== false;
+  const tiersEnabled = settings?.tiers_enabled !== false;
+  const autoRewardType = settings?.auto_reward_type || 'FreeDrink';
+  const pointValueIls = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
+  const autoRewardVal = Math.max(0, Number(settings?.auto_reward_value || 0));
+
+  const pointsCreditValue = pointValueIls > 0
+    ? Math.round(pointsTarget * pointValueIls * 100) / 100
+    : Math.round(autoRewardVal * 100) / 100;
+  const pointsCreditStr = Number.isInteger(pointsCreditValue) ? String(pointsCreditValue) : pointsCreditValue.toFixed(2);
+  const stampsCreditStr = Number.isInteger(autoRewardVal) ? String(autoRewardVal) : autoRewardVal.toFixed(2);
+
+  const pointsGoalRewardLabel = autoRewardType === 'WalletCredit'
+    ? `رصيد محفظة بقيمة ${pointsCreditStr} ₪`
+    : (settings?.auto_reward_title || 'مكافأة روما');
+
+  const stampsGoalRewardLabel = autoRewardType === 'WalletCredit'
+    ? `رصيد محفظة بقيمة ${stampsCreditStr} ₪`
+    : (settings?.auto_reward_title || 'مكافأة روما');
 
   return {
     mode,
@@ -72,6 +92,48 @@ export function computeProgress(customer, settings) {
     stampsTarget,
     stampsRemaining: Math.max(0, stampsTarget - stamps),
     stampsPercent: Math.min(100, Math.round((stamps / stampsTarget) * 100)),
+    walletBalance,
+    autoRewardEnabled,
+    tiersEnabled,
+    autoRewardType,
+    pointValueIls,
+    pointsCreditValue,
+    pointsGoalRewardLabel,
+    stampsGoalRewardLabel,
+  };
+}
+
+export function computeTierProgress(customer, settings) {
+  if (settings?.tiers_enabled === false) {
+    return { enabled: false, currentTier: customer?.tier || 'Bronze', nextTierLabel: null, visitsRemaining: 0, spentRemaining: 0, percent: 0 };
+  }
+
+  const visits = Math.max(0, Number(customer?.total_visits || 0));
+  const spent = Math.max(0, Number(customer?.total_spent || 0));
+  const currentTier = customer?.tier || 'Bronze';
+
+  const tiers = [
+    { key: 'Silver', label: 'فضي', visits: Math.max(1, Number(settings?.tier_silver_visits ?? 8)), spent: Math.max(0, Number(settings?.tier_silver_spent ?? 200)) },
+    { key: 'Gold', label: 'ذهبي', visits: Math.max(1, Number(settings?.tier_gold_visits ?? 20)), spent: Math.max(0, Number(settings?.tier_gold_spent ?? 600)) },
+    { key: 'VIP', label: 'ماسي VIP', visits: Math.max(1, Number(settings?.tier_vip_visits ?? 40)), spent: Math.max(0, Number(settings?.tier_vip_spent ?? 1500)) },
+  ];
+
+  const rank = { Bronze: 0, Silver: 1, Gold: 2, VIP: 3 };
+  const currentRank = rank[currentTier] ?? 0;
+  const next = tiers[currentRank];
+  if (!next) {
+    return { enabled: true, currentTier, nextTierLabel: null, visitsRemaining: 0, spentRemaining: 0, percent: 100 };
+  }
+
+  const visitsPct = next.visits > 0 ? (visits / next.visits) * 100 : 100;
+  const spentPct = next.spent > 0 ? (spent / next.spent) * 100 : 100;
+  return {
+    enabled: true,
+    currentTier,
+    nextTierLabel: next.label,
+    visitsRemaining: Math.max(0, next.visits - visits),
+    spentRemaining: Math.max(0, Math.round((next.spent - spent) * 100) / 100),
+    percent: Math.min(100, Math.round(Math.max(visitsPct, spentPct))),
   };
 }
 
@@ -91,19 +153,35 @@ export function formatEarnRuleSummaryAr(settings) {
   const ptsTarget = Math.max(1, Number(settings?.points_target || 100));
   const minOrder = Math.max(0, Number(settings?.stamp_min_order || 10));
   const stampsTarget = Math.max(1, Number(settings?.stamps_target || 7));
+  const autoEnabled = settings?.auto_reward_enabled !== false;
+  const autoType = settings?.auto_reward_type || 'FreeDrink';
+  const pointVal = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
+  const autoVal = Math.max(0, Number(settings?.auto_reward_value || 0));
   const rewardTitle = (settings?.auto_reward_title || 'مكافأتك المجانية').trim();
 
   const unitStr = Number.isInteger(unit) ? String(unit) : unit.toFixed(1);
   const ptsStr = Number.isInteger(ptsPer) ? String(ptsPer) : ptsPer.toFixed(1);
   const minStr = Number.isInteger(minOrder) ? String(minOrder) : minOrder.toFixed(1);
+  const walletAmt = pointVal > 0 ? Math.round(ptsTarget * pointVal * 100) / 100 : autoVal;
+  const walletStr = Number.isInteger(walletAmt) ? String(walletAmt) : walletAmt.toFixed(2);
+
+  if (!autoEnabled) {
+    if (mode === 'Stamps') return `كل زيارة بقيمة ${minStr} ₪ فأكثر تمنحك ختماً.`;
+    if (mode === 'Both') return `كل ${unitStr} ₪ = ${ptsStr} نقطة، وكل طلب من ${minStr} ₪ فأكثر يمنحك ختماً.`;
+    return `كل ${unitStr} ₪ من فاتورتك تمنحك ${ptsStr} نقطة — يمكنك استبدالها بأصناف مجانية من المنيو!`;
+  }
+
+  const targetOutcome = autoType === 'WalletCredit'
+    ? `تتحول تلقائياً إلى ${walletStr} ₪ رصيد في محفظتك!`
+    : `تحصل على «${rewardTitle}» تلقائياً!`;
 
   if (mode === 'Stamps') {
-    return `كل زيارة بقيمة ${minStr} ₪ فأكثر تمنحك ختماً — وعند جمع ${stampsTarget} أختام تحصل على «${rewardTitle}» تلقائياً!`;
+    return `كل زيارة بقيمة ${minStr} ₪ فأكثر تمنحك ختماً — وعند جمع ${stampsTarget} أختام ${targetOutcome}`;
   }
   if (mode === 'Both') {
-    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (الهدف ${ptsTarget})، وكل طلب من ${minStr} ₪ فأكثر يمنحك ختماً (الهدف ${stampsTarget}) لفتح «${rewardTitle}»!`;
+    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (الهدف ${ptsTarget})، وكل طلب من ${minStr} ₪ فأكثر يمنحك ختماً (الهدف ${stampsTarget}) — وعندها ${targetOutcome}`;
   }
-  return `كل ${unitStr} ₪ من فاتورتك تمنحك ${ptsStr} نقطة — وعند جمع ${ptsTarget} نقطة تحصل على «${rewardTitle}» تلقائياً!`;
+  return `كل ${unitStr} ₪ من فاتورتك تمنحك ${ptsStr} نقطة — وعند جمع ${ptsTarget} نقطة ${targetOutcome}`;
 }
 
 export function formatTxTypeAr(txType) {
@@ -112,9 +190,31 @@ export function formatTxTypeAr(txType) {
     case 'PointsRedeemed': return 'استبدال نقاط بمجاني';
     case 'RewardRedeemed': return 'استخدام هدية';
     case 'RewardEarned': return 'فتح مكافأة جديدة';
+    case 'WalletCredit': return 'إضافة رصيد للمحفظة';
+    case 'WalletSpent': return 'خصم من رصيد المحفظة';
+    case 'WelcomeGift': return 'هدية الترحيب';
     case 'BirthdayGift': return 'هدية عيد ميلاد';
     case 'ManualAdjust': return 'تعديل من الإدارة';
     default: return txType || 'حركة على الكرت';
+  }
+}
+
+export function formatExactDateTimeAr(isoString) {
+  if (!isoString) return '';
+  const ts = Date.parse(isoString);
+  if (!Number.isFinite(ts)) return '';
+  const d = new Date(ts);
+  const h24 = d.getHours();
+  const mer = h24 >= 12 ? 'م' : 'ص';
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  const mins = String(d.getMinutes()).padStart(2, '0');
+  const timeStr = `${String(h12).padStart(2, '0')}:${mins} ${mer}`;
+  try {
+    const datePart = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    return `${datePart} • ${timeStr}`;
+  } catch {
+    return `${d.toISOString().slice(0, 10)} • ${timeStr}`;
   }
 }
 

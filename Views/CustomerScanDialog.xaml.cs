@@ -48,6 +48,8 @@ namespace DoubleShoter.Views
         public CustomerReward? SelectedReward { get; private set; }
         public Product? SelectedPointsRedeemProduct { get; private set; }
         public double SelectedPointsRedeemPrice { get; private set; }
+        public bool UseWalletBalance { get; private set; }
+        public double SelectedWalletCap { get; private set; }
         public LoyaltyTargetOption? SelectedTarget { get; private set; }
         public bool OpenCustomerProfileRequested { get; private set; } = false;
 
@@ -322,9 +324,25 @@ namespace DoubleShoter.Views
 
             StatusText.Text = "تم التعرف على بطاقة الزبون بنجاح!";
             CustomerNameText.Text = c.FullName;
+            CustomerTierBadge.Visibility = s.TiersEnabled ? Visibility.Visible : Visibility.Collapsed;
             CustomerTierText.Text = c.TierArabic;
             CardCodeText.Text = c.CardCode;
             CustomerMetaText.Text = $"الهاتف: {c.Phone}   •   عدد الزيارات: {c.TotalVisits}   •   إجمالي الإنفاق: {c.TotalSpent:F2} ₪";
+
+            WalletBalanceText.Text = $"{Math.Max(0, c.WalletBalance):F2} ₪";
+            if (c.WalletBalance > 0.001)
+            {
+                UseWalletCheck.Content = $"خصم من رصيد المحفظة المتاح ({c.WalletBalance:F2} ₪)";
+                UseWalletCheck.IsChecked = false;
+                WalletMaxAmountBox.Text = c.WalletBalance.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                WalletAmountRow.Visibility = Visibility.Collapsed;
+                WalletUsePanel.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UseWalletCheck.IsChecked = false;
+                WalletUsePanel.Visibility = Visibility.Collapsed;
+            }
 
             if (c.HasAutoDiscount)
             {
@@ -342,6 +360,9 @@ namespace DoubleShoter.Views
             PointsProgressBar.Maximum = pointsTarget;
             PointsProgressBar.Value = Math.Min(pointsTarget, c.Points);
 
+            bool showStamps = !string.Equals(s.Mode, "Points", StringComparison.OrdinalIgnoreCase);
+            StampsBalanceCard.Visibility = showStamps ? Visibility.Visible : Visibility.Collapsed;
+            StampsColDef.Width = showStamps ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             int stampsTarget = Math.Max(1, s.StampsTarget);
             StampsBalanceText.Text = $"{c.Stamps} / {stampsTarget} أختام";
             StampsProgressBar.Maximum = stampsTarget;
@@ -422,6 +443,14 @@ namespace DoubleShoter.Views
             }
         }
 
+        private void UseWalletCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (WalletAmountRow != null)
+            {
+                WalletAmountRow.Visibility = UseWalletCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
         private void BindToOrder_Click(object sender, RoutedEventArgs e)
         {
             if (_currentDetail == null) return;
@@ -444,6 +473,21 @@ namespace DoubleShoter.Views
                 SelectedPointsRedeemProduct = null;
                 SelectedPointsRedeemPrice = 0;
             }
+
+            if (UseWalletCheck.IsChecked == true && _currentDetail.Customer.WalletBalance > 0.001)
+            {
+                UseWalletBalance = true;
+                if (Helpers.NumberParser.TryParseDouble(WalletMaxAmountBox.Text, out double cap) && cap > 0)
+                    SelectedWalletCap = Math.Round(Math.Min(_currentDetail.Customer.WalletBalance, cap), 2);
+                else
+                    SelectedWalletCap = Math.Round(_currentDetail.Customer.WalletBalance, 2);
+            }
+            else
+            {
+                UseWalletBalance = false;
+                SelectedWalletCap = 0;
+            }
+
             DialogResult = true;
             Close();
         }

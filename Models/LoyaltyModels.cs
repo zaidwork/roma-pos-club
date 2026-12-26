@@ -28,14 +28,56 @@ namespace DoubleShoter.Models
         [JsonPropertyName("stamps_target")]
         public int StampsTarget { get; set; } = 7;
 
+        [JsonPropertyName("auto_reward_enabled")]
+        public bool AutoRewardEnabled { get; set; } = true;
+
         [JsonPropertyName("auto_reward_type")]
-        public string AutoRewardType { get; set; } = "FreeDrink"; // FreeDrink, PercentDiscount, FixedDiscount, CustomGift
+        public string AutoRewardType { get; set; } = "FreeDrink"; // FreeDrink, PercentDiscount, FixedDiscount, CustomGift, WalletCredit
 
         [JsonPropertyName("auto_reward_value")]
         public double AutoRewardValue { get; set; } = 15.0;
 
         [JsonPropertyName("auto_reward_title")]
         public string AutoRewardTitle { get; set; } = "كاسة مجانية من ROMA Cafe";
+
+        [JsonPropertyName("point_value_ils")]
+        public double PointValueIls { get; set; } = 0.5;
+
+        [JsonPropertyName("welcome_reward_enabled")]
+        public bool WelcomeRewardEnabled { get; set; } = true;
+
+        [JsonPropertyName("welcome_reward_type")]
+        public string WelcomeRewardType { get; set; } = "FreeDrink";
+
+        [JsonPropertyName("welcome_reward_value")]
+        public double WelcomeRewardValue { get; set; } = 5.0;
+
+        [JsonPropertyName("welcome_reward_title")]
+        public string WelcomeRewardTitle { get; set; } = "اسبريسو وسط مجاناً (هدية الترحيب)";
+
+        [JsonPropertyName("welcome_reward_expiry_days")]
+        public int WelcomeRewardExpiryDays { get; set; } = 30;
+
+        [JsonPropertyName("tiers_enabled")]
+        public bool TiersEnabled { get; set; } = true;
+
+        [JsonPropertyName("tier_silver_visits")]
+        public int TierSilverVisits { get; set; } = 8;
+
+        [JsonPropertyName("tier_silver_spent")]
+        public double TierSilverSpent { get; set; } = 200.0;
+
+        [JsonPropertyName("tier_gold_visits")]
+        public int TierGoldVisits { get; set; } = 20;
+
+        [JsonPropertyName("tier_gold_spent")]
+        public double TierGoldSpent { get; set; } = 600.0;
+
+        [JsonPropertyName("tier_vip_visits")]
+        public int TierVipVisits { get; set; } = 40;
+
+        [JsonPropertyName("tier_vip_spent")]
+        public double TierVipSpent { get; set; } = 1500.0;
 
         [JsonPropertyName("birthday_reward_enabled")]
         public bool BirthdayRewardEnabled { get; set; } = true;
@@ -91,6 +133,12 @@ namespace DoubleShoter.Models
         [JsonPropertyName("tier")]
         public string Tier { get; set; } = "Bronze";
 
+        [JsonPropertyName("tier_locked")]
+        public bool TierLocked { get; set; }
+
+        [JsonPropertyName("wallet_balance")]
+        public double WalletBalance { get; set; }
+
         [JsonPropertyName("auto_discount_type")]
         public string AutoDiscountType { get; set; } = "None"; // None, Percent, Fixed
 
@@ -105,6 +153,12 @@ namespace DoubleShoter.Models
 
         [JsonPropertyName("created_at")]
         public DateTimeOffset? CreatedAt { get; set; }
+
+        [JsonIgnore]
+        public bool HasWalletBalance => WalletBalance > 0.001;
+
+        [JsonIgnore]
+        public string WalletBalanceDisplay => $"{Math.Max(0, WalletBalance):F2} ₪";
 
         [JsonIgnore]
         public string TierArabic => Tier switch
@@ -250,6 +304,9 @@ namespace DoubleShoter.Models
         [JsonPropertyName("stamps_delta")]
         public int StampsDelta { get; set; }
 
+        [JsonPropertyName("wallet_delta")]
+        public double WalletDelta { get; set; }
+
         [JsonPropertyName("order_total")]
         public double OrderTotal { get; set; }
 
@@ -314,6 +371,9 @@ namespace DoubleShoter.Models
             "RewardRedeemed" => "استخدام هدية",
             "PointsRedeemed" => "استبدال نقاط",
             "RewardEarned" => "فتح مكافأة",
+            "WalletCredit" => "إضافة رصيد محفظة",
+            "WalletSpent" => "خصم من المحفظة",
+            "WelcomeGift" => "هدية الترحيب",
             "BirthdayGift" => "هدية ميلاد",
             "ManualAdjust" => "تعديل يدوي",
             _ => TxType
@@ -327,6 +387,7 @@ namespace DoubleShoter.Models
                 var parts = new List<string>();
                 if (PointsDelta != 0) parts.Add($"{(PointsDelta > 0 ? "+" : "")}{PointsDelta} نقطة");
                 if (StampsDelta != 0) parts.Add($"{(StampsDelta > 0 ? "+" : "")}{StampsDelta} ختم");
+                if (Math.Abs(WalletDelta) > 0.001) parts.Add($"{(WalletDelta > 0 ? "+" : "")}{WalletDelta:F2} ₪ محفظة");
                 if (OrderTotal > 0) parts.Add($"{OrderTotal:F2} ₪");
                 return parts.Count > 0 ? string.Join(" • ", parts) : "—";
             }
@@ -385,7 +446,8 @@ namespace DoubleShoter.Models
         double TotalDiscount,
         double NetTotal,
         string AppliedAutoDiscountCustomerName = "",
-        double PointsRedemptionDiscount = 0);
+        double PointsRedemptionDiscount = 0,
+        double WalletDiscount = 0);
 
     public sealed record CustomerFavoriteItem(
         string ItemName,
@@ -416,7 +478,10 @@ namespace DoubleShoter.Models
         string? RedeemedTitle,
         string? NotificationTitle,
         string? NotificationBody,
-        string? ErrorMessage = null);
+        string? ErrorMessage = null,
+        double NewWalletBalance = 0,
+        double WalletSpent = 0,
+        double WalletCredited = 0);
 
     public sealed class OrderLoyaltyAttachment
     {
@@ -427,6 +492,9 @@ namespace DoubleShoter.Models
         public int PointsToSpend { get; set; }
         public string? PointsRedeemedProductName { get; set; }
         public double PointsRedemptionDiscountAmount { get; set; }
+        public bool UseWalletBalance { get; set; }
+        public double MaxWalletBalanceSnapshot { get; set; }
+        public double WalletAmountToSpend { get; set; }
         public DateTimeOffset ScannedAt { get; set; } = DateTimeOffset.UtcNow;
 
         public string BannerLine
@@ -438,6 +506,8 @@ namespace DoubleShoter.Models
                 if (SelectedReward != null) extras.Add($"هدية: {SelectedReward.Title}");
                 if (PointsToSpend > 0 && !string.IsNullOrWhiteSpace(PointsRedeemedProductName))
                     extras.Add($"مجاني بالنقاط: {PointsRedeemedProductName} ({PointsToSpend} نقطة)");
+                if (UseWalletBalance && WalletAmountToSpend > 0)
+                    extras.Add($"محفظة: -{WalletAmountToSpend:F2} ₪");
                 string suffix = extras.Count > 0 ? $" • {string.Join(" + ", extras)}" : string.Empty;
                 return $"{Customer.FullName} ({Customer.CardCode}){suffix}";
             }
@@ -472,6 +542,7 @@ namespace DoubleShoter.Models
         public string? VisitNote { get; set; }
         public bool RedeemOnly { get; set; }
         public int PointsSpent { get; set; }
+        public double WalletSpent { get; set; }
         public string? RedeemedItemName { get; set; }
         public int Attempts { get; set; }
     }

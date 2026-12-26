@@ -520,11 +520,41 @@ namespace DoubleShoter.Services
             double cleanManual = double.IsFinite(manualDiscount) && manualDiscount > 0
                 ? Math.Round(Math.Min(remaining, manualDiscount), 2)
                 : 0;
+            remaining = Math.Max(0, Math.Round(remaining - cleanManual, 2));
 
-            double totalDiscount = Math.Round(Math.Min(cleanSubtotal, autoDiscount + rewardDiscount + pointsRedeemDisc + cleanManual), 2);
+            // Wallet balance deduction (atomic partial deduction — keeps remainder in customer's wallet!)
+            double walletDiscount = 0;
+            if (attachments != null && attachments.Count > 0)
+            {
+                foreach (var att in attachments)
+                {
+                    if (!att.UseWalletBalance || att.Customer == null || att.Customer.WalletBalance <= 0.001 || remaining <= 0)
+                    {
+                        if (att != null) att.WalletAmountToSpend = 0;
+                        continue;
+                    }
+
+                    double cap = att.MaxWalletBalanceSnapshot > 0.001
+                        ? Math.Min(att.Customer.WalletBalance, att.MaxWalletBalanceSnapshot)
+                        : att.Customer.WalletBalance;
+                    double applied = Math.Round(Math.Min(remaining, cap), 2);
+                    if (applied > 0)
+                    {
+                        att.WalletAmountToSpend = applied;
+                        walletDiscount = Math.Round(walletDiscount + applied, 2);
+                        remaining = Math.Max(0, Math.Round(remaining - applied, 2));
+                    }
+                    else
+                    {
+                        att.WalletAmountToSpend = 0;
+                    }
+                }
+            }
+
+            double totalDiscount = Math.Round(Math.Min(cleanSubtotal, autoDiscount + rewardDiscount + pointsRedeemDisc + cleanManual + walletDiscount), 2);
             double netTotal = Math.Round(Math.Max(0, cleanSubtotal - totalDiscount), 2);
 
-            return new OrderDiscountBreakdown(cleanManual, autoDiscount, rewardDiscount, totalDiscount, netTotal, autoCustomerName, pointsRedeemDisc);
+            return new OrderDiscountBreakdown(cleanManual, autoDiscount, rewardDiscount, totalDiscount, netTotal, autoCustomerName, pointsRedeemDisc, walletDiscount);
         }
 
         public static (List<LoyaltyPurchasedItem> Items, string Summary) BuildOrderItemsSnapshot(IEnumerable<OrderItem>? items)
@@ -570,8 +600,10 @@ namespace DoubleShoter.Services
 
             var visits = transactions.Where(t => string.Equals(t.TxType, "OrderEarn", StringComparison.OrdinalIgnoreCase)).ToList();
             var itemStats = new Dictionary<string, (int Qty, int Orders, double Spent)>(StringComparer.OrdinalIgnoreCase);
-            var periodCounts = new Dictionary<string, int>();
             var dayCounts = new Dictionary<DayOfWeek, int>();
+            double sinSum = 0;
+            double cosSum = 0;
+            int timeCount = 0;
             double totalOrderSpend = 0;
             int spendVisitCount = 0;
 
@@ -586,14 +618,12 @@ namespace DoubleShoter.Services
                 var dt = tx.EffectiveAttendanceTime?.ToLocalTime();
                 if (dt.HasValue)
                 {
-                    string period = dt.Value.Hour switch
-                    {
-                        >= 6 and < 12 => "صباحاً (6 ص - 12 ظ)",
-                        >= 12 and < 17 => "بعد الظهر (12 ظ - 5 م)",
-                        >= 17 and < 22 => "مساءً (5 م - 10 م)",
-                        _ => "سهرة ليلية (10 م - 6 ص)"
-                    };
-                    periodCounts[period] = periodCounts.TryGetValue(period, out int pc) ? pc + 1 : 1;
+                    // Circular mean over 1440 minutes so late-night visits wrap cleanly around midnight
+                    double minutes = dt.Value.Hour * 60.0 + dt.Value.Minute;
+                    double angle = (minutes / 1440.0) * 2.0 * Math.PI;
+                    sinSum += Math.Sin(angle);
+                    cosSum += Math.Cos(angle);
+                    timeCount++;
                     dayCounts[dt.Value.DayOfWeek] = dayCounts.TryGetValue(dt.Value.DayOfWeek, out int dc) ? dc + 1 : 1;
                 }
 
@@ -627,9 +657,19 @@ namespace DoubleShoter.Services
                 .Select(kv => new CustomerFavoriteItem(kv.Key, kv.Value.Qty, kv.Value.Orders, kv.Value.Spent))
                 .ToList();
 
-            string peakPeriod = periodCounts.Count > 0
-                ? periodCounts.OrderByDescending(kv => kv.Value).First().Key
-                : "غير محدد بعد";
+            string peakPeriod = "غير محدد بعد";
+            if (timeCount > 0)
+            {
+                double meanAngle = Math.Atan2(sinSum / timeCount, cosSum / timeCount);
+                if (meanAngle < 0) meanAngle += 2.0 * Math.PI;
+                int avgMinutes = ((int)Math.Round(meanAngle / (2.0 * Math.PI) * 1440.0)) % 1440;
+                int h24 = avgMinutes / 60;
+                int mins = avgMinutes % 60;
+                string meridiem = h24 >= 12 ? "م" : "ص";
+                int h12 = h24 % 12;
+                if (h12 == 0) h12 = 12;
+                peakPeriod = $"الساعة {h12:00}:{mins:00} {meridiem}";
+            }
 
             string topDay = dayCounts.Count > 0
                 ? FormatArabicDay(dayCounts.OrderByDescending(kv => kv.Value).First().Key)
@@ -644,8 +684,16 @@ namespace DoubleShoter.Services
                 .OrderBy(d => d)
                 .ToList();
 
-            string firstVisit = orderedDates.Count > 0 ? orderedDates.First().ToString("yyyy-MM-dd HH:mm") : "لا توجد زيارات بعد";
-            string lastScan = orderedDates.Count > 0 ? orderedDates.Last().ToString("yyyy-MM-dd HH:mm") : "لا توجد عمليات مسح بعد";
+            static string FormatExactClock(DateTimeOffset dto)
+            {
+                string mer = dto.Hour >= 12 ? "م" : "ص";
+                int h = dto.Hour % 12;
+                if (h == 0) h = 12;
+                return $"{dto:yyyy-MM-dd} • {h:00}:{dto.Minute:00} {mer}";
+            }
+
+            string firstVisit = orderedDates.Count > 0 ? FormatExactClock(orderedDates.First()) : "لا توجد زيارات بعد";
+            string lastScan = orderedDates.Count > 0 ? FormatExactClock(orderedDates.Last()) : "لا توجد عمليات مسح بعد";
 
             return new CustomerConsumptionAnalytics(topItems, peakPeriod, topDay, avgSpend, firstVisit, lastScan);
         }
@@ -785,9 +833,23 @@ namespace DoubleShoter.Services
                     points_target = Math.Max(1, settings.PointsTarget),
                     stamp_min_order = Math.Max(0, Math.Round(settings.StampMinOrder, 2)),
                     stamps_target = Math.Max(1, settings.StampsTarget),
+                    auto_reward_enabled = settings.AutoRewardEnabled,
                     auto_reward_type = settings.AutoRewardType,
                     auto_reward_value = Math.Max(0, Math.Round(settings.AutoRewardValue, 2)),
                     auto_reward_title = (settings.AutoRewardTitle ?? string.Empty).Trim(),
+                    point_value_ils = Math.Max(0, Math.Round(settings.PointValueIls, 4)),
+                    welcome_reward_enabled = settings.WelcomeRewardEnabled,
+                    welcome_reward_type = settings.WelcomeRewardType,
+                    welcome_reward_value = Math.Max(0, Math.Round(settings.WelcomeRewardValue, 2)),
+                    welcome_reward_title = (settings.WelcomeRewardTitle ?? string.Empty).Trim(),
+                    welcome_reward_expiry_days = Math.Max(0, settings.WelcomeRewardExpiryDays),
+                    tiers_enabled = settings.TiersEnabled,
+                    tier_silver_visits = Math.Max(1, settings.TierSilverVisits),
+                    tier_silver_spent = Math.Max(0, Math.Round(settings.TierSilverSpent, 2)),
+                    tier_gold_visits = Math.Max(1, settings.TierGoldVisits),
+                    tier_gold_spent = Math.Max(0, Math.Round(settings.TierGoldSpent, 2)),
+                    tier_vip_visits = Math.Max(1, settings.TierVipVisits),
+                    tier_vip_spent = Math.Max(0, Math.Round(settings.TierVipSpent, 2)),
                     birthday_reward_enabled = settings.BirthdayRewardEnabled,
                     birthday_reward_type = settings.BirthdayRewardType,
                     birthday_reward_value = Math.Max(0, Math.Round(settings.BirthdayRewardValue, 2)),
@@ -949,7 +1011,58 @@ namespace DoubleShoter.Services
             return ok ? (true, "تم تحديث كلمة مرور الزبون بنجاح.") : (false, "تعذر تحديث كلمة المرور.");
         }
 
-        public async Task<bool> AdjustCustomerBalanceAsync(long customerId, int pointsDelta, int stampsDelta, string notes, string adminName, CancellationToken ct = default)
+        public async Task<bool> DeleteCustomerAsync(long customerId, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0) return false;
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "delete_customer",
+                customer_id = customerId
+            }, ct).ConfigureAwait(false);
+
+            bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+            if (ok)
+            {
+                foreach (var kv in _cacheByCardCode.Where(x => x.Value.Id == customerId).ToList())
+                    _cacheByCardCode.TryRemove(kv.Key, out _);
+                foreach (var kv in _cacheByPhone.Where(x => x.Value.Id == customerId).ToList())
+                    _cacheByPhone.TryRemove(kv.Key, out _);
+                _cacheRewardsByCustomerId.TryRemove(customerId, out _);
+                _cacheDetailByCustomerId.TryRemove(customerId, out _);
+                var list = _cachedCrmCustomers;
+                if (list != null)
+                {
+                    _cachedCrmCustomers = list.Where(c => c.Id != customerId).ToList();
+                }
+            }
+            return ok;
+        }
+
+        public async Task<(bool Ok, string Tier, bool TierLocked)> UpdateCustomerTierAsync(long customerId, string tierOrAuto, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || customerId <= 0) return (false, "Bronze", false);
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "update_customer_tier",
+                customer_id = customerId,
+                tier = string.IsNullOrWhiteSpace(tierOrAuto) ? "Auto" : tierOrAuto.Trim()
+            }, ct).ConfigureAwait(false);
+
+            if (doc == null || !doc.RootElement.TryGetProperty("ok", out var p) || p.ValueKind != JsonValueKind.True)
+                return (false, "Bronze", false);
+
+            string tier = doc.RootElement.TryGetProperty("tier", out var tp) ? (tp.GetString() ?? "Bronze") : "Bronze";
+            bool locked = doc.RootElement.TryGetProperty("tier_locked", out var lp) && lp.ValueKind == JsonValueKind.True;
+
+            foreach (var c in _cacheByCardCode.Values.Where(x => x.Id == customerId))
+            {
+                c.Tier = tier;
+                c.TierLocked = locked;
+            }
+            return (true, tier, locked);
+        }
+
+        public async Task<bool> AdjustCustomerBalanceAsync(long customerId, int pointsDelta, int stampsDelta, string notes, string adminName, double walletDelta = 0, CancellationToken ct = default)
         {
             if (!IsConfigured()) return false;
             using var doc = await CallPosGatewayAsync(new
@@ -958,6 +1071,7 @@ namespace DoubleShoter.Services
                 customer_id = customerId,
                 points_delta = pointsDelta,
                 stamps_delta = stampsDelta,
+                wallet_delta = Math.Round(walletDelta, 2),
                 notes = string.IsNullOrWhiteSpace(notes) ? "تعديل يدوي من الإدارة" : notes.Trim(),
                 admin_name = string.IsNullOrWhiteSpace(adminName) ? "مدير النظام" : adminName.Trim()
             }, ct).ConfigureAwait(false);
@@ -1022,6 +1136,7 @@ namespace DoubleShoter.Services
             bool redeemOnly = false,
             int pointsSpent = 0,
             string? redeemedItemName = null,
+            double walletSpent = 0,
             CancellationToken ct = default)
         {
             if (!IsConfigured())
@@ -1047,6 +1162,7 @@ namespace DoubleShoter.Services
                 idempotency_key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim(),
                 redeem_only = redeemOnly,
                 points_spent = Math.Max(0, pointsSpent),
+                wallet_spent = Math.Round(Math.Max(0, walletSpent), 2),
                 redeemed_item_name = string.IsNullOrWhiteSpace(redeemedItemName) ? null : redeemedItemName.Trim()
             }, ct).ConfigureAwait(false);
 
@@ -1068,6 +1184,9 @@ namespace DoubleShoter.Services
 
             int newPoints = r.TryGetProperty("new_points", out var np) ? np.GetInt32() : 0;
             int newStamps = r.TryGetProperty("new_stamps", out var ns) ? ns.GetInt32() : 0;
+            double newWallet = r.TryGetProperty("new_wallet_balance", out var nw) && nw.TryGetDouble(out var nwd) ? nwd : 0;
+            double actualWalletSpent = r.TryGetProperty("wallet_spent", out var ws) && ws.TryGetDouble(out var wsd) ? wsd : 0;
+            double walletCredited = r.TryGetProperty("wallet_credited", out var wc) && wc.TryGetDouble(out var wcd) ? wcd : 0;
             string tier = r.TryGetProperty("tier", out var tp) ? (tp.GetString() ?? "Bronze") : "Bronze";
 
             // Immediately remove redeemed reward from local 0ms cache so it cannot appear available on a quick re-scan!
@@ -1076,16 +1195,20 @@ namespace DoubleShoter.Services
                 cachedRewards.RemoveAll(rw => rw.Id == redeemedRewardId.Value);
             }
 
-            // Refresh cached customer points/stamps immediately so next scan is 100% fresh!
-            if (!isDuplicate && !isRedeemOnly)
+            // Refresh cached customer points/stamps/wallet immediately so next scan is 100% fresh!
+            if (!isDuplicate)
             {
                 foreach (var cached in _cacheByCardCode.Values.Where(c => c.Id == customerId))
                 {
                     cached.Points = newPoints;
                     cached.Stamps = newStamps;
-                    cached.Tier = tier;
-                    cached.TotalVisits += 1;
-                    cached.TotalSpent = Math.Round(cached.TotalSpent + Math.Max(0, orderTotal), 2);
+                    cached.WalletBalance = newWallet;
+                    if (!isRedeemOnly)
+                    {
+                        cached.Tier = tier;
+                        cached.TotalVisits += 1;
+                        cached.TotalSpent = Math.Round(cached.TotalSpent + Math.Max(0, orderTotal), 2);
+                    }
                 }
             }
 
@@ -1100,7 +1223,10 @@ namespace DoubleShoter.Services
                 UnlockedTitle: r.TryGetProperty("unlocked_title", out var ut) && ut.ValueKind == JsonValueKind.String ? ut.GetString() : null,
                 RedeemedTitle: r.TryGetProperty("redeemed_title", out var rt) && rt.ValueKind == JsonValueKind.String ? rt.GetString() : null,
                 NotificationTitle: r.TryGetProperty("notification_title", out var ntp) ? ntp.GetString() : null,
-                NotificationBody: r.TryGetProperty("notification_body", out var nbp) ? nbp.GetString() : null);
+                NotificationBody: r.TryGetProperty("notification_body", out var nbp) ? nbp.GetString() : null,
+                NewWalletBalance: newWallet,
+                WalletSpent: actualWalletSpent,
+                WalletCredited: walletCredited);
         }
 
         /// <summary>
@@ -1122,6 +1248,7 @@ namespace DoubleShoter.Services
             bool redeemOnly = false,
             int pointsSpent = 0,
             string? redeemedItemName = null,
+            double walletSpent = 0,
             CancellationToken ct = default)
         {
             var (itemsSnapshot, itemsSummary) = BuildOrderItemsSnapshot(purchasedItems);
@@ -1143,6 +1270,7 @@ namespace DoubleShoter.Services
                 VisitNote = visitNote,
                 RedeemOnly = redeemOnly,
                 PointsSpent = Math.Max(0, pointsSpent),
+                WalletSpent = Math.Round(Math.Max(0, walletSpent), 2),
                 RedeemedItemName = string.IsNullOrWhiteSpace(redeemedItemName) ? null : redeemedItemName.Trim()
             };
 
@@ -1174,6 +1302,7 @@ namespace DoubleShoter.Services
                 redeemOnly,
                 rec.PointsSpent,
                 rec.RedeemedItemName,
+                rec.WalletSpent,
                 ct).ConfigureAwait(false);
 
             if (res.Ok)
@@ -1249,6 +1378,7 @@ namespace DoubleShoter.Services
                             rec.RedeemOnly,
                             rec.PointsSpent,
                             rec.RedeemedItemName,
+                            rec.WalletSpent,
                             ct).ConfigureAwait(false);
 
                         if (res.Ok)

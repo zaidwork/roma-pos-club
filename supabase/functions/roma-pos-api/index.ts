@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.3.2" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.0" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
@@ -287,6 +287,13 @@ Deno.serve(async (req: Request) => {
       case "save_settings": {
         const s = body?.settings ?? {};
         const mode = ["Points", "Stamps", "Both"].includes(s.mode) ? s.mode : "Points";
+        const allowedRewardTypes = ["FreeDrink", "PercentDiscount", "FixedDiscount", "CustomGift", "WalletCredit"];
+        const autoRewardType = allowedRewardTypes.includes(s.auto_reward_type) ? s.auto_reward_type : "FreeDrink";
+        const welcomeRewardType = allowedRewardTypes.includes(s.welcome_reward_type) ? s.welcome_reward_type : "FreeDrink";
+        const birthdayRewardType = ["FreeDrink", "PercentDiscount", "FixedDiscount", "CustomGift"].includes(s.birthday_reward_type)
+          ? s.birthday_reward_type
+          : "FreeDrink";
+
         const { error } = await admin
           .from("roma_loyalty_settings")
           .update({
@@ -296,11 +303,25 @@ Deno.serve(async (req: Request) => {
             points_target: Math.max(1, Math.trunc(Number(s.points_target ?? 100))),
             stamp_min_order: Math.max(0, Number(s.stamp_min_order ?? 10)),
             stamps_target: Math.max(1, Math.trunc(Number(s.stamps_target ?? 7))),
-            auto_reward_type: String(s.auto_reward_type ?? "FreeDrink"),
+            auto_reward_enabled: s.auto_reward_enabled !== false,
+            auto_reward_type: autoRewardType,
             auto_reward_value: Math.max(0, Number(s.auto_reward_value ?? 15)),
             auto_reward_title: String(s.auto_reward_title ?? "").trim().slice(0, 120),
+            point_value_ils: Math.max(0, Math.round(Number(s.point_value_ils ?? 0.5) * 10000) / 10000),
+            welcome_reward_enabled: s.welcome_reward_enabled !== false,
+            welcome_reward_type: welcomeRewardType,
+            welcome_reward_value: Math.max(0, Number(s.welcome_reward_value ?? 5)),
+            welcome_reward_title: String(s.welcome_reward_title ?? "اسبريسو وسط مجاناً (هدية الترحيب)").trim().slice(0, 120),
+            welcome_reward_expiry_days: Math.max(0, Math.trunc(Number(s.welcome_reward_expiry_days ?? 30))),
+            tiers_enabled: s.tiers_enabled !== false,
+            tier_silver_visits: Math.max(1, Math.trunc(Number(s.tier_silver_visits ?? 8))),
+            tier_silver_spent: Math.max(0, Number(s.tier_silver_spent ?? 200)),
+            tier_gold_visits: Math.max(1, Math.trunc(Number(s.tier_gold_visits ?? 20))),
+            tier_gold_spent: Math.max(0, Number(s.tier_gold_spent ?? 600)),
+            tier_vip_visits: Math.max(1, Math.trunc(Number(s.tier_vip_visits ?? 40))),
+            tier_vip_spent: Math.max(0, Number(s.tier_vip_spent ?? 1500)),
             birthday_reward_enabled: Boolean(s.birthday_reward_enabled),
-            birthday_reward_type: String(s.birthday_reward_type ?? "FreeDrink"),
+            birthday_reward_type: birthdayRewardType,
             birthday_reward_value: Math.max(0, Number(s.birthday_reward_value ?? 20)),
             birthday_reward_title: String(s.birthday_reward_title ?? "").trim().slice(0, 120),
             inactivity_reminder_days: Math.max(1, Math.trunc(Number(s.inactivity_reminder_days ?? 14))),
@@ -310,6 +331,52 @@ Deno.serve(async (req: Request) => {
 
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
         return jsonRes({ ok: true });
+      }
+
+      case "delete_customer": {
+        const customerId = Number(body?.customer_id ?? 0);
+        if (customerId <= 0) return jsonRes({ ok: false, error: "INVALID_CUSTOMER_ID" }, 400);
+        const { error } = await admin.from("roma_customers").delete().eq("id", customerId);
+        if (error) return jsonRes({ ok: false, error: error.message }, 400);
+        return jsonRes({ ok: true });
+      }
+
+      case "update_customer_tier": {
+        const customerId = Number(body?.customer_id ?? 0);
+        const requested = String(body?.tier ?? "Auto").trim();
+        if (customerId <= 0 || !["Auto", "Bronze", "Silver", "Gold", "VIP"].includes(requested)) {
+          return jsonRes({ ok: false, error: "INVALID_TIER" }, 400);
+        }
+
+        let nextTier = requested;
+        let tierLocked = true;
+
+        if (requested === "Auto") {
+          tierLocked = false;
+          const [{ data: cust }, { data: st }] = await Promise.all([
+            admin.from("roma_customers").select("total_visits, total_spent").eq("id", customerId).maybeSingle(),
+            admin.from("roma_loyalty_settings").select("*").eq("id", 1).maybeSingle(),
+          ]);
+          if (!cust) return jsonRes({ ok: false, error: "NOT_FOUND" }, 404);
+          const visits = Number(cust.total_visits ?? 0);
+          const spent = Number(cust.total_spent ?? 0);
+          if (spent >= Number(st?.tier_vip_spent ?? 1500) || visits >= Number(st?.tier_vip_visits ?? 40)) {
+            nextTier = "VIP";
+          } else if (spent >= Number(st?.tier_gold_spent ?? 600) || visits >= Number(st?.tier_gold_visits ?? 20)) {
+            nextTier = "Gold";
+          } else if (spent >= Number(st?.tier_silver_spent ?? 200) || visits >= Number(st?.tier_silver_visits ?? 8)) {
+            nextTier = "Silver";
+          } else {
+            nextTier = "Bronze";
+          }
+        }
+
+        const { error } = await admin
+          .from("roma_customers")
+          .update({ tier: nextTier, tier_locked: tierLocked })
+          .eq("id", customerId);
+        if (error) return jsonRes({ ok: false, error: error.message }, 400);
+        return jsonRes({ ok: true, tier: nextTier, tier_locked: tierLocked });
       }
 
       case "update_customer_profile": {
@@ -375,6 +442,7 @@ Deno.serve(async (req: Request) => {
           p_stamps_delta: Math.trunc(Number(body?.stamps_delta ?? 0)),
           p_notes: String(body?.notes ?? "تعديل يدوي من الإدارة"),
           p_admin_name: String(body?.admin_name ?? "مدير النظام"),
+          p_wallet_delta: Math.round(Number(body?.wallet_delta ?? 0) * 100) / 100,
         });
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
         return jsonRes(data ?? { ok: false });
@@ -434,6 +502,7 @@ Deno.serve(async (req: Request) => {
 
       case "award_order": {
         const pointsSpent = Math.max(0, Math.trunc(Number(body?.points_spent ?? 0)));
+        const walletSpent = Math.max(0, Math.round(Number(body?.wallet_spent ?? 0) * 100) / 100);
         const redeemedItemName = body?.redeemed_item_name ? String(body.redeemed_item_name).trim().slice(0, 120) : null;
         const { data, error } = await admin.rpc("award_loyalty_for_order", {
           p_customer_id: Number(body?.customer_id ?? 0),
@@ -450,26 +519,36 @@ Deno.serve(async (req: Request) => {
           p_redeem_only: Boolean(body?.redeem_only),
           p_points_spent: pointsSpent,
           p_redeemed_item_name: redeemedItemName,
+          p_wallet_spent: walletSpent,
         });
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
 
-        if (data?.ok && !data?.duplicate && (!data?.redeem_only || pointsSpent > 0) && data?.notification_body) {
+        if (data?.ok && !data?.duplicate && (!data?.redeem_only || pointsSpent > 0 || walletSpent > 0) && data?.notification_body) {
           await deliverWebPushInternal(
             admin,
             Number(body?.customer_id ?? 0),
             null,
             String(data.notification_title ?? "ROMA Cafe"),
             String(data.notification_body),
-            pointsSpent > 0 ? "loyalty-redeem" : "loyalty-earn"
+            Number(data?.wallet_credited ?? 0) > 0 || walletSpent > 0
+              ? "loyalty-wallet"
+              : (pointsSpent > 0 ? "loyalty-redeem" : "loyalty-earn")
           );
-        } else if (data?.ok && !data?.duplicate && data?.redeem_only && pointsSpent > 0) {
+        } else if (data?.ok && !data?.duplicate && data?.redeem_only && (pointsSpent > 0 || walletSpent > 0)) {
+          const msgParts: string[] = [];
+          if (walletSpent > 0) {
+            msgParts.push(`تم خصم ${walletSpent.toFixed(2)} ₪ من محفظتك (المتبقي: ${Number(data.new_wallet_balance ?? 0).toFixed(2)} ₪)`);
+          }
+          if (pointsSpent > 0) {
+            msgParts.push(`تم خصم ${pointsSpent} نقطة مقابل ${redeemedItemName || "منتج مجاني"} (رصيدك: ${data.new_points ?? 0} نقطة)`);
+          }
           await deliverWebPushInternal(
             admin,
             Number(body?.customer_id ?? 0),
             null,
-            "🎁 تم استبدال نقاطك في ROMA Cafe",
-            `تم خصم ${pointsSpent} نقطة مقابل ${redeemedItemName || "منتج مجاني"} (رصيدك: ${data.new_points ?? 0} نقطة).`,
-            "loyalty-redeem"
+            walletSpent > 0 ? "💳 تم الخصم من محفظة ROMA Club" : "🎁 تم استبدال نقاطك في ROMA Cafe",
+            msgParts.join(" • "),
+            walletSpent > 0 ? "loyalty-wallet" : "loyalty-redeem"
           );
         }
         return jsonRes(data ?? { ok: false });
