@@ -43,6 +43,9 @@ namespace DoubleShoter.Models
         [JsonPropertyName("point_value_ils")]
         public double PointValueIls { get; set; } = 0.5;
 
+        [JsonPropertyName("wallet_conversion_mode")]
+        public string WalletConversionMode { get; set; } = "OnGoal"; // OnGoal, Instant
+
         [JsonPropertyName("welcome_reward_enabled")]
         public bool WelcomeRewardEnabled { get; set; } = true;
 

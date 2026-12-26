@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS public.roma_loyalty_settings (
     auto_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 15.00 CHECK (auto_reward_value >= 0),
     auto_reward_title TEXT NOT NULL DEFAULT 'كاسة مجانية من ROMA Cafe ☕',
     point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0),
+    wallet_conversion_mode TEXT NOT NULL DEFAULT 'OnGoal' CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant')),
     welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (welcome_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit')),
     welcome_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 5.00 CHECK (welcome_reward_value >= 0),
@@ -269,6 +270,14 @@ CREATE TABLE IF NOT EXISTS public.roma_loyalty_notifications (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 4H-2. Per-Customer Dismissed Broadcast Notifications (customer hides a broadcast without deleting it for everyone!)
+CREATE TABLE IF NOT EXISTS public.roma_customer_dismissed_notifs (
+    customer_id BIGINT NOT NULL REFERENCES public.roma_customers(id) ON DELETE CASCADE,
+    notification_id BIGINT NOT NULL REFERENCES public.roma_loyalty_notifications(id) ON DELETE CASCADE,
+    dismissed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (customer_id, notification_id)
+);
+
 -- 4I. Locked Web Push Subscriptions (ZERO anon RLS policies — written via RPC, read by Edge Function!)
 CREATE TABLE IF NOT EXISTS public.roma_push_subscriptions (
     id BIGSERIAL PRIMARY KEY,
@@ -310,6 +319,11 @@ ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS auto_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0);
+ALTER TABLE public.roma_loyalty_settings
+    ADD COLUMN IF NOT EXISTS wallet_conversion_mode TEXT NOT NULL DEFAULT 'OnGoal';
+ALTER TABLE public.roma_loyalty_settings DROP CONSTRAINT IF EXISTS roma_loyalty_settings_wallet_conversion_mode_check;
+ALTER TABLE public.roma_loyalty_settings ADD CONSTRAINT roma_loyalty_settings_wallet_conversion_mode_check
+    CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant'));
 ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE public.roma_loyalty_settings
@@ -730,14 +744,20 @@ BEGIN
         LIMIT 25
     ) t;
 
-    -- Only show personal notifications + broadcasts sent ON OR AFTER the customer registered!
+    -- Only show personal notifications + broadcasts sent ON OR AFTER the customer registered (excluding dismissed)!
     SELECT COALESCE(jsonb_agg(to_jsonb(n) ORDER BY n.created_at DESC), '[]'::jsonb)
     INTO v_notifs
     FROM (
-        SELECT * FROM public.roma_loyalty_notifications
-        WHERE customer_id = v_customer_id
-           OR (customer_id IS NULL AND created_at >= v_customer_created_at)
-        ORDER BY created_at DESC
+        SELECT nl.* FROM public.roma_loyalty_notifications nl
+        WHERE (
+                nl.customer_id = v_customer_id
+                OR (nl.customer_id IS NULL AND nl.created_at >= v_customer_created_at)
+              )
+          AND NOT EXISTS (
+              SELECT 1 FROM public.roma_customer_dismissed_notifs d
+              WHERE d.customer_id = v_customer_id AND d.notification_id = nl.id
+          )
+        ORDER BY nl.created_at DESC
         LIMIT 30
     ) n;
 
@@ -873,6 +893,103 @@ BEGIN
     WHERE id = v_customer_id;
 
     RETURN jsonb_build_object('ok', true, 'read_at', NOW());
+END;
+$$;
+
+-- 5F-2. Delete / Dismiss a Single Customer Notification (Session-Authenticated)
+CREATE OR REPLACE FUNCTION public.delete_roma_customer_notification(
+    p_token TEXT,
+    p_notification_id BIGINT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_token_hash TEXT;
+    v_customer_id BIGINT;
+    v_notif_owner BIGINT;
+    v_found BOOLEAN;
+BEGIN
+    IF p_token IS NULL OR LENGTH(TRIM(p_token)) < 16 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+    IF p_notification_id IS NULL OR p_notification_id <= 0 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'INVALID_NOTIFICATION_ID');
+    END IF;
+
+    v_token_hash := encode(extensions.digest(convert_to(TRIM(p_token), 'UTF8'), 'sha256'::text), 'hex');
+    SELECT customer_id INTO v_customer_id
+    FROM public.roma_customer_sessions
+    WHERE token_hash = v_token_hash AND expires_at > NOW()
+    LIMIT 1;
+
+    IF v_customer_id IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+
+    SELECT customer_id, TRUE INTO v_notif_owner, v_found
+    FROM public.roma_loyalty_notifications
+    WHERE id = p_notification_id
+    LIMIT 1;
+
+    IF COALESCE(v_found, FALSE) THEN
+        IF v_notif_owner = v_customer_id THEN
+            DELETE FROM public.roma_loyalty_notifications
+            WHERE id = p_notification_id AND customer_id = v_customer_id;
+        ELSIF v_notif_owner IS NULL THEN
+            INSERT INTO public.roma_customer_dismissed_notifs (customer_id, notification_id)
+            VALUES (v_customer_id, p_notification_id)
+            ON CONFLICT (customer_id, notification_id) DO NOTHING;
+        END IF;
+    END IF;
+
+    RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+-- 5F-3. Clear All Customer Notifications (deletes personal + dismisses visible broadcasts)
+CREATE OR REPLACE FUNCTION public.clear_roma_customer_notifications(p_token TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_token_hash TEXT;
+    v_customer_id BIGINT;
+    v_customer_created_at TIMESTAMPTZ;
+BEGIN
+    IF p_token IS NULL OR LENGTH(TRIM(p_token)) < 16 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+
+    v_token_hash := encode(extensions.digest(convert_to(TRIM(p_token), 'UTF8'), 'sha256'::text), 'hex');
+    SELECT s.customer_id, c.created_at INTO v_customer_id, v_customer_created_at
+    FROM public.roma_customer_sessions s
+    JOIN public.roma_customers c ON c.id = s.customer_id
+    WHERE s.token_hash = v_token_hash AND s.expires_at > NOW()
+    LIMIT 1;
+
+    IF v_customer_id IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+
+    DELETE FROM public.roma_loyalty_notifications
+    WHERE customer_id = v_customer_id;
+
+    INSERT INTO public.roma_customer_dismissed_notifs (customer_id, notification_id)
+    SELECT v_customer_id, n.id
+    FROM public.roma_loyalty_notifications n
+    WHERE n.customer_id IS NULL AND n.created_at >= v_customer_created_at
+    ON CONFLICT (customer_id, notification_id) DO NOTHING;
+
+    UPDATE public.roma_customers
+    SET last_notif_read_at = NOW()
+    WHERE id = v_customer_id;
+
+    RETURN jsonb_build_object('ok', true);
 END;
 $$;
 
@@ -1120,7 +1237,22 @@ BEGIN
 
     -- 3. Auto-unlock rewards or convert directly to wallet credit (ONLY when auto_reward_enabled is ON!)
     IF COALESCE(v_settings.auto_reward_enabled, TRUE) THEN
-        IF v_settings.mode IN ('Points', 'Both') AND v_settings.points_target > 0 THEN
+        IF v_settings.auto_reward_type = 'WalletCredit'
+           AND COALESCE(v_settings.wallet_conversion_mode, 'OnGoal') = 'Instant'
+           AND v_settings.mode IN ('Points', 'Both')
+           AND COALESCE(v_settings.point_value_ils, 0) > 0 THEN
+            IF v_new_points > 0 THEN
+                v_credit := ROUND(v_new_points * v_settings.point_value_ils, 2);
+                v_new_wallet := ROUND(v_new_wallet + v_credit, 2);
+                v_wallet_credited := ROUND(v_wallet_credited + v_credit, 2);
+                v_unlocked_count := v_unlocked_count + 1;
+
+                INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, points_delta, wallet_delta, order_id, table_number, scanned_at, notes, created_by)
+                VALUES (p_customer_id, 'WalletCredit', -v_new_points, v_credit, p_order_id, p_table_number, v_effective_scanned, 'تحويل فوري للنقاط إلى رصيد محفظة: +' || v_credit::TEXT || ' ₪', 'System');
+
+                v_new_points := 0;
+            END IF;
+        ELSIF v_settings.mode IN ('Points', 'Both') AND v_settings.points_target > 0 THEN
             WHILE v_new_points >= v_settings.points_target LOOP
                 v_new_points := v_new_points - v_settings.points_target;
                 v_unlocked_count := v_unlocked_count + 1;
@@ -1398,6 +1530,12 @@ GRANT EXECUTE ON FUNCTION public.save_roma_push_subscription(TEXT, TEXT, TEXT, T
 REVOKE ALL ON FUNCTION public.mark_roma_notifications_read(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mark_roma_notifications_read(TEXT) TO anon, authenticated;
 
+REVOKE ALL ON FUNCTION public.delete_roma_customer_notification(TEXT, BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_roma_customer_notification(TEXT, BIGINT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.clear_roma_customer_notifications(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.clear_roma_customer_notifications(TEXT) TO anon, authenticated;
+
 -- POS / Admin Privileged RPCs — STRICTLY REVOKED from anon & authenticated (service_role / roma-pos-api ONLY!)
 REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM anon, authenticated;
@@ -1426,6 +1564,7 @@ ALTER TABLE public.roma_customer_login_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roma_customer_rewards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roma_loyalty_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roma_loyalty_notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roma_customer_dismissed_notifs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roma_push_subscriptions ENABLE ROW LEVEL SECURITY;
 
 -- Drop EVERY legacy anon/authenticated policy across all tables!

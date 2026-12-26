@@ -136,7 +136,7 @@ test('production URL, Open Graph share card, compressed assets, and free-tier gu
 
   // SQL schema must filter broadcast notifications by customer created_at
   const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
-  assert.match(schemaSql, /customer_id IS NULL AND created_at >= v_customer_created_at/);
+  assert.match(schemaSql, /(?:nl\.)?customer_id IS NULL AND (?:nl\.)?created_at >= v_customer_created_at/);
 });
 
 test('isRewardAvailable rejects expired rewards even when status is still Available', () => {
@@ -165,7 +165,7 @@ test('PWA logout unsubscribes Web Push, guards portal fetches, supports multi-de
   assert.doesNotMatch(pushBannerSrc, /if\s*\(\s*initialSubscribed\s*\)\s*\{\s*setSubscribed\(true\)/, 'PushBanner must not lock out 2nd devices via global initialSubscribed');
 
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.7/, 'sw.js cache name must be bumped');
+  assert.match(swSrc, /roma-club-v4\.8/, 'sw.js cache name must be bumped');
   assert.match(swSrc, /put\(\s*'\/index\.html'/, 'sw.js must keep /index.html cache in sync with /');
 
   const edgeSrc = fs.readFileSync(path.join(repoRoot, 'supabase', 'functions', 'roma-pos-api', 'index.ts'), 'utf8');
@@ -177,7 +177,7 @@ test('brand icons and transparent notification badge are properly configured for
     assert.equal(fs.existsSync(path.join(pwaRoot, 'public', rel)), true, `Missing public/${rel}`);
   }
   const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
-  assert.match(swSrc, /roma-club-v4\.7/);
+  assert.match(swSrc, /roma-club-v4\.8/);
   assert.match(swSrc, /\/badge\.png/);
 
   const manifestSrc = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'public', 'manifest.json'), 'utf8'));
@@ -263,4 +263,53 @@ test('wallet cashback balance, goal rewards, tier toggles, exact clock time, and
   assert.match(appSrc, /line-clamp-3/, 'App.jsx must clamp long notification bodies in feed');
   assert.match(appSrc, /اقرأ كامل الإشعار/, 'App.jsx must provide a reading sheet button for long notifications');
   assert.match(appSrc, /رصيد محفظتك/, 'App.jsx must prominently display customer wallet balance');
+});
+
+test('points-to-wallet live pending value, conditional wallet card visibility, instant mode, and notification deletion work cleanly', () => {
+  const walletOnGoal = computeProgress(
+    { points: 45, wallet_balance: 0 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'WalletCredit', point_value_ils: 0.5, wallet_conversion_mode: 'OnGoal' }
+  );
+  assert.equal(walletOnGoal.showWalletCard, true);
+  assert.equal(walletOnGoal.pointsPendingValueIls, 22.5);
+  assert.equal(walletOnGoal.pointsCreditValue, 50);
+
+  const freeDrinkZeroWallet = computeProgress(
+    { points: 45, wallet_balance: 0 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'FreeDrink' }
+  );
+  assert.equal(freeDrinkZeroWallet.showWalletCard, false);
+
+  const freeDrinkPositiveWallet = computeProgress(
+    { points: 10, wallet_balance: 15 },
+    { mode: 'Points', points_target: 100, auto_reward_enabled: true, auto_reward_type: 'FreeDrink' }
+  );
+  assert.equal(freeDrinkPositiveWallet.showWalletCard, true);
+
+  const instantRule = formatEarnRuleSummaryAr({
+    mode: 'Points',
+    currency_unit: 1,
+    points_per_currency: 1,
+    auto_reward_enabled: true,
+    auto_reward_type: 'WalletCredit',
+    point_value_ils: 0.5,
+    wallet_conversion_mode: 'Instant',
+  });
+  assert.match(instantRule, /فوراً/);
+  assert.match(instantRule, /محفظتك/);
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /deleteCustomerNotification/, 'App.jsx must wire single notification delete');
+  assert.match(appSrc, /clearCustomerNotifications/, 'App.jsx must wire clear-all notifications');
+  assert.match(appSrc, /مسح الكل/, 'App.jsx must display clear-all button');
+  assert.match(appSrc, /قيمة نقاطك الحالية/, 'App.jsx must display pending ILS value of current points');
+
+  const supabaseSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'lib', 'supabase.js'), 'utf8');
+  assert.match(supabaseSrc, /delete_roma_customer_notification/);
+  assert.match(supabaseSrc, /clear_roma_customer_notifications/);
+
+  const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
+  assert.match(schemaSql, /roma_customer_dismissed_notifs/);
+  assert.match(schemaSql, /delete_roma_customer_notification/);
+  assert.match(schemaSql, /clear_roma_customer_notifications/);
 });

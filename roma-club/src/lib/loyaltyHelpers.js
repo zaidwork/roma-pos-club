@@ -63,8 +63,11 @@ export function computeProgress(customer, settings) {
   const autoRewardEnabled = settings?.auto_reward_enabled !== false;
   const tiersEnabled = settings?.tiers_enabled !== false;
   const autoRewardType = settings?.auto_reward_type || 'FreeDrink';
+  const walletConversionMode = settings?.wallet_conversion_mode === 'Instant' ? 'Instant' : 'OnGoal';
   const pointValueIls = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
   const autoRewardVal = Math.max(0, Number(settings?.auto_reward_value || 0));
+  const pointsPendingValueIls = Math.round(points * pointValueIls * 100) / 100;
+  const showWalletCard = walletBalance > 0 || (autoRewardEnabled && autoRewardType === 'WalletCredit');
 
   const pointsCreditValue = pointValueIls > 0
     ? Math.round(pointsTarget * pointValueIls * 100) / 100
@@ -93,6 +96,9 @@ export function computeProgress(customer, settings) {
     stampsRemaining: Math.max(0, stampsTarget - stamps),
     stampsPercent: Math.min(100, Math.round((stamps / stampsTarget) * 100)),
     walletBalance,
+    walletConversionMode,
+    pointsPendingValueIls,
+    showWalletCard,
     autoRewardEnabled,
     tiersEnabled,
     autoRewardType,
@@ -155,6 +161,7 @@ export function formatEarnRuleSummaryAr(settings) {
   const stampsTarget = Math.max(1, Number(settings?.stamps_target || 7));
   const autoEnabled = settings?.auto_reward_enabled !== false;
   const autoType = settings?.auto_reward_type || 'FreeDrink';
+  const walletConversionMode = settings?.wallet_conversion_mode === 'Instant' ? 'Instant' : 'OnGoal';
   const pointVal = Math.max(0, Number(settings?.point_value_ils ?? 0.5));
   const autoVal = Math.max(0, Number(settings?.auto_reward_value || 0));
   const rewardTitle = (settings?.auto_reward_title || 'مكافأتك المجانية').trim();
@@ -169,6 +176,10 @@ export function formatEarnRuleSummaryAr(settings) {
     if (mode === 'Stamps') return `كل زيارة بقيمة ${minStr} ₪ فأكثر تمنحك ختماً.`;
     if (mode === 'Both') return `كل ${unitStr} ₪ = ${ptsStr} نقطة، وكل طلب من ${minStr} ₪ فأكثر يمنحك ختماً.`;
     return `كل ${unitStr} ₪ من فاتورتك تمنحك ${ptsStr} نقطة — يمكنك استبدالها بأصناف مجانية من المنيو!`;
+  }
+
+  if (autoType === 'WalletCredit' && walletConversionMode === 'Instant' && (mode === 'Points' || mode === 'Both')) {
+    return `كل ${unitStr} ₪ تمنحك ${ptsStr} نقطة (قيمة النقطة ${pointVal} ₪) وتتحول فوراً إلى رصيد في محفظتك جاهز للصرف!`;
   }
 
   const targetOutcome = autoType === 'WalletCredit'

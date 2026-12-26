@@ -94,3 +94,16 @@ export function savePushSubscription(token, subscription) {
 export function markNotificationsRead(token) {
   return callRpc('mark_roma_notifications_read', { p_token: token }).catch(() => ({ ok: false }));
 }
+
+export function deleteCustomerNotification(token, notificationId) {
+  return callRpc('delete_roma_customer_notification', {
+    p_token: token,
+    p_notification_id: notificationId,
+  }).catch(() => ({ ok: false }));
+}
+
+export function clearCustomerNotifications(token) {
+  return callRpc('clear_roma_customer_notifications', {
+    p_token: token,
+  }).catch(() => ({ ok: false }));
+}

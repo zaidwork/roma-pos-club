@@ -16,7 +16,7 @@ import {
   Gift,
 } from 'lucide-react';
 import { loginCustomer, registerCustomer } from '../lib/supabase';
-import { ROMA_CLUB_URL, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
+import { ROMA_CLUB_URL, normalizeDigits, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
 
 const DEMO_BARS = [2, 1, 3, 0, 1, 2, 1, 2, 0, 3, 1, 2, 1, 0, 2, 2, 1, 3, 0, 1, 2, 1, 2, 1, 0, 3, 1, 2, 1, 2];
 
@@ -60,8 +60,11 @@ export default function AuthScreen({ onAuthenticated }) {
     e.preventDefault();
     setError('');
 
+    const normalizedPwd = normalizeDigits(password);
+    const normalizedConfirm = normalizeDigits(confirmPassword);
+
     if (mode === 'register') {
-      const check = validateRegistrationForm({ fullName, phone, password, confirmPassword, birthDate });
+      const check = validateRegistrationForm({ fullName, phone, password: normalizedPwd, confirmPassword: normalizedConfirm, birthDate });
       if (!check.ok) {
         setError(check.error);
         return;
@@ -84,14 +87,14 @@ export default function AuthScreen({ onAuthenticated }) {
     }
 
     const cleanPhone = normalizePhone(phone);
-    if (cleanPhone.length < 8 || !password) {
+    if (cleanPhone.length < 8 || !normalizedPwd) {
       setError('يرجى إدخال رقم الهاتف وكلمة المرور.');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await loginCustomer({ phone: cleanPhone, password });
+      const res = await loginCustomer({ phone: cleanPhone, password: normalizedPwd });
       if (!res?.ok) {
         setError(res?.message || 'رقم الهاتف أو كلمة المرور غير صحيحة.');
         return;

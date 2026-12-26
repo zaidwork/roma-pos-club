@@ -838,6 +838,7 @@ namespace DoubleShoter.Services
                     auto_reward_value = Math.Max(0, Math.Round(settings.AutoRewardValue, 2)),
                     auto_reward_title = (settings.AutoRewardTitle ?? string.Empty).Trim(),
                     point_value_ils = Math.Max(0, Math.Round(settings.PointValueIls, 4)),
+                    wallet_conversion_mode = string.Equals(settings.WalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal",
                     welcome_reward_enabled = settings.WelcomeRewardEnabled,
                     welcome_reward_type = settings.WelcomeRewardType,
                     welcome_reward_value = Math.Max(0, Math.Round(settings.WelcomeRewardValue, 2)),
@@ -1470,6 +1471,43 @@ namespace DoubleShoter.Services
             return (true, sent, sent > 0
                 ? $"تم إرسال الإشعار {targetNote} بنجاح (وصل فوراً عبر Push إلى {sent} جهاز + صندوق التطبيق)!"
                 : $"تم إرسال الإشعار {targetNote} إلى صندوق تطبيق الزبائن بنجاح!");
+        }
+
+        public async Task<bool> DeleteNotificationAsync(long notificationId, CancellationToken ct = default)
+        {
+            if (!IsConfigured() || notificationId <= 0) return false;
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "delete_notification",
+                notification_id = notificationId
+            }, ct).ConfigureAwait(false);
+
+            bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+            if (ok)
+            {
+                var list = _cachedCrmNotifications;
+                if (list != null)
+                {
+                    _cachedCrmNotifications = list.Where(n => n.Id != notificationId).ToList();
+                }
+            }
+            return ok;
+        }
+
+        public async Task<bool> ClearAllNotificationsAsync(CancellationToken ct = default)
+        {
+            if (!IsConfigured()) return false;
+            using var doc = await CallPosGatewayAsync(new
+            {
+                action = "clear_notifications"
+            }, ct).ConfigureAwait(false);
+
+            bool ok = doc != null && doc.RootElement.TryGetProperty("ok", out var p) && p.ValueKind == JsonValueKind.True;
+            if (ok)
+            {
+                _cachedCrmNotifications = new List<LoyaltyNotification>();
+            }
+            return ok;
         }
 
         public async Task<(int BirthdayCount, int InactiveRemindedCount)> RunAutomatedRemindersAsync(bool sendInactivityReminders, CancellationToken ct = default)

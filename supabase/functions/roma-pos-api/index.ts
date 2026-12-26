@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.0" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.1" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
@@ -308,6 +308,7 @@ Deno.serve(async (req: Request) => {
             auto_reward_value: Math.max(0, Number(s.auto_reward_value ?? 15)),
             auto_reward_title: String(s.auto_reward_title ?? "").trim().slice(0, 120),
             point_value_ils: Math.max(0, Math.round(Number(s.point_value_ils ?? 0.5) * 10000) / 10000),
+            wallet_conversion_mode: s.wallet_conversion_mode === "Instant" ? "Instant" : "OnGoal",
             welcome_reward_enabled: s.welcome_reward_enabled !== false,
             welcome_reward_type: welcomeRewardType,
             welcome_reward_value: Math.max(0, Number(s.welcome_reward_value ?? 5)),
@@ -597,6 +598,20 @@ Deno.serve(async (req: Request) => {
 
         const sent = await deliverWebPushInternal(admin, customerId, null, title, msgBody, notifType.toLowerCase());
         return jsonRes({ ok: true, push_sent: sent, recipients_count: customerId ? 1 : 0 });
+      }
+
+      case "delete_notification": {
+        const notificationId = Number(body?.notification_id ?? 0);
+        if (notificationId <= 0) return jsonRes({ ok: false, error: "INVALID_NOTIFICATION_ID" }, 400);
+        const { error } = await admin.from("roma_loyalty_notifications").delete().eq("id", notificationId);
+        if (error) return jsonRes({ ok: false, error: error.message }, 400);
+        return jsonRes({ ok: true });
+      }
+
+      case "clear_notifications": {
+        const { error } = await admin.from("roma_loyalty_notifications").delete().gt("id", 0);
+        if (error) return jsonRes({ ok: false, error: error.message }, 400);
+        return jsonRes({ ok: true });
       }
 
       case "run_reminders": {

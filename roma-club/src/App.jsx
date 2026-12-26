@@ -20,11 +20,14 @@ import {
   Info,
   Wallet,
   X,
+  Trash2,
 } from 'lucide-react';
 import AuthScreen from './components/AuthScreen';
 import BarcodeCard from './components/BarcodeCard';
 import PushBanner from './components/PushBanner';
 import {
+  clearCustomerNotifications,
+  deleteCustomerNotification,
   fetchCustomerPortal,
   getSavedToken,
   logoutCustomer,
@@ -338,6 +341,41 @@ export default function App() {
     }
   }, [unreadCount, token]);
 
+  const handleDeleteNotification = useCallback((notifId, e) => {
+    if (e) e.stopPropagation();
+    if (!notifId || !token) return;
+    setPortal((prev) => {
+      if (!prev) return prev;
+      const updated = {
+        ...prev,
+        notifications: (prev.notifications || []).filter((n) => n.id !== notifId),
+      };
+      writeCachedPortal(updated);
+      return updated;
+    });
+    setSelectedNotif((prev) => (prev?.id === notifId ? null : prev));
+    showToast('تم حذف الإشعار ✓');
+    deleteCustomerNotification(token, notifId);
+  }, [token, showToast]);
+
+  const handleClearAllNotifications = useCallback(() => {
+    if (!token || visibleNotifications.length === 0) return;
+    const nowIso = new Date().toISOString();
+    setPortal((prev) => {
+      if (!prev) return prev;
+      const updated = {
+        ...prev,
+        customer: prev.customer ? { ...prev.customer, last_notif_read_at: nowIso } : prev.customer,
+        notifications: [],
+      };
+      writeCachedPortal(updated);
+      return updated;
+    });
+    setSelectedNotif(null);
+    showToast('تم مسح جميع الإشعارات ✓');
+    clearCustomerNotifications(token);
+  }, [token, visibleNotifications.length, showToast]);
+
   const firstName = useMemo(() => {
     const raw = (portal?.customer?.full_name || '').trim();
     return raw ? raw.split(/\s+/)[0] : '';
@@ -474,24 +512,47 @@ export default function App() {
           <>
             <BarcodeCard customer={portal?.customer} tiersEnabled={progress.tiersEnabled} />
 
-            {/* Prominent Cashback Wallet Balance Card */}
-            <section className="rounded-3xl bg-gradient-to-l from-[#145A32] to-[#1E7A46] text-white p-4 shadow-[0_10px_28px_rgba(20,90,50,0.22)] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[#D4EFDF] flex items-center gap-1.5">
-                  <Wallet className="w-3.5 h-3.5 shrink-0" />
-                  <span>رصيد محفظتك المتاح للصرف</span>
-                </p>
-                <p className="text-3xl font-black tracking-tight mt-0.5 leading-none">
-                  {progress.walletBalance.toFixed(2)} <span className="text-base font-extrabold text-[#D4EFDF]">₪</span>
-                </p>
-                <p className="text-[10.5px] text-[#E6F7ED]/90 font-semibold mt-1.5 leading-snug">
-                  اعرض الباركود عند الكاشير للخصم مباشرة — وإن كانت الفاتورة أقل يبقى الباقي في محفظتك!
-                </p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                <Wallet className="w-6 h-6 text-white" />
-              </div>
-            </section>
+            {/* Prominent Cashback Wallet Balance Card (shown when Wallet mode active or balance > 0) */}
+            {progress.showWalletCard && (
+              <section className="rounded-3xl bg-gradient-to-l from-[#145A32] to-[#1E7A46] text-white p-4 shadow-[0_10px_28px_rgba(20,90,50,0.22)] space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-[#D4EFDF] flex items-center gap-1.5">
+                      <Wallet className="w-3.5 h-3.5 shrink-0" />
+                      <span>رصيد محفظتك المتاح للصرف</span>
+                    </p>
+                    <p className="text-3xl font-black tracking-tight mt-0.5 leading-none">
+                      {progress.walletBalance.toFixed(2)} <span className="text-base font-extrabold text-[#D4EFDF]">₪</span>
+                    </p>
+                    <p className="text-[10.5px] text-[#E6F7ED]/90 font-semibold mt-1.5 leading-snug">
+                      اعرض الباركود عند الكاشير للخصم مباشرة — وإن كانت الفاتورة أقل يبقى الباقي في محفظتك!
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <Wallet className="w-6 h-6 text-white" />
+                  </div>
+                </div>
+
+                {progress.autoRewardType === 'WalletCredit' &&
+                  progress.walletConversionMode === 'OnGoal' &&
+                  progress.points > 0 &&
+                  progress.pointsPendingValueIls > 0 && (
+                    <div className="rounded-2xl bg-white/14 border border-white/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-extrabold text-white">
+                          قيمة نقاطك الحالية ({progress.points} نقطة)
+                        </p>
+                        <p className="text-[10px] text-[#D4EFDF] font-semibold mt-0.5">
+                          تُضاف لرصيد الصرف تلقائياً عند بلوغ {progress.pointsTarget} نقطة ({progress.pointsCreditValue.toFixed(2)} ₪)
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-white text-[#145A32] text-sm font-black shrink-0" dir="ltr">
+                        {progress.pointsPendingValueIls.toFixed(2)} ₪
+                      </span>
+                    </div>
+                  )}
+              </section>
+            )}
 
             {/* 3-Tile Apple Bento Summary Grid */}
             <section className="grid grid-cols-3 gap-2.5">
@@ -752,10 +813,22 @@ export default function App() {
 
         {activeTab === 'notifs' && (
           <section className="space-y-3">
-            <h2 className="text-base font-black text-[#2B1017] flex items-center gap-2 px-1">
-              <Bell className="w-5 h-5 text-[#6E182B]" />
-              <span>العروض والإشعارات</span>
-            </h2>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-base font-black text-[#2B1017] flex items-center gap-2">
+                <Bell className="w-5 h-5 text-[#6E182B]" />
+                <span>العروض والإشعارات</span>
+              </h2>
+              {visibleNotifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllNotifications}
+                  className="px-3 py-1.5 rounded-full bg-[#FDEEEF] border border-[#F2C3C8] text-[#9A1B29] text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition-transform"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>مسح الكل</span>
+                </button>
+              )}
+            </div>
 
             <PushBanner
               compact
@@ -790,10 +863,21 @@ export default function App() {
                         <IconComp className="w-3 h-3" />
                         {meta.label}
                       </span>
-                      <span className="text-[10.5px] text-[#8E7068] font-semibold shrink-0 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {formatRelativeTimeAr(n.created_at)}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10.5px] text-[#8E7068] font-semibold flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {formatRelativeTimeAr(n.created_at)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteNotification(n.id, e)}
+                          className="p-1.5 rounded-full bg-[#FDEEEF] text-[#9A1B29] hover:bg-[#FAD6D9] active:scale-90 transition-transform"
+                          aria-label="حذف الإشعار"
+                          title="حذف الإشعار"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <p className="text-sm font-black text-[#2B1017] leading-snug break-words [overflow-wrap:anywhere]">{n.title}</p>
                     <p className="text-xs text-[#5A4039] font-semibold leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere] line-clamp-3">
@@ -919,11 +1003,19 @@ export default function App() {
                   {selectedNotif.body}
                 </p>
               </div>
-              <div className="px-5 py-3 bg-white border-t border-[#5C1422]/10">
+              <div className="px-5 py-3 bg-white border-t border-[#5C1422]/10 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteNotification(selectedNotif.id)}
+                  className="px-4 py-2.5 rounded-2xl bg-[#FDEEEF] border border-[#F2C3C8] text-[#9A1B29] text-sm font-bold flex items-center gap-1.5 active:scale-[0.98] transition-transform shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>حذف</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setSelectedNotif(null)}
-                  className="w-full py-2.5 rounded-2xl bg-[#6E182B] text-white text-sm font-bold active:scale-[0.98] transition-transform"
+                  className="flex-1 py-2.5 rounded-2xl bg-[#6E182B] text-white text-sm font-bold active:scale-[0.98] transition-transform"
                 >
                   إغلاق
                 </button>

@@ -2295,5 +2295,24 @@ namespace DoubleShoter.Tests
             t.Join();
             if (staEx != null) throw new Exception("STA visual test failed", staEx);
         }
+
+        [Fact]
+        public void LoyaltySettings_WalletConversionModeDefaultsToOnGoal_AndLoyaltyViewExposesNotificationDelete()
+        {
+            var settings = new LoyaltySettings();
+            Assert.Equal("OnGoal", settings.WalletConversionMode);
+
+            string? dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))
+            {
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            Assert.NotNull(dir);
+
+            string loyaltyXaml = File.ReadAllText(Path.Combine(dir!, "Views", "LoyaltyView.xaml"));
+            Assert.Contains("DeleteNotificationCommand", loyaltyXaml, StringComparison.Ordinal);
+            Assert.Contains("ClearAllNotificationsCommand", loyaltyXaml, StringComparison.Ordinal);
+            Assert.Contains("SettingWalletConversionMode", loyaltyXaml, StringComparison.Ordinal);
+        }
     }
 }

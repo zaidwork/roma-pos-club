@@ -303,6 +303,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingAutoRewardValue = 15.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingAutoRewardTitle = "كاسة مجانية من ROMA Cafe";
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingPointValueIls = 0.5;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private string _settingWalletConversionMode = "OnGoal";
 
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private bool _settingWelcomeEnabled = true;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardType = "FreeDrink";
@@ -333,8 +334,12 @@ namespace DoubleShoter.ViewModels
             {
                 int target = Math.Max(1, SettingPointsTarget);
                 double pVal = Math.Max(0, SettingPointValueIls);
+                if (string.Equals(SettingWalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase))
+                {
+                    return $"تحويل فوري: كل نقطة تكسبها تتحول مباشرة إلى {pVal:0.##} ₪ في محفظتك وتكون جاهزة للصرف فوراً بدون انتظار الهدف!";
+                }
                 double credit = pVal > 0 ? Math.Round(target * pVal, 2) : Math.Round(Math.Max(0, SettingAutoRewardValue), 2);
-                return $"عند جمع {target} نقطة × {pVal:0.##} ₪ = يُحوّل تلقائياً إلى {credit:F2} ₪ رصيد محفظة جاهز للصرف عند الكاشير!";
+                return $"عند جمع {target} نقطة × {pVal:0.##} ₪ = يُحوّل تلقائياً إلى {credit:F2} ₪ رصيد محفظة جاهز للصرف عند الكاشير! (ومع كل زيارة يرى الزبون قيمة نقاطه الحالية بالشيكل).";
             }
         }
 
@@ -365,8 +370,16 @@ namespace DoubleShoter.ViewModels
                 }
                 else if (string.Equals(SettingAutoRewardType, "WalletCredit", StringComparison.OrdinalIgnoreCase))
                 {
-                    double credit = SettingPointValueIls > 0 ? Math.Round(sample.PointsTarget * SettingPointValueIls, 2) : Math.Round(Math.Max(0, SettingAutoRewardValue), 2);
-                    outcome = $"تُحوّل تلقائياً إلى رصيد محفظة {credit:F2} ₪";
+                    if (string.Equals(SettingWalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase))
+                    {
+                        double instantAmt = Math.Round(calc.PointsEarned * Math.Max(0, SettingPointValueIls), 2);
+                        outcome = $"تُحوّل فوراً إلى {instantAmt:F2} ₪ في محفظة الزبون";
+                    }
+                    else
+                    {
+                        double credit = SettingPointValueIls > 0 ? Math.Round(sample.PointsTarget * SettingPointValueIls, 2) : Math.Round(Math.Max(0, SettingAutoRewardValue), 2);
+                        outcome = $"تُحوّل تلقائياً عند بلوغ الهدف إلى رصيد محفظة {credit:F2} ₪";
+                    }
                 }
                 else
                 {
@@ -387,6 +400,12 @@ namespace DoubleShoter.ViewModels
             new() { Key = "None", Label = "بدون خصم تلقائي" },
             new() { Key = "Percent", Label = "خصم نسبة مئوية (%) على كل طلب" },
             new() { Key = "Fixed", Label = "خصم مبلغ ثابت (₪) على كل طلب" }
+        };
+
+        public List<KeyLabelOption> WalletConversionModes { get; } = new()
+        {
+            new() { Key = "OnGoal", Label = "عند بلوغ الهدف (مثلاً 100 نقطة ← 50 ₪)" },
+            new() { Key = "Instant", Label = "فوري مع كل زيارة (كل نقطة تتحول فوراً لرصيد محفظة)" }
         };
 
         public List<KeyLabelOption> LoyaltyModes { get; } = new()
@@ -753,6 +772,7 @@ namespace DoubleShoter.ViewModels
             SettingAutoRewardValue = s.AutoRewardValue;
             SettingAutoRewardTitle = s.AutoRewardTitle;
             SettingPointValueIls = s.PointValueIls >= 0 ? s.PointValueIls : 0.5;
+            SettingWalletConversionMode = string.Equals(s.WalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal";
             SettingWelcomeEnabled = s.WelcomeRewardEnabled;
             SettingWelcomeRewardType = string.IsNullOrWhiteSpace(s.WelcomeRewardType) ? "FreeDrink" : s.WelcomeRewardType;
             SettingWelcomeRewardValue = s.WelcomeRewardValue;
@@ -1085,6 +1105,53 @@ namespace DoubleShoter.ViewModels
         }
 
         [RelayCommand]
+        private async Task DeleteNotificationAsync(LoyaltyNotification? notification)
+        {
+            if (notification == null) return;
+            if (await LoyaltyService.Instance.DeleteNotificationAsync(notification.Id))
+            {
+                RecentNotifications.Remove(notification);
+                ToastManager.ShowSuccess("تم حذف الإشعار نهائياً.", "إدارة الإشعارات");
+            }
+            else
+            {
+                ToastManager.ShowWarning("تعذر حذف الإشعار حالياً.", "إدارة الإشعارات");
+            }
+        }
+
+        [RelayCommand]
+        private async Task ClearAllNotificationsAsync()
+        {
+            if (RecentNotifications.Count == 0) return;
+            var confirm = MessageBox.Show(
+                "هل تريد حذف جميع الإشعارات المرسلة نهائياً من السحابة ومن جميع هواتف الزبائن؟",
+                "تأكيد مسح الكل",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No,
+                MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            IsBusy = true;
+            try
+            {
+                if (await LoyaltyService.Instance.ClearAllNotificationsAsync())
+                {
+                    RecentNotifications.Clear();
+                    ToastManager.ShowSuccess("تم مسح جميع الإشعارات بنجاح.", "إدارة الإشعارات");
+                }
+                else
+                {
+                    ToastManager.ShowWarning("تعذر مسح الإشعارات حالياً.", "إدارة الإشعارات");
+                }
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        [RelayCommand]
         private async Task RunBirthdayCheckNowAsync()
         {
             IsBusy = true;
@@ -1162,6 +1229,7 @@ namespace DoubleShoter.ViewModels
                     AutoRewardValue = SettingAutoRewardValue,
                     AutoRewardTitle = SettingAutoRewardTitle,
                     PointValueIls = Math.Max(0, SettingPointValueIls),
+                    WalletConversionMode = string.Equals(SettingWalletConversionMode, "Instant", StringComparison.OrdinalIgnoreCase) ? "Instant" : "OnGoal",
                     WelcomeRewardEnabled = SettingWelcomeEnabled,
                     WelcomeRewardType = SettingWelcomeRewardType,
                     WelcomeRewardValue = Math.Max(0, SettingWelcomeRewardValue),

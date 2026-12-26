@@ -1,5 +1,5 @@
-// ROMA Club Customer PWA Service Worker v4.7 (Wallet Cashback + Full Admin Control + Long-Notif Modal)
-const CACHE_NAME = 'roma-club-v4.7';
+// ROMA Club Customer PWA Service Worker v4.8 (Points-to-Wallet Live Value + Notification Delete)
+const CACHE_NAME = 'roma-club-v4.8';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.png', '/icon-192.png', '/logo.png', '/badge.png'];
 const APP_URL = 'https://romaclub.netlify.app/';
 
