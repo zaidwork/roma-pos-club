@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Coffee,
   User,
@@ -16,7 +16,7 @@ import {
   Gift,
 } from 'lucide-react';
 import { loginCustomer, registerCustomer, startGoogleSignIn } from '../lib/supabase';
-import { ROMA_CLUB_URL, normalizeDigits, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
+import { ROMA_CLUB_URL, isEmbeddedWebView, normalizeDigits, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
 
 const DEMO_BARS = [2, 1, 3, 0, 1, 2, 1, 2, 0, 3, 1, 2, 1, 0, 2, 2, 1, 3, 0, 1, 2, 1, 2, 1, 0, 3, 1, 2, 1, 2];
 
@@ -46,6 +46,7 @@ export default function AuthScreen({ onAuthenticated, externalError = '', oauthB
 
   const visibleError = error || externalError;
   const isGoogleBusy = googleLoading || oauthBusy;
+  const inEmbeddedBrowser = useMemo(() => isEmbeddedWebView(), []);
 
   const handleGoogleLogin = async () => {
     setError('');
@@ -223,6 +224,15 @@ export default function AuthScreen({ onAuthenticated, externalError = '', oauthB
             <GoogleIcon className="w-5 h-5 shrink-0" />
             <span>{isGoogleBusy ? 'جاري التحويل إلى Google...' : 'المتابعة السريعة بحساب Google'}</span>
           </button>
+
+          {inEmbeddedBrowser && (
+            <div className="mt-2.5 p-2.5 rounded-2xl bg-[#FFF6E5] border border-[#F0D39A] text-[#7A4B00] text-[11px] font-bold leading-relaxed flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B87A14]" />
+              <span>
+                تنبيه: فتحت الرابط من داخل تطبيق (مثل إنستغرام أو فيسبوك). للدخول بحساب Google افتح الرابط في Chrome أو Safari، أو سجّل فوراً برقم الهاتف بالأسفل.
+              </span>
+            </div>
+          )}
 
           <div className="flex items-center gap-2.5 my-4">
             <span className="h-px flex-1 bg-[#E8DDD0]" />

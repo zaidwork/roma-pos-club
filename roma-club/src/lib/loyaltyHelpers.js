@@ -336,3 +336,9 @@ export function urlBase64ToUint8Array(base64String) {
   }
   return output;
 }
+
+export function isEmbeddedWebView(userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
+  const ua = String(userAgent || '');
+  if (!ua) return false;
+  return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|BytedanceWebview|TikTok|Musical_ly|Snapchat|;\s*wv\)/i.test(ua);
+}

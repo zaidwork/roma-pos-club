@@ -4,6 +4,48 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ||
 
 const SESSION_KEY = 'roma_club_session_token_v1';
 const PKCE_VERIFIER_KEY = 'roma_oauth_pkce_verifier';
+const PKCE_VERIFIER_LS_KEY = 'roma_oauth_pkce_verifier_ls';
+const PKCE_TTL_MS = 10 * 60 * 1000;
+let oauthCallbackPromise = null;
+
+function savePkceVerifier(verifier) {
+  try {
+    sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+  } catch {
+    // sessionStorage may be cleared or blocked on iOS/PWA redirects
+  }
+  try {
+    localStorage.setItem(
+      PKCE_VERIFIER_LS_KEY,
+      JSON.stringify({ v: verifier, exp: Date.now() + PKCE_TTL_MS })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readAndClearPkceVerifier() {
+  let verifier = '';
+  try {
+    verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY) || '';
+    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const raw = localStorage.getItem(PKCE_VERIFIER_LS_KEY);
+    localStorage.removeItem(PKCE_VERIFIER_LS_KEY);
+    if (!verifier && raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.v === 'string' && Number(parsed.exp) > Date.now()) {
+        verifier = parsed.v;
+      }
+    }
+  } catch {
+    // ignore storage/parse errors
+  }
+  return verifier;
+}
 
 function bytesToBase64Url(bytes) {
   let binary = '';
@@ -35,20 +77,21 @@ export async function startGoogleSignIn() {
 
   if (window.crypto?.subtle && window.crypto?.getRandomValues) {
     const verifier = generateCodeVerifier();
-    try {
-      sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
-    } catch {
-      // sessionStorage may be blocked in restricted webviews
-    }
+    savePkceVerifier(verifier);
     const challenge = await computeCodeChallenge(verifier);
     params.set('code_challenge', challenge);
     params.set('code_challenge_method', 's256');
   }
 
+  oauthCallbackPromise = null;
   window.location.assign(`${baseUrl}/auth/v1/authorize?${params.toString()}`);
 }
 
-export async function exchangeOAuthCallback() {
+export function exchangeOAuthCallback() {
+  if (oauthCallbackPromise) {
+    return oauthCallbackPromise;
+  }
+
   const searchParams = new URLSearchParams(window.location.search);
   const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
   const hashParams = new URLSearchParams(hashStr);
@@ -59,9 +102,19 @@ export async function exchangeOAuthCallback() {
   const oauthErrorDesc = searchParams.get('error_description') || hashParams.get('error_description') || '';
 
   if (!authCode && !hashToken && !oauthError) {
-    return null;
+    return Promise.resolve(null);
   }
 
+  oauthCallbackPromise = performOAuthExchange({
+    authCode,
+    hashToken,
+    oauthError,
+    oauthErrorDesc,
+  });
+  return oauthCallbackPromise;
+}
+
+async function performOAuthExchange({ authCode, hashToken, oauthError, oauthErrorDesc }) {
   try {
     window.history.replaceState({}, '', window.location.pathname || '/');
   } catch {
@@ -69,7 +122,7 @@ export async function exchangeOAuthCallback() {
   }
 
   if (oauthError) {
-    try { sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch {}
+    readAndClearPkceVerifier();
     const normalized = String(oauthErrorDesc || oauthError).toLowerCase();
     const message = normalized.includes('not enabled') || normalized.includes('unsupported provider')
       ? 'الدخول عبر Google قيد التفعيل حالياً. يمكنك التسجيل برقم الهاتف فوراً!'
@@ -83,11 +136,7 @@ export async function exchangeOAuthCallback() {
   let accessToken = hashToken || '';
 
   if (authCode) {
-    let verifier = '';
-    try {
-      verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY) || '';
-      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
-    } catch {}
+    const verifier = readAndClearPkceVerifier();
 
     if (!verifier) {
       return {

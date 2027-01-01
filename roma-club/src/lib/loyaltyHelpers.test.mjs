@@ -18,6 +18,7 @@ import {
   formatTxTypeAr,
   computeTierProgress,
   formatExactDateTimeAr,
+  isEmbeddedWebView,
 } from './loyaltyHelpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -444,4 +445,26 @@ test('Google OAuth PKCE flow, session bridge RPC, optional phone completion, and
   assert.match(schemaSql, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.auth_roma_customer_with_oauth/i);
   assert.match(schemaSql, /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.auth_roma_customer_with_oauth\(\)\s+FROM\s+PUBLIC,\s*anon/i);
   assert.match(schemaSql, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.complete_roma_customer_profile/i);
+});
+
+test('Google OAuth hardening protects mobile PKCE storage, double callbacks, in-app WebViews, and DB concurrency', () => {
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Instagram 310.0.0'), true);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (Linux; Android 14; SM-A546B) FBAV/440.0.0'), true);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (Linux; Android 13) BytedanceWebview/d8a21c6'), true);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'), true);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 Chrome/122.0.0.0 Mobile Safari/537.36'), false);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1'), false);
+  assert.equal(isEmbeddedWebView('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36'), false);
+
+  const supabaseSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'lib', 'supabase.js'), 'utf8');
+  assert.match(supabaseSrc, /PKCE_VERIFIER_LS_KEY/, 'supabase.js must persist PKCE verifier fallback in localStorage');
+  assert.match(supabaseSrc, /readAndClearPkceVerifier/, 'supabase.js must read and immediately clear PKCE verifier');
+  assert.match(supabaseSrc, /exp/, 'supabase.js must enforce TTL expiration on localStorage PKCE fallback');
+  assert.match(supabaseSrc, /oauthCallbackPromise/, 'supabase.js must memoize exchangeOAuthCallback to prevent double code consumption');
+
+  const authSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'AuthScreen.jsx'), 'utf8');
+  assert.match(authSrc, /isEmbeddedWebView/, 'AuthScreen.jsx must detect embedded WebViews');
+
+  const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
+  assert.match(schemaSql, /pg_advisory_xact_lock/, 'auth_roma_customer_with_oauth must serialize concurrent callbacks');
 });

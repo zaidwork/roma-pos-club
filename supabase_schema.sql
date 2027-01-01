@@ -1632,6 +1632,9 @@ BEGIN
         );
     END IF;
 
+    -- Serialize concurrent OAuth callbacks for the same Google account
+    PERFORM pg_advisory_xact_lock(hashtext('roma_oauth_' || v_uid::TEXT));
+
     SELECT
         NULLIF(TRIM(u.email), ''),
         COALESCE(
