@@ -75,6 +75,15 @@ function normalizeCardCode(raw: string): string {
   return "";
 }
 
+function sanitizeCustomerRow(c: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!c) return null;
+  return {
+    ...c,
+    phone: typeof c.phone === "string" ? c.phone : "",
+    email: typeof c.email === "string" ? c.email : "",
+  };
+}
+
 async function deliverWebPushInternal(
   admin: SupabaseClient,
   customerId: number | null,
@@ -196,7 +205,7 @@ Deno.serve(async (req: Request) => {
             const { data } = await admin
               .from("roma_customers")
               .select("*")
-              .or(`full_name.ilike.%${safeLike}%,phone.ilike.%${safeLike}%,card_code.ilike.%${safeLike}%`)
+              .or(`full_name.ilike.%${safeLike}%,phone.ilike.%${safeLike}%,email.ilike.%${safeLike}%,card_code.ilike.%${safeLike}%`)
               .limit(1);
             customer = data?.[0] ?? null;
           }
@@ -220,7 +229,7 @@ Deno.serve(async (req: Request) => {
         return jsonRes({
           ok: true,
           found: true,
-          customer,
+          customer: sanitizeCustomerRow(customer),
           settings,
           rewards: rewards ?? [],
         });
@@ -242,7 +251,7 @@ Deno.serve(async (req: Request) => {
 
         return jsonRes({
           ok: true,
-          customers: custRes.data ?? [],
+          customers: (custRes.data ?? []).map((c) => sanitizeCustomerRow(c as Record<string, unknown>)),
           settings: setRes.data ?? null,
           notifications: notifRes.data ?? [],
         });
@@ -272,7 +281,7 @@ Deno.serve(async (req: Request) => {
         return jsonRes({
           ok: true,
           found: true,
-          customer: custRes.data,
+          customer: sanitizeCustomerRow(custRes.data as Record<string, unknown>),
           settings: setRes.data ?? null,
           rewards: rewRes.data ?? [],
           transactions: txRes.data ?? [],
@@ -337,8 +346,16 @@ Deno.serve(async (req: Request) => {
       case "delete_customer": {
         const customerId = Number(body?.customer_id ?? 0);
         if (customerId <= 0) return jsonRes({ ok: false, error: "INVALID_CUSTOMER_ID" }, 400);
+        const { data: existing } = await admin
+          .from("roma_customers")
+          .select("auth_user_id")
+          .eq("id", customerId)
+          .maybeSingle();
         const { error } = await admin.from("roma_customers").delete().eq("id", customerId);
         if (error) return jsonRes({ ok: false, error: error.message }, 400);
+        if (existing?.auth_user_id) {
+          await admin.auth.admin.deleteUser(String(existing.auth_user_id)).catch(() => {});
+        }
         return jsonRes({ ok: true });
       }
 
@@ -383,15 +400,27 @@ Deno.serve(async (req: Request) => {
       case "update_customer_profile": {
         const customerId = Number(body?.customer_id ?? 0);
         const fullName = String(body?.full_name ?? "").trim();
-        const phone = normalizePhone(String(body?.phone ?? ""));
+        const rawPhone = String(body?.phone ?? "").trim();
+        const phone = rawPhone ? normalizePhone(rawPhone) : "";
         const birthDate = body?.birth_date ? String(body.birth_date).trim() : null;
-        if (customerId <= 0 || fullName.length < 2 || phone.length < 8) {
+        if (customerId <= 0 || fullName.length < 2) {
+          return jsonRes({ ok: false, error: "INVALID_PROFILE" }, 400);
+        }
+
+        const { data: existingCust } = await admin
+          .from("roma_customers")
+          .select("auth_user_id")
+          .eq("id", customerId)
+          .maybeSingle();
+        const isOAuthUser = Boolean(existingCust?.auth_user_id);
+
+        if ((!phone && !isOAuthUser) || (phone && phone.length < 8)) {
           return jsonRes({ ok: false, error: "INVALID_PROFILE" }, 400);
         }
 
         const patch: Record<string, unknown> = {
           full_name: fullName.slice(0, 80),
-          phone,
+          phone: phone || null,
           birth_date: birthDate || null,
         };
 

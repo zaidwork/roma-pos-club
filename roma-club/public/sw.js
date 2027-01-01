@@ -104,7 +104,9 @@ self.addEventListener('fetch', (event) => {
           const cloneForAssets = isNavigation ? res.clone() : null;
 
           caches.open(CACHE_NAME).then((c) => {
-            c.put(event.request, cloneForReq).catch(() => {});
+            if (!url.search) {
+              c.put(event.request, cloneForReq).catch(() => {});
+            }
             if (isNavigation) {
               if (cloneForIndex) c.put('/index.html', cloneForIndex).catch(() => {});
               if (cloneForRoot) c.put('/', cloneForRoot).catch(() => {});

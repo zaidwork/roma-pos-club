@@ -413,3 +413,35 @@ test('instant earn summary multiplies points per unit accurately and schema disa
     'supabase_schema.sql must index roma_customer_dismissed_notifs(notification_id)'
   );
 });
+
+test('Google OAuth PKCE flow, session bridge RPC, optional phone completion, and SW OAuth query guard are properly configured', () => {
+  const supabaseSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'lib', 'supabase.js'), 'utf8');
+  assert.match(supabaseSrc, /export\s+(async\s+)?function\s+startGoogleSignIn/, 'supabase.js must export startGoogleSignIn');
+  assert.match(supabaseSrc, /export\s+(async\s+)?function\s+exchangeOAuthCallback/, 'supabase.js must export exchangeOAuthCallback');
+  assert.match(supabaseSrc, /export\s+(async\s+)?function\s+completeCustomerProfile/, 'supabase.js must export completeCustomerProfile');
+  assert.match(supabaseSrc, /code_challenge_method/, 'supabase.js must use PKCE code_challenge_method');
+  assert.match(supabaseSrc, /s256/i, 'supabase.js must use S256 PKCE challenge');
+  assert.match(supabaseSrc, /grant_type=pkce/, 'supabase.js must exchange auth code via grant_type=pkce');
+  assert.match(supabaseSrc, /auth_roma_customer_with_oauth/, 'supabase.js must bridge session via auth_roma_customer_with_oauth');
+  assert.match(supabaseSrc, /complete_roma_customer_profile/, 'supabase.js must call complete_roma_customer_profile');
+
+  const authSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'AuthScreen.jsx'), 'utf8');
+  assert.match(authSrc, /startGoogleSignIn/, 'AuthScreen must invoke startGoogleSignIn');
+  assert.match(authSrc, /Google/, 'AuthScreen must display Google Sign-In button');
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /exchangeOAuthCallback/, 'App.jsx must handle OAuth callback');
+  assert.match(appSrc, /completeCustomerProfile/, 'App.jsx must allow optional phone completion for Google users');
+  assert.match(appSrc, /!portal\?\.customer\?\.phone|!portal\.customer\.phone/, 'App.jsx must check missing phone');
+
+  const swSrc = fs.readFileSync(path.join(pwaRoot, 'public', 'sw.js'), 'utf8');
+  assert.match(swSrc, /!url\.search/, 'sw.js must skip caching URLs containing query strings such as OAuth ?code=');
+
+  const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
+  assert.match(schemaSql, /ALTER\s+COLUMN\s+phone\s+DROP\s+NOT\s+NULL/i, 'supabase_schema.sql must make phone nullable');
+  assert.match(schemaSql, /auth_user_id\s+UUID/i, 'supabase_schema.sql must add auth_user_id column');
+  assert.match(schemaSql, /email\s+TEXT/i, 'supabase_schema.sql must add email column');
+  assert.match(schemaSql, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.auth_roma_customer_with_oauth/i);
+  assert.match(schemaSql, /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.auth_roma_customer_with_oauth\(\)\s+FROM\s+PUBLIC,\s*anon/i);
+  assert.match(schemaSql, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.complete_roma_customer_profile/i);
+});

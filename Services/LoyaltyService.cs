@@ -177,9 +177,10 @@ namespace DoubleShoter.Services
                 string normCard = NormalizeCardCode(q);
                 query = query.Where(c =>
                     (!string.IsNullOrEmpty(normCard) && c.CardCode.Equals(normCard, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(normPhone) && c.Phone.Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(normPhone) && (c.Phone ?? string.Empty).Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
                     c.CardCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    c.Phone.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    (c.Phone ?? string.Empty).Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    (c.Email ?? string.Empty).Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     ArabicSearchHelper.IsMatch(c.FullName, q));
             }
@@ -878,9 +879,10 @@ namespace DoubleShoter.Services
 
                 list = list.Where(c =>
                     (!string.IsNullOrEmpty(normCard) && c.CardCode.Equals(normCard, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(normPhone) && c.Phone.Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(normPhone) && (c.Phone ?? string.Empty).Contains(normPhone, StringComparison.OrdinalIgnoreCase)) ||
                     c.CardCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    c.Phone.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    (c.Phone ?? string.Empty).Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    (c.Email ?? string.Empty).Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     ArabicSearchHelper.IsMatch(c.FullName, q)).ToList();
             }

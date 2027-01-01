@@ -21,13 +21,16 @@ import {
   Wallet,
   X,
   Trash2,
+  Phone,
 } from 'lucide-react';
 import AuthScreen from './components/AuthScreen';
 import BarcodeCard from './components/BarcodeCard';
 import PushBanner from './components/PushBanner';
 import {
   clearCustomerNotifications,
+  completeCustomerProfile,
   deleteCustomerNotification,
+  exchangeOAuthCallback,
   fetchCustomerPortal,
   getSavedToken,
   logoutCustomer,
@@ -99,6 +102,20 @@ export default function App() {
   const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
   const [toastMsg, setToastMsg] = useState('');
   const [selectedNotif, setSelectedNotif] = useState(null);
+  const [oauthBusy, setOauthBusy] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.search.includes('code=') ||
+      window.location.search.includes('error=') ||
+      window.location.hash.includes('access_token=') ||
+      window.location.hash.includes('error=')
+    );
+  });
+  const [oauthError, setOauthError] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneSaving, setPhoneSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
+  const [phonePromptDismissed, setPhonePromptDismissed] = useState(false);
 
   const lastFetchAtRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -207,7 +224,7 @@ export default function App() {
     };
   }, [token, loadPortal]);
 
-  const handleAuthenticated = (newToken, customer) => {
+  const handleAuthenticated = useCallback((newToken, customer) => {
     requestIdRef.current++;
     if (abortControllerRef.current) {
       try { abortControllerRef.current.abort(); } catch { }
@@ -217,11 +234,67 @@ export default function App() {
     lastFetchAtRef.current = 0;
     setActiveTab('card');
     setPushSubscribed(false);
+    setOauthError('');
+    setPhonePromptDismissed(false);
     saveToken(newToken);
     setToken(newToken);
     const initial = { ok: true, customer, settings: {}, rewards: [], transactions: [], notifications: [] };
     setPortal(initial);
     writeCachedPortal(initial);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    exchangeOAuthCallback()
+      .then((res) => {
+        if (!active) return;
+        if (!res) {
+          setOauthBusy(false);
+          return;
+        }
+        if (res.ok && res.token && res.customer) {
+          handleAuthenticated(res.token, res.customer);
+          showToast('أهلاً بك في ROMA Club ✨');
+        } else {
+          setOauthError(res.message || 'تعذر إتمام تسجيل الدخول بحساب Google.');
+        }
+        setOauthBusy(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOauthError('تعذر الاتصال بخدمة Google حالياً. حاول مجدداً.');
+        setOauthBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [handleAuthenticated, showToast]);
+
+  const handleSavePhone = async (e) => {
+    e.preventDefault();
+    if (!token) return;
+    setPhoneError('');
+    setPhoneSaving(true);
+    try {
+      const res = await completeCustomerProfile(token, { phone: phoneInput });
+      if (!res?.ok) {
+        setPhoneError(res?.message || 'يرجى إدخال رقم هاتف صحيح.');
+        return;
+      }
+      setPortal((prev) => {
+        if (!prev) return prev;
+        const updated = { ...prev, customer: res.customer || { ...prev.customer, phone: phoneInput } };
+        writeCachedPortal(updated);
+        return updated;
+      });
+      setPhoneInput('');
+      setPhonePromptDismissed(true);
+      showToast('تم حفظ رقم هاتفك بنجاح ✓');
+    } catch (err) {
+      setPhoneError(err?.message || 'تعذر حفظ رقم الهاتف.');
+    } finally {
+      setPhoneSaving(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -381,8 +454,17 @@ export default function App() {
     return raw ? raw.split(/\s+/)[0] : '';
   }, [portal?.customer?.full_name]);
 
+  if (oauthBusy) {
+    return (
+      <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center text-[#5C1422] gap-3 px-6 text-center">
+        <Coffee className="w-10 h-10 animate-bounce" />
+        <p className="text-sm font-extrabold">جاري تأكيد حساب Google وتجهيز بطاقتك...</p>
+      </div>
+    );
+  }
+
   if (!token) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return <AuthScreen onAuthenticated={handleAuthenticated} externalError={oauthError} oauthBusy={oauthBusy} />;
   }
 
   if (loading && !portal) {
@@ -511,6 +593,54 @@ export default function App() {
         {activeTab === 'card' && (
           <>
             <BarcodeCard customer={portal?.customer} tiersEnabled={progress.tiersEnabled} />
+
+            {/* Optional 1-tap phone completion for Google-only signups */}
+            {portal?.customer && !portal.customer.phone && !phonePromptDismissed && (
+              <section className="roma-apple-surface rounded-3xl p-4 space-y-2.5 border border-[#E6D4BC]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#FAF0E1] text-[#6E182B] flex items-center justify-center shrink-0">
+                      <Phone className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-black text-[#2B1017]">أضف رقم هاتفك (اختياري)</h3>
+                      <p className="text-[10.5px] text-[#7A5E57] font-semibold">ليتمكن الكاشير من إيجاد كرتك بالهاتف لو نفدت بطارية جهازك.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPhonePromptDismissed(true)}
+                    className="p-1 rounded-full text-[#8E7068] hover:text-[#4C152A] shrink-0"
+                    aria-label="تخطي"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSavePhone} className="flex items-center gap-2">
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    dir="ltr"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="059xxxxxxx"
+                    className="flex-1 min-w-0 px-3 py-2.5 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-sm text-[#2B1017] text-right placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={phoneSaving || phoneInput.trim().length < 8}
+                    className="px-4 py-2.5 rounded-2xl bg-[#6E182B] text-white text-xs font-extrabold disabled:opacity-50 active:scale-95 transition-transform shrink-0"
+                  >
+                    {phoneSaving ? 'حفظ...' : 'حفظ'}
+                  </button>
+                </form>
+
+                {phoneError && (
+                  <p className="text-[11px] font-bold text-[#9A1B29]">{phoneError}</p>
+                )}
+              </section>
+            )}
 
             {/* Prominent Cashback Wallet Balance Card (shown when Wallet mode active or balance > 0) */}
             {progress.showWalletCard && (

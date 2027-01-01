@@ -3,6 +3,161 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZleHp1cnFlZWZrZXNuZGdwdnl6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1MzMwMjMsImV4cCI6MjExMDEwOTAyM30.z1iy8uPrJsjNqD8gtEv30brj_xwCgh4Jo9lHsH8Zff4';
 
 const SESSION_KEY = 'roma_club_session_token_v1';
+const PKCE_VERIFIER_KEY = 'roma_oauth_pkce_verifier';
+
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function generateCodeVerifier() {
+  const bytes = new Uint8Array(64);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
+}
+
+async function computeCodeChallenge(verifier) {
+  const data = new TextEncoder().encode(verifier);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return bytesToBase64Url(new Uint8Array(digest));
+}
+
+export async function startGoogleSignIn() {
+  const baseUrl = SUPABASE_URL.replace(/\/$/, '');
+  const redirectTo = `${window.location.origin}/`;
+  const params = new URLSearchParams({
+    provider: 'google',
+    redirect_to: redirectTo,
+  });
+
+  if (window.crypto?.subtle && window.crypto?.getRandomValues) {
+    const verifier = generateCodeVerifier();
+    try {
+      sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+    } catch {
+      // sessionStorage may be blocked in restricted webviews
+    }
+    const challenge = await computeCodeChallenge(verifier);
+    params.set('code_challenge', challenge);
+    params.set('code_challenge_method', 's256');
+  }
+
+  window.location.assign(`${baseUrl}/auth/v1/authorize?${params.toString()}`);
+}
+
+export async function exchangeOAuthCallback() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  const hashParams = new URLSearchParams(hashStr);
+
+  const authCode = searchParams.get('code');
+  const hashToken = hashParams.get('access_token');
+  const oauthError = searchParams.get('error') || hashParams.get('error');
+  const oauthErrorDesc = searchParams.get('error_description') || hashParams.get('error_description') || '';
+
+  if (!authCode && !hashToken && !oauthError) {
+    return null;
+  }
+
+  try {
+    window.history.replaceState({}, '', window.location.pathname || '/');
+  } catch {
+    // ignore history errors
+  }
+
+  if (oauthError) {
+    try { sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch {}
+    const normalized = String(oauthErrorDesc || oauthError).toLowerCase();
+    const message = normalized.includes('not enabled') || normalized.includes('unsupported provider')
+      ? 'الدخول عبر Google قيد التفعيل حالياً. يمكنك التسجيل برقم الهاتف فوراً!'
+      : normalized.includes('access_denied') || normalized.includes('cancelled')
+      ? 'تم إلغاء تسجيل الدخول بحساب Google.'
+      : 'تعذر إتمام تسجيل الدخول بحساب Google. حاول مجدداً أو استخدم رقم الهاتف.';
+    return { ok: false, message };
+  }
+
+  const baseUrl = SUPABASE_URL.replace(/\/$/, '');
+  let accessToken = hashToken || '';
+
+  if (authCode) {
+    let verifier = '';
+    try {
+      verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY) || '';
+      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+    } catch {}
+
+    if (!verifier) {
+      return {
+        ok: false,
+        message: 'انتهت صلاحية جلسة التحقق من Google. يرجى الضغط على زر Google مجدداً.',
+      };
+    }
+
+    const tokenRes = await fetch(`${baseUrl}/auth/v1/token?grant_type=pkce`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        auth_code: authCode,
+        code_verifier: verifier,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      return {
+        ok: false,
+        message: 'تعذر تأكيد حساب Google. يرجى المحاولة مرة أخرى.',
+      };
+    }
+
+    const tokenData = await tokenRes.json();
+    accessToken = tokenData?.access_token || '';
+  }
+
+  if (!accessToken) {
+    return { ok: false, message: 'لم يتم استلام تصريح الدخول من Google.' };
+  }
+
+  const bridgeRes = await fetch(`${baseUrl}/rest/v1/rpc/auth_roma_customer_with_oauth`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+
+  if (!bridgeRes.ok) {
+    return { ok: false, message: `تعذر تفعيل البطاقة بحساب Google (HTTP ${bridgeRes.status})` };
+  }
+
+  const bridgeData = await bridgeRes.json();
+
+  // Best-effort cleanup of Supabase Auth session token (our 90-day ROMA session token is active)
+  fetch(`${baseUrl}/auth/v1/logout`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  }).catch(() => {});
+
+  return bridgeData;
+}
+
+export function completeCustomerProfile(token, { phone, birthDate } = {}) {
+  return callRpc('complete_roma_customer_profile', {
+    p_token: token,
+    p_phone: phone ? String(phone).trim() : null,
+    p_birth_date: birthDate ? String(birthDate).trim() : null,
+  });
+}
 
 export function getSavedToken() {
   try {

@@ -2364,5 +2364,25 @@ namespace DoubleShoter.Tests
             string pushApiTs = File.ReadAllText(Path.Combine(dir!, "supabase", "functions", "send-roma-push", "index.ts"));
             Assert.Contains("badge: \"/badge.png\"", pushApiTs, StringComparison.Ordinal);
         }
+
+        [Fact]
+        public void LoyaltyCustomer_HandlesNullPhoneSafely_AndPosApiCoalescesNullPhone()
+        {
+            var customer = new LoyaltyCustomer { Phone = null!, Email = null! };
+            Assert.Equal(string.Empty, customer.Phone);
+            Assert.Equal(string.Empty, customer.Email);
+
+            string? dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))
+            {
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            Assert.NotNull(dir);
+
+            string posApiTs = File.ReadAllText(Path.Combine(dir!, "supabase", "functions", "roma-pos-api", "index.ts"));
+            Assert.Contains("sanitizeCustomerRow", posApiTs, StringComparison.Ordinal);
+            Assert.Contains("auth_user_id", posApiTs, StringComparison.Ordinal);
+            Assert.Contains("email.ilike", posApiTs, StringComparison.Ordinal);
+        }
     }
 }

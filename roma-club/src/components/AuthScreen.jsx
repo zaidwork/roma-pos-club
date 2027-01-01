@@ -15,12 +15,23 @@ import {
   BellRing,
   Gift,
 } from 'lucide-react';
-import { loginCustomer, registerCustomer } from '../lib/supabase';
+import { loginCustomer, registerCustomer, startGoogleSignIn } from '../lib/supabase';
 import { ROMA_CLUB_URL, normalizeDigits, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
 
 const DEMO_BARS = [2, 1, 3, 0, 1, 2, 1, 2, 0, 3, 1, 2, 1, 0, 2, 2, 1, 3, 0, 1, 2, 1, 2, 1, 0, 3, 1, 2, 1, 2];
 
-export default function AuthScreen({ onAuthenticated }) {
+function GoogleIcon({ className = 'w-4 h-4' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.92l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.1Z" />
+      <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77Z" />
+    </svg>
+  );
+}
+
+export default function AuthScreen({ onAuthenticated, externalError = '', oauthBusy = false }) {
   const [mode, setMode] = useState('register'); // 'register' | 'login'
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,8 +40,23 @@ export default function AuthScreen({ onAuthenticated }) {
   const [birthDate, setBirthDate] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
   const [sharedFeedback, setSharedFeedback] = useState('');
+
+  const visibleError = error || externalError;
+  const isGoogleBusy = googleLoading || oauthBusy;
+
+  const handleGoogleLogin = async () => {
+    setError('');
+    setGoogleLoading(true);
+    try {
+      await startGoogleSignIn();
+    } catch (err) {
+      setGoogleLoading(false);
+      setError(err?.message || 'تعذر فتح تسجيل الدخول عبر Google.');
+    }
+  };
 
   const passwordsMatch = password.length >= 4 && password === confirmPassword;
   const previewName = fullName.trim() || 'اسمك يظهر هنا';
@@ -187,6 +213,23 @@ export default function AuthScreen({ onAuthenticated }) {
 
         {/* Crisp White Apple Form Card */}
         <div className="roma-apple-surface rounded-[28px] p-5">
+          {/* Instant 1-Tap Google Sign-In */}
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={loading || isGoogleBusy}
+            className="w-full py-3 px-4 rounded-2xl bg-white border border-[#D8CCBD] text-[#2B1017] text-sm font-extrabold shadow-[0_3px_12px_rgba(76,21,42,0.08)] hover:bg-[#FCF9F4] active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center gap-2.5"
+          >
+            <GoogleIcon className="w-5 h-5 shrink-0" />
+            <span>{isGoogleBusy ? 'جاري التحويل إلى Google...' : 'المتابعة السريعة بحساب Google'}</span>
+          </button>
+
+          <div className="flex items-center gap-2.5 my-4">
+            <span className="h-px flex-1 bg-[#E8DDD0]" />
+            <span className="text-[10.5px] font-bold text-[#8E7068] shrink-0">أو عبر رقم الهاتف وكلمة المرور</span>
+            <span className="h-px flex-1 bg-[#E8DDD0]" />
+          </div>
+
           {/* Segmented Control Switcher */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#F3ECE2] mb-4">
             <button
@@ -213,10 +256,10 @@ export default function AuthScreen({ onAuthenticated }) {
             </button>
           </div>
 
-          {error && (
+          {visibleError && (
             <div className="mb-4 p-3 rounded-2xl bg-[#FDEEEF] border border-[#F2C3C8] text-[#8A1824] text-xs font-bold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-[#B42333]" />
-              <span>{error}</span>
+              <span>{visibleError}</span>
             </div>
           )}
 

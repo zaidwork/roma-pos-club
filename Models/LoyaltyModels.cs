@@ -115,8 +115,22 @@ namespace DoubleShoter.Models
         [JsonPropertyName("full_name")]
         public string FullName { get; set; } = string.Empty;
 
+        private string _phone = string.Empty;
+        private string _email = string.Empty;
+
         [JsonPropertyName("phone")]
-        public string Phone { get; set; } = string.Empty;
+        public string Phone
+        {
+            get => _phone;
+            set => _phone = value ?? string.Empty;
+        }
+
+        [JsonPropertyName("email")]
+        public string Email
+        {
+            get => _email;
+            set => _email = value ?? string.Empty;
+        }
 
         [JsonPropertyName("birth_date")]
         public string? BirthDate { get; set; }

@@ -181,7 +181,9 @@ CREATE TABLE IF NOT EXISTS public.roma_customers (
     id BIGSERIAL PRIMARY KEY,
     card_code TEXT NOT NULL UNIQUE,
     full_name TEXT NOT NULL,
-    phone TEXT NOT NULL UNIQUE,
+    phone TEXT NULL UNIQUE,
+    email TEXT NULL,
+    auth_user_id UUID NULL,
     birth_date DATE NULL,
     points INT NOT NULL DEFAULT 0 CHECK (points >= 0),
     stamps INT NOT NULL DEFAULT 0 CHECK (stamps >= 0),
@@ -314,6 +316,18 @@ ALTER TABLE public.roma_customers
     ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (wallet_balance >= 0);
 ALTER TABLE public.roma_customers
     ADD COLUMN IF NOT EXISTS tier_locked BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.roma_customers
+    ALTER COLUMN phone DROP NOT NULL;
+ALTER TABLE public.roma_customers
+    ADD COLUMN IF NOT EXISTS email TEXT NULL;
+ALTER TABLE public.roma_customers
+    ADD COLUMN IF NOT EXISTS auth_user_id UUID NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_roma_customers_auth_user_id
+    ON public.roma_customers(auth_user_id)
+    WHERE auth_user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_roma_customers_email
+    ON public.roma_customers(LOWER(email))
+    WHERE email IS NOT NULL;
 
 ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS auto_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
@@ -1586,6 +1600,235 @@ GRANT EXECUTE ON FUNCTION public.delete_roma_customer_notification(TEXT, BIGINT)
 
 REVOKE ALL ON FUNCTION public.clear_roma_customer_notifications(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.clear_roma_customer_notifications(TEXT) TO anon, authenticated;
+
+-- Google OAuth Session Bridge & Profile Completion (Supabase Auth PKCE -> 90-day ROMA session token)
+CREATE OR REPLACE FUNCTION public.auth_roma_customer_with_oauth()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_uid UUID;
+    v_email TEXT;
+    v_name TEXT;
+    v_cust RECORD;
+    v_customer_id BIGINT;
+    v_code TEXT;
+    v_attempt INT := 0;
+    v_raw_token TEXT;
+    v_token_hash TEXT;
+    v_customer JSONB;
+    v_settings RECORD;
+    v_welcome_title TEXT;
+    v_welcome_msg TEXT;
+BEGIN
+    v_uid := auth.uid();
+    IF v_uid IS NULL THEN
+        RETURN jsonb_build_object(
+            'ok', false,
+            'error', 'UNAUTHORIZED',
+            'message', 'انتهت جلسة التحقق من Google. يرجى المحاولة مجدداً.'
+        );
+    END IF;
+
+    SELECT
+        NULLIF(TRIM(u.email), ''),
+        COALESCE(
+            NULLIF(TRIM(u.raw_user_meta_data->>'full_name'), ''),
+            NULLIF(TRIM(u.raw_user_meta_data->>'name'), ''),
+            NULLIF(SPLIT_PART(COALESCE(u.email, ''), '@', 1), ''),
+            'عضو ROMA'
+        )
+    INTO v_email, v_name
+    FROM auth.users u
+    WHERE u.id = v_uid
+    LIMIT 1;
+
+    IF v_name IS NULL THEN
+        RETURN jsonb_build_object(
+            'ok', false,
+            'error', 'AUTH_USER_NOT_FOUND',
+            'message', 'تعذر العثور على بيانات حساب Google.'
+        );
+    END IF;
+
+    SELECT * INTO v_cust
+    FROM public.roma_customers
+    WHERE auth_user_id = v_uid
+    LIMIT 1;
+
+    IF FOUND THEN
+        IF NOT COALESCE(v_cust.is_active, TRUE) THEN
+            RETURN jsonb_build_object(
+                'ok', false,
+                'error', 'ACCOUNT_DISABLED',
+                'message', 'هذا الحساب موقوف حالياً.'
+            );
+        END IF;
+
+        IF v_email IS DISTINCT FROM v_cust.email THEN
+            UPDATE public.roma_customers
+            SET email = v_email,
+                updated_at = NOW()
+            WHERE id = v_cust.id;
+        END IF;
+
+        DELETE FROM public.roma_customer_sessions WHERE expires_at < NOW();
+
+        v_raw_token := encode(extensions.gen_random_bytes(32), 'hex');
+        v_token_hash := encode(extensions.digest(convert_to(v_raw_token, 'UTF8'), 'sha256'::text), 'hex');
+
+        INSERT INTO public.roma_customer_sessions (token_hash, customer_id, expires_at)
+        VALUES (v_token_hash, v_cust.id, NOW() + INTERVAL '90 days');
+
+        SELECT to_jsonb(c) INTO v_customer FROM public.roma_customers c WHERE c.id = v_cust.id;
+        RETURN jsonb_build_object('ok', true, 'token', v_raw_token, 'customer', v_customer, 'is_new', false);
+    END IF;
+
+    IF (SELECT COUNT(*) FROM public.roma_customers WHERE created_at > NOW() - INTERVAL '1 minute') >= 25 THEN
+        RETURN jsonb_build_object(
+            'ok', false,
+            'error', 'RATE_LIMITED',
+            'message', 'يرجى الانتظار لحظات ثم المحاولة مجدداً.'
+        );
+    END IF;
+
+    LOOP
+        v_attempt := v_attempt + 1;
+        v_code := 'RM-' || LPAD((FLOOR(random() * 900000) + 100000)::INT::TEXT, 6, '0');
+        EXIT WHEN NOT EXISTS (SELECT 1 FROM public.roma_customers WHERE card_code = v_code);
+        IF v_attempt > 30 THEN
+            v_code := 'RM-' || LPAD((FLOOR(random() * 90000000) + 10000000)::INT::TEXT, 8, '0');
+            EXIT;
+        END IF;
+    END LOOP;
+
+    INSERT INTO public.roma_customers (card_code, full_name, phone, email, auth_user_id)
+    VALUES (v_code, LEFT(v_name, 80), NULL, v_email, v_uid)
+    RETURNING id INTO v_customer_id;
+
+    v_raw_token := encode(extensions.gen_random_bytes(32), 'hex');
+    v_token_hash := encode(extensions.digest(convert_to(v_raw_token, 'UTF8'), 'sha256'::text), 'hex');
+
+    INSERT INTO public.roma_customer_sessions (token_hash, customer_id, expires_at)
+    VALUES (v_token_hash, v_customer_id, NOW() + INTERVAL '90 days');
+
+    SELECT * INTO v_settings FROM public.roma_loyalty_settings WHERE id = 1;
+    v_welcome_msg := 'تم تفعيل كرتك الرقمي بنجاح! أبرز الباركود للكاشير في كل زيارة لتجمع نقاطك وهداياك.';
+
+    IF FOUND AND COALESCE(v_settings.welcome_reward_enabled, FALSE) THEN
+        v_welcome_title := COALESCE(NULLIF(TRIM(v_settings.welcome_reward_title), ''), 'هدية الترحيب من ROMA Cafe');
+        IF v_settings.welcome_reward_type = 'WalletCredit' AND COALESCE(v_settings.welcome_reward_value, 0) > 0 THEN
+            UPDATE public.roma_customers
+            SET wallet_balance = ROUND(wallet_balance + v_settings.welcome_reward_value, 2),
+                updated_at = NOW()
+            WHERE id = v_customer_id;
+
+            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, wallet_delta, notes, created_by)
+            VALUES (v_customer_id, 'WelcomeGift', ROUND(v_settings.welcome_reward_value, 2), 'هدية الترحيب: إضافة ' || ROUND(v_settings.welcome_reward_value, 2)::TEXT || ' ₪ لمحفظتك', 'System');
+
+            v_welcome_msg := 'تم تفعيل كرتك الرقمي وإضافة رصيد ترحيبي بقيمة ' || ROUND(v_settings.welcome_reward_value, 2)::TEXT || ' ₪ في محفظتك! أبرز الباركود للكاشير لاستخدامه.';
+        ELSE
+            INSERT INTO public.roma_customer_rewards (customer_id, title, reward_type, reward_value, source, notes, expires_at, created_by)
+            VALUES (
+                v_customer_id,
+                v_welcome_title,
+                COALESCE(v_settings.welcome_reward_type, 'FreeDrink'),
+                COALESCE(v_settings.welcome_reward_value, 5.00),
+                'Welcome',
+                'هدية ترحيب تلقائية عند تسجيل حساب جديد',
+                CASE WHEN COALESCE(v_settings.welcome_reward_expiry_days, 30) > 0 THEN NOW() + (v_settings.welcome_reward_expiry_days || ' days')::INTERVAL ELSE NULL END,
+                'System'
+            );
+
+            INSERT INTO public.roma_loyalty_transactions (customer_id, tx_type, notes, created_by)
+            VALUES (v_customer_id, 'WelcomeGift', 'هدية الترحيب: ' || v_welcome_title, 'System');
+
+            v_welcome_msg := 'تم تفعيل كرتك الرقمي ومنحك هدية الترحيب: ' || v_welcome_title || '! أبرز الباركود للكاشير للاستمتاع بها.';
+        END IF;
+    END IF;
+
+    INSERT INTO public.roma_loyalty_notifications (customer_id, title, body, notif_type)
+    VALUES (
+        v_customer_id,
+        'أهلاً بك في ROMA Club ☕✨',
+        v_welcome_msg,
+        CASE WHEN FOUND AND COALESCE(v_settings.welcome_reward_enabled, FALSE) THEN 'Reward' ELSE 'General' END
+    );
+
+    SELECT to_jsonb(c) INTO v_customer FROM public.roma_customers c WHERE c.id = v_customer_id;
+    RETURN jsonb_build_object('ok', true, 'token', v_raw_token, 'customer', v_customer, 'is_new', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.auth_roma_customer_with_oauth() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.auth_roma_customer_with_oauth() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.complete_roma_customer_profile(
+    p_token TEXT,
+    p_phone TEXT DEFAULT NULL,
+    p_birth_date DATE DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_token_hash TEXT;
+    v_customer_id BIGINT;
+    v_phone TEXT;
+    v_customer JSONB;
+BEGIN
+    IF p_token IS NULL OR LENGTH(TRIM(p_token)) < 16 THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+
+    v_token_hash := encode(extensions.digest(convert_to(TRIM(p_token), 'UTF8'), 'sha256'::text), 'hex');
+
+    SELECT s.customer_id INTO v_customer_id
+    FROM public.roma_customer_sessions s
+    JOIN public.roma_customers c ON c.id = s.customer_id
+    WHERE s.token_hash = v_token_hash
+      AND s.expires_at > NOW()
+      AND c.is_active = TRUE
+    LIMIT 1;
+
+    IF v_customer_id IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+    END IF;
+
+    IF p_phone IS NOT NULL AND LENGTH(TRIM(p_phone)) > 0 THEN
+        v_phone := public.roma_normalize_phone(p_phone);
+        IF LENGTH(v_phone) < 8 OR LENGTH(v_phone) > 15 OR v_phone !~ '^0[0-9]{8,14}$' OR v_phone ~ '^0(\d)\1{7,}$' THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'INVALID_PHONE', 'message', 'يرجى إدخال رقم هاتف صحيح.');
+        END IF;
+
+        IF EXISTS (SELECT 1 FROM public.roma_customers WHERE phone = v_phone AND id <> v_customer_id) THEN
+            RETURN jsonb_build_object('ok', false, 'error', 'PHONE_EXISTS', 'message', 'رقم الهاتف مستخدم لحساب آخر.');
+        END IF;
+
+        UPDATE public.roma_customers
+        SET phone = v_phone,
+            updated_at = NOW()
+        WHERE id = v_customer_id;
+    END IF;
+
+    IF p_birth_date IS NOT NULL THEN
+        UPDATE public.roma_customers
+        SET birth_date = p_birth_date,
+            updated_at = NOW()
+        WHERE id = v_customer_id;
+    END IF;
+
+    SELECT to_jsonb(c) INTO v_customer FROM public.roma_customers c WHERE c.id = v_customer_id;
+    RETURN jsonb_build_object('ok', true, 'customer', v_customer);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.complete_roma_customer_profile(TEXT, TEXT, DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.complete_roma_customer_profile(TEXT, TEXT, DATE) TO anon, authenticated, service_role;
 
 -- POS / Admin Privileged RPCs — STRICTLY REVOKED from anon & authenticated (service_role / roma-pos-api ONLY!)
 REVOKE ALL ON FUNCTION public.reset_roma_customer_password(BIGINT, TEXT) FROM PUBLIC;

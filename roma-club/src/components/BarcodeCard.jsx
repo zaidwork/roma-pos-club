@@ -83,8 +83,8 @@ export default function BarcodeCard({ customer, tiersEnabled = true }) {
           <div className="min-w-0">
             <p className="text-[10.5px] font-bold text-[#F3DFC4]/70 mb-0.5">حامل البطاقة</p>
             <h2 className="text-xl font-black text-white leading-tight truncate">{customer?.full_name}</h2>
-            <p className="text-xs text-[#F3DFC4]/85 font-semibold mt-0.5" dir="ltr">
-              {customer?.phone}
+            <p className="text-xs text-[#F3DFC4]/85 font-semibold mt-0.5 truncate" dir="ltr">
+              {customer?.phone || customer?.email || ''}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5 items-center">
