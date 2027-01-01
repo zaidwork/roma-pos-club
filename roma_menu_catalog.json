@@ -1,8 +1,8 @@
 {
   "cafeName": "ROMA Cafe",
   "updatedAt": "2026-11-21",
-  "totalCategories": 14,
-  "totalProducts": 165,
+  "totalCategories": 13,
+  "totalProducts": 156,
   "categories": [
     {
       "id": 1,
@@ -13,16 +13,6 @@
       "default_img": "roma_home_hot.jpg",
       "imagePath": "category_1.jpg",
       "nameAr": "المشروبات الساخنة"
-    },
-    {
-      "id": 2,
-      "uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
-      "name_ar": "روما بوبل",
-      "full_name": "Roma Bubble | روما بوبل",
-      "icon": "🧋",
-      "default_img": "roma_home_boba.jpg",
-      "imagePath": "category_2.jpg",
-      "nameAr": "روما بوبل"
     },
     {
       "id": 3,
@@ -152,24 +142,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 5.0,
+      "price": 5,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 5.0}, {\"name\": \"كبير (L)\", \"price\": 7.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 5.0
+          "price": 5
         },
         {
           "name": "كبير (L)",
-          "price": 7.0
+          "price": 7
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_1.jpg",
-      "description": "كوب · السعر: 5.00 - 7.00 ₪"
+      "description": "كوب · السعر: 5.00 - 7.00 ₪",
+      "redeemPoints": 50
     },
     {
       "id": 2,
@@ -177,24 +168,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 8.0,
+      "price": 8,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 8.0}, {\"name\": \"كبير (L)\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 8.0
+          "price": 8
         },
         {
           "name": "كبير (L)",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_2.jpg",
-      "description": "كوب · السعر: 8.00 - 10.00 ₪"
+      "description": "كوب · السعر: 8.00 - 10.00 ₪",
+      "redeemPoints": 80
     },
     {
       "id": 3,
@@ -202,24 +194,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 5.0,
+      "price": 5,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 5.0}, {\"name\": \"كبير (L)\", \"price\": 7.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 5.0
+          "price": 5
         },
         {
           "name": "كبير (L)",
-          "price": 7.0
+          "price": 7
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_3.jpg",
-      "description": "كوب · السعر: 5.00 - 7.00 ₪"
+      "description": "كوب · السعر: 5.00 - 7.00 ₪",
+      "redeemPoints": 50
     },
     {
       "id": 4,
@@ -227,24 +220,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_4.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 5,
@@ -252,24 +246,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 8.0,
+      "price": 8,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 8.0}, {\"name\": \"كبير (L)\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 8.0
+          "price": 8
         },
         {
           "name": "كبير (L)",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_5.jpg",
-      "description": "كوب · السعر: 8.00 - 10.00 ₪"
+      "description": "كوب · السعر: 8.00 - 10.00 ₪",
+      "redeemPoints": 80
     },
     {
       "id": 6,
@@ -277,24 +272,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_6.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 7,
@@ -302,24 +298,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 5.0,
+      "price": 5,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 5.0}, {\"name\": \"كبير (L)\", \"price\": 7.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 5.0
+          "price": 5
         },
         {
           "name": "كبير (L)",
-          "price": 7.0
+          "price": 7
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_7.jpg",
-      "description": "كوب · السعر: 5.00 - 7.00 ₪"
+      "description": "كوب · السعر: 5.00 - 7.00 ₪",
+      "redeemPoints": 50
     },
     {
       "id": 8,
@@ -327,24 +324,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 8.0,
+      "price": 8,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 8.0}, {\"name\": \"كبير (L)\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 8.0
+          "price": 8
         },
         {
           "name": "كبير (L)",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_8.jpg",
-      "description": "كوب · السعر: 8.00 - 10.00 ₪"
+      "description": "كوب · السعر: 8.00 - 10.00 ₪",
+      "redeemPoints": 80
     },
     {
       "id": 9,
@@ -352,24 +350,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_9.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 10,
@@ -377,24 +376,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_10.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 11,
@@ -402,24 +402,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_11.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 12,
@@ -427,24 +428,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_12.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 13,
@@ -452,24 +454,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_13.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 14,
@@ -477,24 +480,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_14.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 15,
@@ -502,24 +506,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_15.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 16,
@@ -527,28 +532,29 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 8.0,
+      "price": 8,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 8.0}, {\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 8.0
+          "price": 8
         },
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_16.jpg",
-      "description": "كوب · السعر: 8.00 - 12.00 ₪"
+      "description": "كوب · السعر: 8.00 - 12.00 ₪",
+      "redeemPoints": 80
     },
     {
       "id": 17,
@@ -556,24 +562,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 5.0,
+      "price": 5,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 5.0}, {\"name\": \"كبير (L)\", \"price\": 7.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 5.0
+          "price": 5
         },
         {
           "name": "كبير (L)",
-          "price": 7.0
+          "price": 7
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_17.jpg",
-      "description": "كوب · السعر: 5.00 - 7.00 ₪"
+      "description": "كوب · السعر: 5.00 - 7.00 ₪",
+      "redeemPoints": 50
     },
     {
       "id": 18,
@@ -581,24 +588,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_18.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 19,
@@ -606,24 +614,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_19.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 20,
@@ -631,24 +640,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_20.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 21,
@@ -656,24 +666,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_21.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 22,
@@ -681,24 +692,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_22.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 23,
@@ -706,24 +718,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_23.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 24,
@@ -731,24 +744,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_24.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 25,
@@ -756,24 +770,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_25.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 26,
@@ -781,7 +796,7 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -789,7 +804,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_26.jpg",
-      "description": "مشروب ساخن فاخر بنكهة الماكرون الغنية مع الكريمة والحليب المبخر"
+      "description": "مشروب ساخن فاخر بنكهة الماكرون الغنية مع الكريمة والحليب المبخر",
+      "redeemPoints": 100
     },
     {
       "id": 27,
@@ -797,168 +813,25 @@
       "nameEn": "",
       "categoryId": 1,
       "categoryName": "المشروبات الساخنة",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_27.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
-    },
-    {
-      "id": 28,
-      "nameAr": "بوبل باشن فروت (مسفلورة)",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_28.jpg",
-      "description": "مشروب روما بوبل بنكهة الباشن فروت الاستوائية اللذيذة"
-    },
-    {
-      "id": 29,
-      "nameAr": "بوبل بطيخ",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_29.jpg",
-      "description": "مشروب روما بوبل بنكهة البطيخ الصيفي البارد"
-    },
-    {
-      "id": 30,
-      "nameAr": "بوبل تفاح",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_30.jpg",
-      "description": "مشروب روما بوبل بنكهة التفاح المنعش مع كرات البوبا"
-    },
-    {
-      "id": 31,
-      "nameAr": "بوبل فراولة",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_31.jpg",
-      "description": "مشروب روما بوبل بنكهة الفراولة الطازجة مع كرات البوبا"
-    },
-    {
-      "id": 32,
-      "nameAr": "بوبل كراميل",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_32.jpg",
-      "description": "مشروب روما بوبل بالكراميل الغني مع كرات البوبا اللذيذة"
-    },
-    {
-      "id": 33,
-      "nameAr": "بوبل كرز",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_33.jpg",
-      "description": "مشروب روما بوبل بنكهة الكرز اللذيذ مع كرات البوبا المنعشة"
-    },
-    {
-      "id": 34,
-      "nameAr": "بوبل ليمون",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_34.jpg",
-      "description": "مشروب روما بوبل بنكهة الليمون المنعش مع كرات البوبا"
-    },
-    {
-      "id": 35,
-      "nameAr": "بوبل مارشميلو",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_35.jpg",
-      "description": "مشروب روما بوبل بنكهة المارشميلو الساحرة والفريدة"
-    },
-    {
-      "id": 36,
-      "nameAr": "بوبل مكس بيري",
-      "nameEn": "",
-      "categoryId": 2,
-      "categoryName": "روما بوبل",
-      "price": 15.0,
-      "unit": "كوب",
-      "modifiersJson": "[]",
-      "sizesJson": "[]",
-      "sizes": [],
-      "isArchived": 0,
-      "recipeJson": "{}",
-      "imagePath": "product_36.jpg",
-      "description": "مشروب روما بوبل بمزيج التوت البري المشكل الفاخر مع كرات البوبا"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 37,
@@ -966,24 +839,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_37.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 38,
@@ -991,24 +865,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 8.0,
+      "price": 8,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 8.0}, {\"name\": \"كبير (L)\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 8.0
+          "price": 8
         },
         {
           "name": "كبير (L)",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_38.jpg",
-      "description": "كوب · السعر: 8.00 - 10.00 ₪"
+      "description": "كوب · السعر: 8.00 - 10.00 ₪",
+      "redeemPoints": 80
     },
     {
       "id": 39,
@@ -1016,24 +891,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_39.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 40,
@@ -1041,24 +917,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_40.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 41,
@@ -1066,24 +943,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_41.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 42,
@@ -1091,24 +969,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_42.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 43,
@@ -1116,24 +995,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_43.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 44,
@@ -1141,24 +1021,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_44.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 45,
@@ -1166,24 +1047,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_45.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 46,
@@ -1191,24 +1073,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_46.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 47,
@@ -1216,24 +1099,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_47.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 48,
@@ -1241,24 +1125,25 @@
       "nameEn": "",
       "categoryId": 3,
       "categoryName": "المشروبات الباردة (آيس)",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 12.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 12.0
+          "price": 12
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_48.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 49,
@@ -1266,24 +1151,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_49.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 50,
@@ -1291,24 +1177,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_50.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 51,
@@ -1316,24 +1203,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_51.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 52,
@@ -1341,24 +1229,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_52.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 53,
@@ -1366,24 +1255,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_53.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 54,
@@ -1391,24 +1281,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_54.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 55,
@@ -1416,24 +1307,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_55.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 56,
@@ -1441,24 +1333,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_56.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 57,
@@ -1466,24 +1359,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_57.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 58,
@@ -1491,7 +1385,7 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -1499,7 +1393,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_58.jpg",
-      "description": "ميلك شيك فاخر بنكهة آيس كريم كورنيتو مع الشوكولاتة والمكسرات"
+      "description": "ميلك شيك فاخر بنكهة آيس كريم كورنيتو مع الشوكولاتة والمكسرات",
+      "redeemPoints": 120
     },
     {
       "id": 59,
@@ -1507,7 +1402,7 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -1515,7 +1410,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_59.jpg",
-      "description": "ميلك شيك شوكولاتة كيندر الإيطالية الفاخرة مع الكريمة المخفوقة"
+      "description": "ميلك شيك شوكولاتة كيندر الإيطالية الفاخرة مع الكريمة المخفوقة",
+      "redeemPoints": 120
     },
     {
       "id": 60,
@@ -1523,24 +1419,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_60.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 61,
@@ -1548,24 +1445,25 @@
       "nameEn": "",
       "categoryId": 4,
       "categoryName": "ميلك شيك",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_61.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 62,
@@ -1573,28 +1471,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_62.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 63,
@@ -1602,28 +1501,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_63.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 64,
@@ -1631,28 +1531,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_64.jpg",
-      "description": "موهيتو التوت الأسود الفاخر والمنعش"
+      "description": "موهيتو التوت الأسود الفاخر والمنعش",
+      "redeemPoints": 100
     },
     {
       "id": 65,
@@ -1660,28 +1561,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_65.jpg",
-      "description": "موهيتو بلو أنجل الساحر بنكهة التوت الأزرق المنعشة"
+      "description": "موهيتو بلو أنجل الساحر بنكهة التوت الأزرق المنعشة",
+      "redeemPoints": 100
     },
     {
       "id": 66,
@@ -1689,28 +1591,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_66.jpg",
-      "description": "موهيتو أزرق منعش بنكهة البلو كوراساو والليمون والنعناع"
+      "description": "موهيتو أزرق منعش بنكهة البلو كوراساو والليمون والنعناع",
+      "redeemPoints": 100
     },
     {
       "id": 67,
@@ -1718,28 +1621,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_67.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 68,
@@ -1747,28 +1651,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_68.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 69,
@@ -1776,28 +1681,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_69.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 70,
@@ -1805,28 +1711,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_70.jpg",
-      "description": "موهيتو بنكهة الجريب فروت الحمضية اللذيذة والمنعشة"
+      "description": "موهيتو بنكهة الجريب فروت الحمضية اللذيذة والمنعشة",
+      "redeemPoints": 100
     },
     {
       "id": 71,
@@ -1834,28 +1741,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_71.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 72,
@@ -1863,28 +1771,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_72.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 73,
@@ -1892,28 +1801,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_73.jpg",
-      "description": "موهيتو توت العليق الأحمر (رازبيري) مع النعناع والثلج المجروش"
+      "description": "موهيتو توت العليق الأحمر (رازبيري) مع النعناع والثلج المجروش",
+      "redeemPoints": 100
     },
     {
       "id": 74,
@@ -1921,28 +1831,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_74.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 75,
@@ -1950,28 +1861,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_75.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 76,
@@ -1979,28 +1891,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_76.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 77,
@@ -2008,28 +1921,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_77.jpg",
-      "description": "موهيتو كرز غني بالنكهة اللذيذة مع الصودا والليمون"
+      "description": "موهيتو كرز غني بالنكهة اللذيذة مع الصودا والليمون",
+      "redeemPoints": 100
     },
     {
       "id": 78,
@@ -2037,28 +1951,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_78.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 79,
@@ -2066,28 +1981,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_79.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 80,
@@ -2095,28 +2011,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_80.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 81,
@@ -2124,28 +2041,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_81.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 82,
@@ -2153,28 +2071,29 @@
       "nameEn": "",
       "categoryId": 5,
       "categoryName": "موهيتو وصودا",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"عادي\", \"price\": 10.0}, {\"name\": \"XL\", \"price\": 12.0}, {\"name\": \"صودا\", \"price\": 10.0}]",
       "sizes": [
         {
           "name": "عادي",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "XL",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "صودا",
-          "price": 10.0
+          "price": 10
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_82.jpg",
-      "description": "كوب · السعر: 10.00 - 12.00 ₪"
+      "description": "كوب · السعر: 10.00 - 12.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 83,
@@ -2182,24 +2101,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_83.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 84,
@@ -2207,7 +2127,7 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2215,7 +2135,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_84.jpg",
-      "description": "سموذي برتقال طازج ومثلج غني بفيتامين C"
+      "description": "سموذي برتقال طازج ومثلج غني بفيتامين C",
+      "redeemPoints": 100
     },
     {
       "id": 85,
@@ -2223,7 +2144,7 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2231,7 +2152,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_85.jpg",
-      "description": "سموذي التوت الأزرق (بلوبيري) الكريمي المنعش"
+      "description": "سموذي التوت الأزرق (بلوبيري) الكريمي المنعش",
+      "redeemPoints": 100
     },
     {
       "id": 86,
@@ -2239,7 +2161,7 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2247,7 +2169,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_86.jpg",
-      "description": "سموذي توت العليق (رازبيري) المثلج والغني بمضادات الأكسدة"
+      "description": "سموذي توت العليق (رازبيري) المثلج والغني بمضادات الأكسدة",
+      "redeemPoints": 100
     },
     {
       "id": 87,
@@ -2255,24 +2178,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_87.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 88,
@@ -2280,7 +2204,7 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2288,7 +2212,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_88.jpg",
-      "description": "سموذي كيوي طبيعي ومنعش مع الثلج"
+      "description": "سموذي كيوي طبيعي ومنعش مع الثلج",
+      "redeemPoints": 100
     },
     {
       "id": 89,
@@ -2296,24 +2221,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_89.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 90,
@@ -2321,24 +2247,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_90.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 91,
@@ -2346,24 +2273,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_91.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 92,
@@ -2371,24 +2299,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_92.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 93,
@@ -2396,24 +2325,25 @@
       "nameEn": "",
       "categoryId": 6,
       "categoryName": "سموذي",
-      "price": 10.0,
+      "price": 10,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 13.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 13.0
+          "price": 13
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_93.jpg",
-      "description": "كوب · السعر: 10.00 - 13.00 ₪"
+      "description": "كوب · السعر: 10.00 - 13.00 ₪",
+      "redeemPoints": 100
     },
     {
       "id": 94,
@@ -2421,24 +2351,25 @@
       "nameEn": "",
       "categoryId": 7,
       "categoryName": "كوكتيل",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_94.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 95,
@@ -2446,24 +2377,25 @@
       "nameEn": "",
       "categoryId": 7,
       "categoryName": "كوكتيل",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_95.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 96,
@@ -2471,24 +2403,25 @@
       "nameEn": "",
       "categoryId": 7,
       "categoryName": "كوكتيل",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_96.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 97,
@@ -2496,24 +2429,25 @@
       "nameEn": "",
       "categoryId": 7,
       "categoryName": "كوكتيل",
-      "price": 12.0,
+      "price": 12,
       "unit": "كوب",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"وسط (M)\", \"price\": 12.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "وسط (M)",
-          "price": 12.0
+          "price": 12
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_97.jpg",
-      "description": "كوب · السعر: 12.00 - 15.00 ₪"
+      "description": "كوب · السعر: 12.00 - 15.00 ₪",
+      "redeemPoints": 120
     },
     {
       "id": 98,
@@ -2521,7 +2455,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2537,7 +2471,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2553,7 +2487,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 13.0,
+      "price": 13,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2569,7 +2503,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2585,7 +2519,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2601,7 +2535,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2617,7 +2551,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2633,7 +2567,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2649,7 +2583,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2665,7 +2599,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2681,7 +2615,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2697,7 +2631,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2713,7 +2647,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2729,7 +2663,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2745,7 +2679,7 @@
       "nameEn": "",
       "categoryId": 8,
       "categoryName": "حلويات باردة",
-      "price": 17.0,
+      "price": 17,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2761,7 +2695,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2777,7 +2711,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2793,7 +2727,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2809,7 +2743,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2825,7 +2759,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2841,7 +2775,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2857,7 +2791,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2873,7 +2807,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2889,7 +2823,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2905,7 +2839,7 @@
       "nameEn": "",
       "categoryId": 9,
       "categoryName": "مخبوزات روما",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2921,7 +2855,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2937,7 +2871,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2953,7 +2887,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2969,7 +2903,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 20.0,
+      "price": 20,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -2985,7 +2919,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 6.0,
+      "price": 6,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3001,7 +2935,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 13.0,
+      "price": 13,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3017,7 +2951,7 @@
       "nameEn": "",
       "categoryId": 10,
       "categoryName": "حلويات ساخنة",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3033,7 +2967,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3049,7 +2983,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3065,7 +2999,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3081,7 +3015,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 25.0,
+      "price": 25,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3097,7 +3031,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3113,7 +3047,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3129,7 +3063,7 @@
       "nameEn": "Roma Special Shisha",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 20.0,
+      "price": 20,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3145,7 +3079,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3161,7 +3095,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3177,7 +3111,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3193,7 +3127,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3209,7 +3143,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3225,7 +3159,7 @@
       "nameEn": "",
       "categoryId": 11,
       "categoryName": "أراجيل روما",
-      "price": 18.0,
+      "price": 18,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3241,18 +3175,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3266,18 +3200,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3291,18 +3225,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3316,18 +3250,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3341,18 +3275,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3366,18 +3300,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3391,18 +3325,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3416,18 +3350,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3441,18 +3375,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3466,18 +3400,18 @@
       "nameEn": "",
       "categoryId": 14,
       "categoryName": "سندويشات روما",
-      "price": 10.0,
+      "price": 10,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 10.0}, {\"name\": \"كبير (L)\", \"price\": 15.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 10.0
+          "price": 10
         },
         {
           "name": "كبير (L)",
-          "price": 15.0
+          "price": 15
         }
       ],
       "isArchived": 0,
@@ -3491,7 +3425,7 @@
       "nameEn": "",
       "categoryId": 12,
       "categoryName": "سلطات روما الصحية",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3507,7 +3441,7 @@
       "nameEn": "",
       "categoryId": 12,
       "categoryName": "سلطات روما الصحية",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3523,7 +3457,7 @@
       "nameEn": "",
       "categoryId": 12,
       "categoryName": "سلطات روما الصحية",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3539,7 +3473,7 @@
       "nameEn": "",
       "categoryId": 12,
       "categoryName": "سلطات روما الصحية",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3555,7 +3489,7 @@
       "nameEn": "",
       "categoryId": 12,
       "categoryName": "سلطات روما الصحية",
-      "price": 15.0,
+      "price": 15,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3571,7 +3505,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 6.0,
+      "price": 6,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3579,7 +3513,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_158.jpg",
-      "description": "قطعة · السعر: 6.00 - 8.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 6.00 - 8.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 60
     },
     {
       "id": 159,
@@ -3587,7 +3522,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 5.0,
+      "price": 5,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3595,7 +3530,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_159.jpg",
-      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 50
     },
     {
       "id": 160,
@@ -3603,7 +3539,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 5.0,
+      "price": 5,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3611,7 +3547,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_160.jpg",
-      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 50
     },
     {
       "id": 161,
@@ -3619,7 +3556,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 5.0,
+      "price": 5,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3627,7 +3564,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_161.jpg",
-      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 5.00 - 7.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 50
     },
     {
       "id": 162,
@@ -3635,7 +3573,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 8.0,
+      "price": 8,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3643,7 +3581,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_162.jpg",
-      "description": "مشروب طاقة ريد بول الأصلي البارد"
+      "description": "مشروب طاقة ريد بول الأصلي البارد",
+      "redeemPoints": 80
     },
     {
       "id": 163,
@@ -3651,7 +3590,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 3.0,
+      "price": 3,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3659,7 +3598,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_163.jpg",
-      "description": "قطعة · السعر: 3.00 - 5.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 3.00 - 5.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 30
     },
     {
       "id": 164,
@@ -3667,7 +3607,7 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 4.0,
+      "price": 4,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[]",
@@ -3675,7 +3615,8 @@
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_164.jpg",
-      "description": "قطعة · السعر: 4.00 - 5.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 4.00 - 5.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 40
     },
     {
       "id": 165,
@@ -3683,24 +3624,25 @@
       "nameEn": "",
       "categoryId": 13,
       "categoryName": "مشروبات ثلاجة",
-      "price": 2.0,
+      "price": 2,
       "unit": "قطعة",
       "modifiersJson": "[]",
       "sizesJson": "[{\"name\": \"صغير (S)\", \"price\": 2.0}, {\"name\": \"كبير (L)\", \"price\": 4.0}]",
       "sizes": [
         {
           "name": "صغير (S)",
-          "price": 2.0
+          "price": 2
         },
         {
           "name": "كبير (L)",
-          "price": 4.0
+          "price": 4
         }
       ],
       "isArchived": 0,
       "recipeJson": "{}",
       "imagePath": "product_165.jpg",
-      "description": "قطعة · السعر: 2.00 - 4.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي"
+      "description": "قطعة · السعر: 2.00 - 4.00 ₪ · الإضافات: مع ثلج، بدون ثلج، ليمون إضافي",
+      "redeemPoints": 20
     }
   ]
 }

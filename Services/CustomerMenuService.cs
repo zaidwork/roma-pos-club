@@ -60,7 +60,6 @@ namespace DoubleShoter.Services
         public static string MapPosCategoryToMenuUuid(int posCategoryId) => posCategoryId switch
         {
             1 => "11111111-1111-1111-1111-111111111111", // المشروبات الساخنة
-            2 => "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", // روما بوبل
             3 => "22222222-2222-2222-2222-222222222222", // المشروبات الباردة (آيس)
             4 => "33333333-3333-3333-3333-333333333333", // ميلك شيك
             5 => "44444444-4444-4444-4444-444444444444", // موهيتو وصودا

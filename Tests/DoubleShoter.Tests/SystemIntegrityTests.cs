@@ -2384,5 +2384,37 @@ namespace DoubleShoter.Tests
             Assert.Contains("auth_user_id", posApiTs, StringComparison.Ordinal);
             Assert.Contains("email.ilike", posApiTs, StringComparison.Ordinal);
         }
+
+        [Fact]
+        public void MenuCatalog_HasNoRomaBubble_AndAppliesDrinkRedeemFormula()
+        {
+            string? dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))
+            {
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            Assert.NotNull(dir);
+
+            string json = File.ReadAllText(Path.Combine(dir!, "roma_menu.json"));
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var cats = root.GetProperty("categories").EnumerateArray().ToList();
+            var prods = root.GetProperty("products").EnumerateArray().ToList();
+
+            Assert.Equal(13, cats.Count);
+            Assert.Equal(176, prods.Count);
+            Assert.DoesNotContain(cats, c => c.GetProperty("id").GetInt32() == 2 || (c.GetProperty("nameAr").GetString() ?? "").Contains("روما بوبل"));
+            Assert.DoesNotContain(prods, p => p.GetProperty("categoryId").GetInt32() == 2 || (p.GetProperty("nameAr").GetString() ?? "").StartsWith("بوبل "));
+
+            var drinkCats = new HashSet<int> { 1, 3, 4, 5, 6, 7, 13 };
+            var drinks = prods.Where(p => drinkCats.Contains(p.GetProperty("categoryId").GetInt32())).ToList();
+            Assert.Equal(107, drinks.Count);
+            foreach (var d in drinks)
+            {
+                double price = d.GetProperty("price").GetDouble();
+                int rp = d.GetProperty("redeemPoints").GetInt32();
+                Assert.Equal((int)Math.Round(price * 10.0), rp);
+            }
+        }
     }
 }
