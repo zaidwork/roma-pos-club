@@ -135,7 +135,7 @@ export default function AuthScreen({ onAuthenticated, externalError = '', oauthB
   };
 
   return (
-    <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center px-4 pt-[max(18px,env(safe-area-inset-top))] pb-[max(26px,env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] roma-bg-shell flex flex-col items-center justify-center pt-[calc(env(safe-area-inset-top,0px)+18px)] pb-[calc(env(safe-area-inset-bottom,0px)+26px)] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))]">
       <div className="w-full max-w-md space-y-4">
         {/* Clean Apple-Style Brand Header */}
         <div className="flex items-center justify-between gap-2 px-0.5">

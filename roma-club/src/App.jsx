@@ -42,6 +42,7 @@ import {
   computeProgress,
   computeTierProgress,
   countUnreadNotifications,
+  detectIosPushEnv,
   filterNotificationsSinceJoin,
   formatEarnRuleSummaryAr,
   formatExactDateTimeAr,
@@ -116,6 +117,8 @@ export default function App() {
   const [phoneSaving, setPhoneSaving] = useState(false);
   const [phoneError, setPhoneError] = useState('');
   const [phonePromptDismissed, setPhonePromptDismissed] = useState(false);
+  const [pushHighlight, setPushHighlight] = useState(false);
+  const pushHighlightTimerRef = useRef(null);
 
   const lastFetchAtRef = useRef(0);
   const inFlightRef = useRef(false);
@@ -355,10 +358,23 @@ export default function App() {
       openNotificationsTab();
       return;
     }
+    const { isIos, isIosAltBrowser, isStandalone } = detectIosPushEnv();
     setActiveTab('card');
+    setPushHighlight(true);
+    if (pushHighlightTimerRef.current) clearTimeout(pushHighlightTimerRef.current);
+    pushHighlightTimerRef.current = setTimeout(() => setPushHighlight(false), 2200);
+
     setTimeout(() => {
       document.getElementById('roma-push-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 80);
+    }, 100);
+
+    if (isIos && !isStandalone && isIosAltBrowser) {
+      showToast('على iPhone: افتح الرابط في Safari وأضفه للشاشة الرئيسية أولاً');
+    } else if (isIos && !isStandalone) {
+      showToast('على iPhone: أضف ROMA Club للشاشة الرئيسية من Safari أولاً ⬆️');
+    } else {
+      showToast('اضغط زر «تفعيل الإشعارات» بالأسفل 🔔');
+    }
   };
 
   const progress = useMemo(
@@ -505,9 +521,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden roma-bg-shell text-[#2B1017] pb-28">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden roma-bg-shell text-[#2B1017] pb-[calc(env(safe-area-inset-bottom,0px)+108px)]">
       {/* Frosted Light Ivory Apple Header */}
-      <header className="sticky top-0 z-30 roma-glass border-b border-[#5C1422]/10 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
+      <header className="sticky top-0 z-30 roma-glass border-b border-[#5C1422]/10 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-3 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))]">
         <div className="max-w-lg mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/icon.png" alt="ROMA" className="w-9 h-9 rounded-xl shadow-sm border border-[#5C1422]/15 shrink-0" />
@@ -576,13 +592,13 @@ export default function App() {
 
       {/* Inline Feedback Toast */}
       {toastMsg && (
-        <div className="fixed top-20 inset-x-4 z-40 max-w-sm mx-auto rounded-full bg-[#4C152A] text-white text-xs font-bold px-5 py-2.5 text-center shadow-xl">
+        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+72px)] inset-x-4 z-40 max-w-sm mx-auto rounded-full bg-[#4C152A] text-white text-xs font-bold px-5 py-2.5 text-center shadow-xl">
           {toastMsg}
         </div>
       )}
 
       {/* Main Content */}
-      <main className="w-full max-w-lg mx-auto overflow-x-hidden px-4 pt-4 space-y-4">
+      <main className="w-full max-w-lg mx-auto overflow-x-hidden pt-4 space-y-4 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))]">
         {isOffline && (
           <div className="rounded-2xl bg-[#FFF6E5] border border-[#F0D39A] px-3.5 py-2.5 flex items-center gap-2 text-[11.5px] text-[#7A4B00] font-bold">
             <WifiOff className="w-4 h-4 shrink-0" />
@@ -625,7 +641,7 @@ export default function App() {
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="059xxxxxxx"
-                    className="flex-1 min-w-0 px-3 py-2.5 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-sm text-[#2B1017] text-right placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B]"
+                    className="flex-1 min-w-0 px-3 py-2.5 rounded-2xl bg-[#F8F3EC] border border-[#E6DACB] text-base text-[#2B1017] text-right placeholder-[#A58F87] focus:outline-none focus:bg-white focus:border-[#6E182B]"
                   />
                   <button
                     type="submit"
@@ -839,6 +855,7 @@ export default function App() {
               vapidPublicKey={portal?.settings?.vapid_public_key}
               initialSubscribed={pushSubscribed}
               onSubscribedChange={setPushSubscribed}
+              highlighted={pushHighlight}
             />
 
             {/* Compact 3-Step Strip */}
@@ -1134,7 +1151,7 @@ export default function App() {
                   {selectedNotif.body}
                 </p>
               </div>
-              <div className="px-5 py-3 bg-white border-t border-[#5C1422]/10 flex items-center gap-2">
+              <div className="px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] bg-white border-t border-[#5C1422]/10 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleDeleteNotification(selectedNotif.id)}
@@ -1157,7 +1174,7 @@ export default function App() {
       })()}
 
       {/* Frosted Ivory Apple Bottom Tab Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 roma-glass border-t border-[#5C1422]/10 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
+      <nav className="fixed bottom-0 inset-x-0 z-30 roma-glass border-t border-[#5C1422]/10 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pl-[max(8px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]">
         <div className="max-w-lg mx-auto grid grid-cols-4 gap-1">
           <button
             type="button"

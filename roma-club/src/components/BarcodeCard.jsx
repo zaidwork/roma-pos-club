@@ -117,7 +117,7 @@ export default function BarcodeCard({ customer, tiersEnabled = true }) {
           <Code128Svg value={cardCode} height={68} width={1.95} fontSize={16} />
 
           <div className="mt-2 pt-2 border-t border-[#EFE6DC] flex items-center justify-between gap-2 text-[11px] text-[#5C4440] font-bold px-0.5">
-            <span className="flex items-center gap-1.5 truncate">
+            <span className="flex items-center gap-1.5 min-w-0 truncate">
               <Coffee className="w-3.5 h-3.5 text-[#6E182B] shrink-0" />
               <span className="truncate">أبرز الشاشة للماسح عند الكاشير</span>
             </span>
@@ -144,13 +144,13 @@ export default function BarcodeCard({ customer, tiersEnabled = true }) {
       {/* Fullscreen High-Brightness Scanner Sheet */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-5 text-[#2B1017]"
+          className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center pt-[calc(env(safe-area-inset-top,0px)+20px)] pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] text-[#2B1017]"
           onClick={() => setExpanded(false)}
         >
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="absolute top-[max(20px,env(safe-area-inset-top))] left-5 w-11 h-11 rounded-full bg-[#F6EFE6] border border-[#E5D8C8] flex items-center justify-center text-[#4C152A] shadow-sm"
+            className="absolute top-[calc(env(safe-area-inset-top,0px)+14px)] left-[max(16px,env(safe-area-inset-left))] w-11 h-11 rounded-full bg-[#F6EFE6] border border-[#E5D8C8] flex items-center justify-center text-[#4C152A] shadow-sm"
             aria-label="إغلاق"
           >
             <X className="w-6 h-6" />

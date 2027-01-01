@@ -19,6 +19,7 @@ import {
   computeTierProgress,
   formatExactDateTimeAr,
   isEmbeddedWebView,
+  detectIosPushEnv,
 } from './loyaltyHelpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -467,4 +468,74 @@ test('Google OAuth hardening protects mobile PKCE storage, double callbacks, in-
 
   const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
   assert.match(schemaSql, /pg_advisory_xact_lock/, 'auth_roma_customer_with_oauth must serialize concurrent callbacks');
+});
+
+test('iPhone Web Push flow and iPhone 12-18 Dynamic Island / Notch / Home Indicator safe areas are properly handled', () => {
+  const iosSafari = detectIosPushEnv(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    'iPhone',
+    5,
+    false
+  );
+  assert.deepEqual(iosSafari, { isIos: true, isIosSafari: true, isIosAltBrowser: false, isStandalone: false });
+
+  const iosChrome = detectIosPushEnv(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0.0.0 Mobile/15E148 Safari/604.1',
+    'iPhone',
+    5,
+    false
+  );
+  assert.deepEqual(iosChrome, { isIos: true, isIosSafari: false, isIosAltBrowser: true, isStandalone: false });
+
+  const ipadOs = detectIosPushEnv(
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    'MacIntel',
+    5,
+    false
+  );
+  assert.deepEqual(ipadOs, { isIos: true, isIosSafari: true, isIosAltBrowser: false, isStandalone: false });
+
+  const iosStandalone = detectIosPushEnv(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+    'iPhone',
+    5,
+    true
+  );
+  assert.equal(iosStandalone.isIos, true);
+  assert.equal(iosStandalone.isStandalone, true);
+
+  const androidChrome = detectIosPushEnv(
+    'Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36',
+    'Linux armv8l',
+    5,
+    false
+  );
+  assert.deepEqual(androidChrome, { isIos: false, isIosSafari: false, isIosAltBrowser: false, isStandalone: false });
+
+  const pushSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'PushBanner.jsx'), 'utf8');
+  assert.match(pushSrc, /detectIosPushEnv/, 'PushBanner must use detectIosPushEnv');
+  assert.match(pushSrc, /ServiceWorkerRegistration\.prototype/, 'PushBanner must check ServiceWorkerRegistration.prototype.pushManager');
+  assert.match(pushSrc, /swRegRef/, 'PushBanner must pre-warm ServiceWorker registration');
+  assert.match(pushSrc, /InvalidStateError/, 'PushBanner must recover from stale InvalidStateError subscriptions');
+  assert.match(pushSrc, /nsah|نسخ الرابط لفتحه في Safari/, 'PushBanner must guide Chrome-on-iOS users to Safari');
+  assert.match(pushSrc, /إعدادات الآيفون|الإعدادات/, 'PushBanner must show iOS Settings instructions when denied on iOS PWA');
+  assert.match(pushSrc, /compact \? undefined : 'roma-push-card'/, 'PushBanner must avoid duplicate #roma-push-card IDs');
+
+  const appSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'App.jsx'), 'utf8');
+  assert.match(appSrc, /calc\(env\(safe-area-inset-top/, 'App.jsx must handle Dynamic Island / Notch top safe area');
+  assert.match(appSrc, /calc\(env\(safe-area-inset-bottom/, 'App.jsx must handle Home Indicator bottom safe area');
+  assert.match(appSrc, /pushHighlight/, 'App.jsx must visually highlight PushBanner when bell icon is tapped');
+  assert.doesNotMatch(appSrc, /placeholder="059xxxxxxx"\s+className="[^"]*text-sm /, 'App.jsx phone input must use text-base (16px) to avoid iOS zoom');
+
+  const authSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'AuthScreen.jsx'), 'utf8');
+  assert.match(authSrc, /calc\(env\(safe-area-inset-top/, 'AuthScreen must use calc() top safe area');
+  assert.match(authSrc, /calc\(env\(safe-area-inset-bottom/, 'AuthScreen must use calc() bottom safe area');
+
+  const barcodeSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'BarcodeCard.jsx'), 'utf8');
+  assert.match(barcodeSrc, /calc\(env\(safe-area-inset-top/, 'BarcodeCard fullscreen sheet must use top safe area');
+
+  const cssSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'index.css'), 'utf8');
+  assert.match(cssSrc, /touch-action:\s*manipulation/, 'index.css must enable touch-action: manipulation');
+  assert.match(cssSrc, /100svh/, 'index.css must include 100svh fallback alongside 100dvh');
+  assert.match(cssSrc, /roma-push-highlight/, 'index.css must define .roma-push-highlight animation');
 });

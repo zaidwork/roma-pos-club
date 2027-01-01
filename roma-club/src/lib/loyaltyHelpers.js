@@ -342,3 +342,26 @@ export function isEmbeddedWebView(userAgent = typeof navigator !== 'undefined' ?
   if (!ua) return false;
   return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|BytedanceWebview|TikTok|Musical_ly|Snapchat|;\s*wv\)/i.test(ua);
 }
+
+export function detectIosPushEnv(
+  ua = typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  platform = typeof navigator !== 'undefined' ? navigator.platform : '',
+  maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
+  isStandalone = typeof window !== 'undefined'
+    ? Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true)
+    : false
+) {
+  const uaStr = String(ua || '');
+  const platformStr = String(platform || '');
+  const isIos = /iPad|iPhone|iPod/i.test(uaStr) || (platformStr === 'MacIntel' && Number(maxTouchPoints) > 1);
+  const isIosAltBrowser =
+    isIos &&
+    /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|FB_IAB|Instagram|TikTok|BytedanceWebview|Snapchat/i.test(uaStr);
+  const isIosSafari = isIos && !isIosAltBrowser && /Safari/i.test(uaStr);
+  return {
+    isIos,
+    isIosSafari,
+    isIosAltBrowser,
+    isStandalone: Boolean(isStandalone),
+  };
+}
