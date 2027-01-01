@@ -47,7 +47,7 @@ namespace DoubleShoter.Models
         public string WalletConversionMode { get; set; } = "Instant"; // Instant, OnGoal
 
         [JsonPropertyName("welcome_reward_enabled")]
-        public bool WelcomeRewardEnabled { get; set; } = true;
+        public bool WelcomeRewardEnabled { get; set; } = false;
 
         [JsonPropertyName("welcome_reward_type")]
         public string WelcomeRewardType { get; set; } = "FreeDrink";

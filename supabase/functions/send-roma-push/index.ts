@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       url,
       tag,
       icon: "/icon.png",
-      badge: "/icon.png",
+      badge: "/badge.png",
       timestamp: Date.now(),
     });
 

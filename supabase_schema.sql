@@ -154,7 +154,7 @@ CREATE TABLE IF NOT EXISTS public.roma_loyalty_settings (
     auto_reward_title TEXT NOT NULL DEFAULT 'كاسة مجانية من ROMA Cafe ☕',
     point_value_ils NUMERIC(10, 4) NOT NULL DEFAULT 0.5000 CHECK (point_value_ils >= 0),
     wallet_conversion_mode TEXT NOT NULL DEFAULT 'Instant' CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant')),
-    welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    welcome_reward_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink' CHECK (welcome_reward_type IN ('FreeDrink', 'PercentDiscount', 'FixedDiscount', 'CustomGift', 'WalletCredit')),
     welcome_reward_value NUMERIC(10, 2) NOT NULL DEFAULT 5.00 CHECK (welcome_reward_value >= 0),
     welcome_reward_title TEXT NOT NULL DEFAULT 'اسبريسو وسط مجاناً (هدية الترحيب)',
@@ -325,7 +325,9 @@ ALTER TABLE public.roma_loyalty_settings DROP CONSTRAINT IF EXISTS roma_loyalty_
 ALTER TABLE public.roma_loyalty_settings ADD CONSTRAINT roma_loyalty_settings_wallet_conversion_mode_check
     CHECK (wallet_conversion_mode IN ('OnGoal', 'Instant'));
 ALTER TABLE public.roma_loyalty_settings
-    ADD COLUMN IF NOT EXISTS welcome_reward_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    ADD COLUMN IF NOT EXISTS welcome_reward_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.roma_loyalty_settings
+    ALTER COLUMN welcome_reward_enabled SET DEFAULT FALSE;
 ALTER TABLE public.roma_loyalty_settings
     ADD COLUMN IF NOT EXISTS welcome_reward_type TEXT NOT NULL DEFAULT 'FreeDrink';
 ALTER TABLE public.roma_loyalty_settings
@@ -369,8 +371,9 @@ ALTER TABLE public.roma_loyalty_transactions ADD CONSTRAINT roma_loyalty_transac
 CREATE UNIQUE INDEX IF NOT EXISTS idx_roma_loyalty_tx_idempotency
     ON public.roma_loyalty_transactions(idempotency_key)
     WHERE idempotency_key IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_roma_customers_card_code ON public.roma_customers(card_code);
-CREATE INDEX IF NOT EXISTS idx_roma_customers_phone ON public.roma_customers(phone);
+DROP INDEX IF EXISTS public.idx_roma_customers_card_code;
+DROP INDEX IF EXISTS public.idx_roma_customers_phone;
+CREATE INDEX IF NOT EXISTS idx_roma_dismissed_notifs_notif_id ON public.roma_customer_dismissed_notifs(notification_id);
 CREATE INDEX IF NOT EXISTS idx_roma_customers_last_visit ON public.roma_customers(last_visit_at DESC);
 CREATE INDEX IF NOT EXISTS idx_roma_customer_sessions_customer ON public.roma_customer_sessions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_roma_customer_sessions_expires ON public.roma_customer_sessions(expires_at);

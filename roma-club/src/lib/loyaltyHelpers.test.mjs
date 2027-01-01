@@ -377,3 +377,39 @@ test('automatic zero-clear PWA updates are wired across _headers, sw.js, and mai
   assert.match(mainSrc, /window\.location\.reload\(/, 'main.jsx must auto-reload once on update');
   assert.doesNotMatch(mainSrc, /localStorage\.clear/, 'main.jsx must never wipe customer login session');
 });
+
+test('instant earn summary multiplies points per unit accurately and schema disables welcome gift by default', () => {
+  const multiPointRule = formatEarnRuleSummaryAr({
+    mode: 'Points',
+    currency_unit: 10,
+    points_per_currency: 2,
+    auto_reward_enabled: true,
+    auto_reward_type: 'WalletCredit',
+    point_value_ils: 0.3,
+    wallet_conversion_mode: 'Instant',
+  });
+  assert.equal(multiPointRule, 'كل 10 ₪ = 2 نقطة (0.6 ₪) تضاف لمحفظتك فوراً!');
+
+  const singlePointRule = formatEarnRuleSummaryAr({
+    mode: 'Points',
+    currency_unit: 1,
+    points_per_currency: 1,
+    auto_reward_enabled: true,
+    auto_reward_type: 'WalletCredit',
+    point_value_ils: 0.5,
+    wallet_conversion_mode: 'Instant',
+  });
+  assert.equal(singlePointRule, 'كل 1 ₪ = 1 نقطة (0.5 ₪) تضاف لمحفظتك فوراً!');
+
+  const schemaSql = fs.readFileSync(path.join(repoRoot, 'supabase_schema.sql'), 'utf8');
+  assert.match(
+    schemaSql,
+    /welcome_reward_enabled\s+BOOLEAN\s+NOT\s+NULL\s+DEFAULT\s+FALSE/,
+    'supabase_schema.sql must default welcome_reward_enabled to FALSE'
+  );
+  assert.match(
+    schemaSql,
+    /idx_roma_dismissed_notifs_notif_id/,
+    'supabase_schema.sql must index roma_customer_dismissed_notifs(notification_id)'
+  );
+});

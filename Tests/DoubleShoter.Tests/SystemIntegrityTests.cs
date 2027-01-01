@@ -2343,5 +2343,26 @@ namespace DoubleShoter.Tests
             Assert.Equal(0.00, off.WalletSpent);
             Assert.Equal(35.00, off.PaidTotal);
         }
+
+        [Fact]
+        public void LoyaltySettings_WelcomeRewardDefaultsToDisabled_AndEdgeApiIsOptIn()
+        {
+            var settings = new LoyaltySettings();
+            Assert.False(settings.WelcomeRewardEnabled);
+
+            string? dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))
+            {
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            Assert.NotNull(dir);
+
+            string posApiTs = File.ReadAllText(Path.Combine(dir!, "supabase", "functions", "roma-pos-api", "index.ts"));
+            Assert.Contains("welcome_reward_enabled: s.welcome_reward_enabled === true", posApiTs, StringComparison.Ordinal);
+            Assert.DoesNotContain("welcome_reward_enabled: s.welcome_reward_enabled !== false", posApiTs, StringComparison.Ordinal);
+
+            string pushApiTs = File.ReadAllText(Path.Combine(dir!, "supabase", "functions", "send-roma-push", "index.ts"));
+            Assert.Contains("badge: \"/badge.png\"", pushApiTs, StringComparison.Ordinal);
+        }
     }
 }

@@ -305,7 +305,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private double _settingPointValueIls = 0.5;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] [NotifyPropertyChangedFor(nameof(WalletGoalPreviewText))] private string _settingWalletConversionMode = "Instant";
 
-        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private bool _settingWelcomeEnabled = true;
+        [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private bool _settingWelcomeEnabled = false;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardType = "FreeDrink";
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private double _settingWelcomeRewardValue = 5.0;
         [ObservableProperty] [NotifyPropertyChangedFor(nameof(RulesLivePreviewText))] private string _settingWelcomeRewardTitle = "اسبريسو وسط مجاناً (هدية الترحيب)";

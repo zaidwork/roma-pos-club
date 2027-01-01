@@ -183,7 +183,9 @@ export function formatEarnRuleSummaryAr(settings) {
   }
 
   if (autoType === 'WalletCredit' && walletConversionMode === 'Instant' && (mode === 'Points' || mode === 'Both')) {
-    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (${pointVal} ₪) تضاف لمحفظتك فوراً!`;
+    const earnedIls = Math.round(ptsPer * pointVal * 100) / 100;
+    const earnedIlsStr = Number.isInteger(earnedIls) ? String(earnedIls) : earnedIls.toFixed(2).replace(/0$/, '');
+    return `كل ${unitStr} ₪ = ${ptsStr} نقطة (${earnedIlsStr} ₪) تضاف لمحفظتك فوراً!`;
   }
 
   const targetOutcome = autoType === 'WalletCredit'

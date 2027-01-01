@@ -309,7 +309,7 @@ Deno.serve(async (req: Request) => {
             auto_reward_title: String(s.auto_reward_title ?? "").trim().slice(0, 120),
             point_value_ils: Math.max(0, Math.round(Number(s.point_value_ils ?? 0.5) * 10000) / 10000),
             wallet_conversion_mode: s.wallet_conversion_mode === "OnGoal" ? "OnGoal" : "Instant",
-            welcome_reward_enabled: s.welcome_reward_enabled !== false,
+            welcome_reward_enabled: s.welcome_reward_enabled === true,
             welcome_reward_type: welcomeRewardType,
             welcome_reward_value: Math.max(0, Number(s.welcome_reward_value ?? 5)),
             welcome_reward_title: String(s.welcome_reward_title ?? "اسبريسو وسط مجاناً (هدية الترحيب)").trim().slice(0, 120),
