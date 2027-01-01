@@ -50,6 +50,7 @@ roma-club/.env.*.local
 *.p12
 *.cert
 *.secret
+client_secret_*.json
 
 # SQLite Databases & Local Runtime Data
 *.db
