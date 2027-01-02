@@ -71,11 +71,19 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
+                        <Border x:Name="tabBorder"
+                                Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="10"
-                                Padding="{TemplateBinding Padding}">
+                                Padding="{TemplateBinding Padding}"
+                                TextElement.Foreground="{TemplateBinding Foreground}">
+                            <Border.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    <Setter Property="FontFamily" Value="{StaticResource CairoFont}"/>
+                                </Style>
+                            </Border.Resources>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -98,7 +106,19 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="pill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="pill"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="17"
+                                Padding="{TemplateBinding Padding}"
+                                TextElement.Foreground="{TemplateBinding Foreground}">
+                            <Border.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    <Setter Property="FontFamily" Value="{StaticResource CairoFont}"/>
+                                </Style>
+                            </Border.Resources>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -225,7 +245,7 @@
 
                             <TextBox Grid.Row="1" Style="{StaticResource LoyaltyInputStyle}" Margin="0,0,0,10"
                                      Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="ابحث بالاسم أو رقم الجوال أو كود البطاقة (RM-...)"/>
+                                     ToolTip="ابحث بالاسم أو البريد الإلكتروني أو رقم الجوال أو كود البطاقة (RM-...)"/>
 
                             <ListBox Grid.Row="2" ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer, Mode=TwoWay}"
                                      BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -265,7 +285,10 @@
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding FullName}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding Phone}" FontSize="11.5" Foreground="{StaticResource CoffeeWarmBrush}"/>
+                                                <TextBlock Text="{Binding Phone}" FontSize="11.5" Foreground="{StaticResource CoffeeWarmBrush}" TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding HasPhone, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <TextBlock Text="{Binding Email}" FontSize="11" Foreground="#6B5344" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" TextAlignment="Right"
+                                                           Visibility="{Binding HasEmail, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding WalletBalanceDisplay}" FontSize="11.5" FontWeight="Black" Foreground="#1E5631" HorizontalAlignment="Left"
@@ -311,7 +334,7 @@
                                                         <TextBlock Text="{Binding SelectedCustomer.CardCode}" FontSize="11.5" FontWeight="Bold" Foreground="#F3D5B5" FontFamily="Consolas"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding SelectedCustomer.Phone, StringFormat={}الجوال: {0}}" FontSize="12" Foreground="#EEDBC8" Margin="0,2,0,0"/>
+                                                <TextBlock Text="{Binding SelectedCustomer.HeaderContactDisplay}" FontSize="12" Foreground="#F5E6D3" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </StackPanel>
 
@@ -676,21 +699,29 @@
 
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="1.4*"/>
-                                                            <ColumnDefinition Width="10"/>
-                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="1.2*"/>
                                                             <ColumnDefinition Width="10"/>
                                                             <ColumnDefinition Width="*"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <StackPanel Grid.Column="0">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto"/>
+                                                            <RowDefinition Height="10"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
+                                                        <StackPanel Grid.Row="0" Grid.Column="0">
                                                             <TextBlock Text="الاسم الكامل:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,0,0,3"/>
                                                             <TextBox Style="{StaticResource LoyaltyInputStyle}" Text="{Binding EditFullName, UpdateSourceTrigger=PropertyChanged}"/>
                                                         </StackPanel>
-                                                        <StackPanel Grid.Column="2">
+                                                        <StackPanel Grid.Row="0" Grid.Column="2">
                                                             <TextBlock Text="رقم الهاتف:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,0,0,3"/>
                                                             <TextBox Style="{StaticResource LoyaltyInputStyle}" Text="{Binding EditPhone, UpdateSourceTrigger=PropertyChanged}"/>
                                                         </StackPanel>
-                                                        <StackPanel Grid.Column="4">
+                                                        <StackPanel Grid.Row="2" Grid.Column="0">
+                                                            <TextBlock Text="البريد الإلكتروني (Google):" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,0,0,3"/>
+                                                            <TextBox Style="{StaticResource LoyaltyInputStyle}" Text="{Binding SelectedCustomer.EmailDisplay, Mode=OneWay}"
+                                                                     IsReadOnly="True" Background="#F4EFE9" FlowDirection="LeftToRight" HorizontalContentAlignment="Right"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Row="2" Grid.Column="2">
                                                             <TextBlock Text="تاريخ الميلاد (YYYY-MM-DD):" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" Margin="0,0,0,3"/>
                                                             <TextBox Style="{StaticResource LoyaltyInputStyle}" Text="{Binding EditBirthDate, UpdateSourceTrigger=PropertyChanged}"/>
                                                         </StackPanel>
@@ -755,7 +786,7 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBox Grid.Column="0" Style="{StaticResource LoyaltyInputStyle}" Text="{Binding AudienceSearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                                     ToolTip="ابحث باسم الزبون أو رقم الجوال"/>
+                                                     ToolTip="ابحث باسم الزبون أو البريد الإلكتروني أو رقم الجوال"/>
                                             <Button Grid.Column="1" Style="{StaticResource TouchButtonStyle}" Background="#F3E6DA" Height="44" Padding="12,0" Margin="8,0,0,0"
                                                     Command="{Binding ToggleAdvancedFiltersCommand}">
                                                 <TextBlock Text="تصفية متقدمة" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeDeepBrush}"/>
@@ -830,7 +861,12 @@
                                                                         <ColumnDefinition Width="*"/>
                                                                         <ColumnDefinition Width="Auto"/>
                                                                     </Grid.ColumnDefinitions>
-                                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Content="{Binding Customer.FullName}" FontWeight="Bold" FontSize="13"/>
+                                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalContentAlignment="Center">
+                                                                        <StackPanel>
+                                                                            <TextBlock Text="{Binding Customer.FullName}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource CoffeeDeepBrush}" TextTrimming="CharacterEllipsis"/>
+                                                                            <TextBlock Text="{Binding Customer.PrimaryContactDisplay}" FontSize="11" Foreground="#6B5344" TextTrimming="CharacterEllipsis"/>
+                                                                        </StackPanel>
+                                                                    </CheckBox>
                                                                     <TextBlock Grid.Column="1" Text="{Binding PointsDisplay}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource CoffeeWarmBrush}" VerticalAlignment="Center"/>
                                                                 </Grid>
                                                             </Border>

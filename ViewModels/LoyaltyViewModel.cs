@@ -905,9 +905,14 @@ namespace DoubleShoter.ViewModels
         private async Task SaveCustomerProfileAsync()
         {
             if (SelectedCustomer == null) return;
-            if (string.IsNullOrWhiteSpace(EditFullName) || string.IsNullOrWhiteSpace(EditPhone))
+            if (string.IsNullOrWhiteSpace(EditFullName))
             {
-                MessageBox.Show("الاسم ورقم الهاتف حقول إلزامية.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("الاسم الكامل حقل إلزامي.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(EditPhone) && !SelectedCustomer.HasEmail)
+            {
+                MessageBox.Show("رقم الهاتف إلزامي للزبائن غير المسجلين عبر Google.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

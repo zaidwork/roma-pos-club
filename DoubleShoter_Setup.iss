@@ -7,7 +7,7 @@
 #define MyAppName "Roma Cafe"
 #define MyAppTitle "Roma Cafe POS"
 #ifndef MyAppVersion
-  #define MyAppVersion "4.4.4"
+  #define MyAppVersion "4.4.5"
 #endif
 #define MyAppPublisher "ROMA Cafe"
 #define MyAppContact "zaidbashardaraghmeh@gmail.com"

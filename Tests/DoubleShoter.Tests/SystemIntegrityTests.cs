@@ -2431,5 +2431,82 @@ namespace DoubleShoter.Tests
             Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("null").RootElement, true));
             Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("null").RootElement, false));
         }
+
+        [Fact]
+        public void LoyaltyCustomer_ContactDisplayProperties_HandleGoogleEmailAndPhoneCombinations()
+        {
+            var googleOnly = new DoubleShoter.Models.LoyaltyCustomer
+            {
+                CardCode = "RM-156104",
+                FullName = "Zaid Drg",
+                Phone = "",
+                Email = "zaiddraghm@gmail.com"
+            };
+            Assert.False(googleOnly.HasPhone);
+            Assert.True(googleOnly.HasEmail);
+            Assert.Equal("zaiddraghm@gmail.com", googleOnly.EmailDisplay);
+            Assert.Equal("zaiddraghm@gmail.com", googleOnly.PrimaryContactDisplay);
+            Assert.Equal("البريد (Google): zaiddraghm@gmail.com", googleOnly.HeaderContactDisplay);
+
+            var both = new DoubleShoter.Models.LoyaltyCustomer
+            {
+                CardCode = "RM-911306",
+                FullName = "zaid daraghmeh",
+                Phone = "0598776026",
+                Email = "zaidbashardaraghmeh@gmail.com"
+            };
+            Assert.True(both.HasPhone);
+            Assert.True(both.HasEmail);
+            Assert.Equal("0598776026", both.PrimaryContactDisplay);
+            Assert.Equal("الجوال: 0598776026  •  البريد: zaidbashardaraghmeh@gmail.com", both.HeaderContactDisplay);
+
+            var phoneOnly = new DoubleShoter.Models.LoyaltyCustomer
+            {
+                CardCode = "RM-222333",
+                Phone = "0599111222",
+                Email = ""
+            };
+            Assert.True(phoneOnly.HasPhone);
+            Assert.False(phoneOnly.HasEmail);
+            Assert.Equal("غير مرتبط", phoneOnly.EmailDisplay);
+            Assert.Equal("0599111222", phoneOnly.PrimaryContactDisplay);
+            Assert.Equal("الجوال: 0599111222", phoneOnly.HeaderContactDisplay);
+
+            var neither = new DoubleShoter.Models.LoyaltyCustomer
+            {
+                CardCode = "RM-100200",
+                Phone = "",
+                Email = ""
+            };
+            Assert.Equal("RM-100200", neither.PrimaryContactDisplay);
+            Assert.Equal("البطاقة: RM-100200", neither.HeaderContactDisplay);
+        }
+
+        [Fact]
+        public void LoyaltyView_FixesDarkSubTabContrast_AndDisplaysGoogleEmail()
+        {
+            string? dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "DoubleShoter.csproj")))
+            {
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            Assert.NotNull(dir);
+
+            string xaml = File.ReadAllText(Path.Combine(dir!, "Views", "LoyaltyView.xaml"));
+            Assert.Contains("HeaderContactDisplay", xaml, StringComparison.Ordinal);
+            Assert.Contains("{Binding Email}", xaml, StringComparison.Ordinal);
+            Assert.Contains("EmailDisplay", xaml, StringComparison.Ordinal);
+
+            int subTabStart = xaml.IndexOf("x:Key=\"SubTabBtnStyle\"", StringComparison.Ordinal);
+            int vipPillStart = xaml.IndexOf("x:Key=\"VipPresetPillStyle\"", StringComparison.Ordinal);
+            int inputStart = xaml.IndexOf("x:Key=\"LoyaltyInputStyle\"", StringComparison.Ordinal);
+            Assert.True(subTabStart > 0 && vipPillStart > subTabStart && inputStart > vipPillStart);
+
+            string subTabStyle = xaml.Substring(subTabStart, vipPillStart - subTabStart);
+            string vipPillStyle = xaml.Substring(vipPillStart, inputStart - vipPillStart);
+
+            Assert.Contains("RelativeSource={RelativeSource AncestorType=Button}", subTabStyle, StringComparison.Ordinal);
+            Assert.Contains("RelativeSource={RelativeSource AncestorType=Button}", vipPillStyle, StringComparison.Ordinal);
+        }
     }
 }

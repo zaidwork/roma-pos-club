@@ -132,6 +132,34 @@ namespace DoubleShoter.Models
             set => _email = value ?? string.Empty;
         }
 
+        [JsonIgnore]
+        public bool HasPhone => !string.IsNullOrWhiteSpace(Phone);
+
+        [JsonIgnore]
+        public bool HasEmail => !string.IsNullOrWhiteSpace(Email);
+
+        [JsonIgnore]
+        public string EmailDisplay => HasEmail ? Email : "غير مرتبط";
+
+        [JsonIgnore]
+        public string PrimaryContactDisplay =>
+            HasPhone ? Phone : (HasEmail ? Email : CardCode);
+
+        [JsonIgnore]
+        public string HeaderContactDisplay
+        {
+            get
+            {
+                if (HasPhone && HasEmail)
+                    return $"الجوال: {Phone}  •  البريد: {Email}";
+                if (HasEmail)
+                    return $"البريد (Google): {Email}";
+                if (HasPhone)
+                    return $"الجوال: {Phone}";
+                return $"البطاقة: {CardCode}";
+            }
+        }
+
         [JsonPropertyName("birth_date")]
         public string? BirthDate { get; set; }
 
