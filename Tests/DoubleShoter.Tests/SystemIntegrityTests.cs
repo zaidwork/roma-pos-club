@@ -2416,5 +2416,20 @@ namespace DoubleShoter.Tests
                 Assert.Equal((int)Math.Round(price * 10.0), rp);
             }
         }
+
+        [Fact]
+        public void CustomerMenuService_ParseJsonSettingBool_HandlesBoolStringNumberAndNull()
+        {
+            Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("true").RootElement, false));
+            Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("false").RootElement, true));
+            Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("\"true\"").RootElement, false));
+            Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("\"false\"").RootElement, true));
+            Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("\"0\"").RootElement, true));
+            Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("\"1\"").RootElement, false));
+            Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("1").RootElement, false));
+            Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("0").RootElement, true));
+            Assert.True(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("null").RootElement, true));
+            Assert.False(DoubleShoter.Services.CustomerMenuService.ParseJsonSettingBool(JsonDocument.Parse("null").RootElement, false));
+        }
     }
 }

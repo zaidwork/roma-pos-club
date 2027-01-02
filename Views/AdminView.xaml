@@ -1605,6 +1605,12 @@
                                         <TextBox Text="{Binding CustomerMenuTiktokUrl, UpdateSourceTrigger=PropertyChanged}" Height="36" VerticalContentAlignment="Center"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Background="#FDF3E3" BorderBrush="#E2C799" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,12,0,0">
+                                    <CheckBox IsChecked="{Binding CustomerMenuShowRomaClub, Mode=TwoWay}" FontSize="12.5" FontWeight="Bold" Foreground="#6B1D2A" VerticalContentAlignment="Center">
+                                        <TextBlock Text="🎁 إظهار بطاقة وروابط الولاء ROMA Club في منيو الزبائن (البنر + زر «بطاقتي» بالشريط السفلي)" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                </Border>
                             </StackPanel>
                         </Border>
 

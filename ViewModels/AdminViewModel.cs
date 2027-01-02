@@ -126,6 +126,7 @@ namespace DoubleShoter.ViewModels
         [ObservableProperty] private string _customerMenuFacebookUrl = string.Empty;
         [ObservableProperty] private string _customerMenuTiktokUrl = string.Empty;
         [ObservableProperty] private string _customerMenuWhatsappUrl = string.Empty;
+        [ObservableProperty] private bool _customerMenuShowRomaClub = true;
         
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(AbsoluteProductImagePath))]
@@ -976,6 +977,7 @@ namespace DoubleShoter.ViewModels
                 CustomerMenuFacebookUrl = s.FacebookUrl;
                 CustomerMenuTiktokUrl = s.TiktokUrl;
                 CustomerMenuWhatsappUrl = s.WhatsappUrl;
+                CustomerMenuShowRomaClub = s.ShowRomaClubCard;
                 CustomerMenuSyncStatus = "تم جلب إعدادات منيو الزبائن بنجاح.";
             }
             catch (Exception ex)
@@ -996,7 +998,8 @@ namespace DoubleShoter.ViewModels
                     InstagramUrl = CustomerMenuInstagramUrl,
                     FacebookUrl = CustomerMenuFacebookUrl,
                     TiktokUrl = CustomerMenuTiktokUrl,
-                    WhatsappUrl = CustomerMenuWhatsappUrl
+                    WhatsappUrl = CustomerMenuWhatsappUrl,
+                    ShowRomaClubCard = CustomerMenuShowRomaClub
                 };
                 bool ok = await DoubleShoter.Services.CustomerMenuService.Instance.SaveCustomerMenuSettingsAsync(s);
                 CustomerMenuSyncStatus = ok ? "تم حفظ إعدادات الواي فاي والتواصل وتحديث منيو الزبائن فوراً!" : "فشل حفظ إعدادات منيو الزبائن.";

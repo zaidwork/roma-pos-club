@@ -22,6 +22,7 @@ namespace DoubleShoter.Services
         public string FacebookUrl { get; set; } = string.Empty;
         public string TiktokUrl { get; set; } = string.Empty;
         public string WhatsappUrl { get; set; } = string.Empty;
+        public bool ShowRomaClubCard { get; set; } = true;
     }
 
     public sealed record CustomerMenuPublishResult(
@@ -162,6 +163,23 @@ namespace DoubleShoter.Services
             return $"{baseUrl}/storage/v1/object/public/menu-media/{objectName}";
         }
 
+        public static bool ParseJsonSettingBool(JsonElement val, bool defaultValue = true)
+        {
+            return val.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                JsonValueKind.Number => val.TryGetInt32(out int n) ? n != 0 : defaultValue,
+                JsonValueKind.String => (val.GetString() ?? string.Empty).Trim().ToLowerInvariant() switch
+                {
+                    "true" or "1" => true,
+                    "false" or "0" => false,
+                    _ => defaultValue
+                },
+                _ => defaultValue
+            };
+        }
+
         private static string ExtractJsonSettingString(JsonElement val)
         {
             return val.ValueKind switch
@@ -200,6 +218,7 @@ namespace DoubleShoter.Services
                     case "facebook_url": settings.FacebookUrl = v; break;
                     case "tiktok_url": settings.TiktokUrl = v; break;
                     case "whatsapp_url": settings.WhatsappUrl = v; break;
+                    case "show_roma_club_card": settings.ShowRomaClubCard = ParseJsonSettingBool(vEl, true); break;
                 }
             }
 
@@ -211,14 +230,15 @@ namespace DoubleShoter.Services
             var (baseUrl, anonKey) = GetEndpoint();
             if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(anonKey) || settings == null) return false;
 
-            var pairs = new[]
+            var pairs = new object[]
             {
-                new { key = "wifi_ssid", value = (settings.WifiSsid ?? string.Empty).Trim() },
-                new { key = "wifi_password", value = (settings.WifiPassword ?? string.Empty).Trim() },
-                new { key = "instagram_url", value = (settings.InstagramUrl ?? string.Empty).Trim() },
-                new { key = "facebook_url", value = (settings.FacebookUrl ?? string.Empty).Trim() },
-                new { key = "tiktok_url", value = (settings.TiktokUrl ?? string.Empty).Trim() },
-                new { key = "whatsapp_url", value = (settings.WhatsappUrl ?? string.Empty).Trim() }
+                new { key = "wifi_ssid", value = (object)(settings.WifiSsid ?? string.Empty).Trim() },
+                new { key = "wifi_password", value = (object)(settings.WifiPassword ?? string.Empty).Trim() },
+                new { key = "instagram_url", value = (object)(settings.InstagramUrl ?? string.Empty).Trim() },
+                new { key = "facebook_url", value = (object)(settings.FacebookUrl ?? string.Empty).Trim() },
+                new { key = "tiktok_url", value = (object)(settings.TiktokUrl ?? string.Empty).Trim() },
+                new { key = "whatsapp_url", value = (object)(settings.WhatsappUrl ?? string.Empty).Trim() },
+                new { key = "show_roma_club_card", value = (object)settings.ShowRomaClubCard }
             };
 
             string payload = JsonSerializer.Serialize(pairs);
