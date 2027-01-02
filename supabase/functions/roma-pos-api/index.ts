@@ -176,7 +176,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       // ── HEALTH / AUTH VERIFY ───────────────────────────────────────────
       case "ping": {
-        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.3" });
+        return jsonRes({ ok: true, service: "roma-pos-api", version: "4.4.4" });
       }
 
       // ── HYPER-FAST SINGLE-ROUNDTRIP LASER SCAN LOOKUP ──────────────────
