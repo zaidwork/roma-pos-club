@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Coffee,
   User,
@@ -14,11 +14,56 @@ import {
   Check,
   BellRing,
   Gift,
+  RefreshCw,
 } from 'lucide-react';
-import { loginCustomer, registerCustomer, startGoogleSignIn } from '../lib/supabase';
+import {
+  GOOGLE_CLIENT_ID,
+  generateGoogleNoncePair,
+  loginCustomer,
+  registerCustomer,
+  signInWithGoogleIdToken,
+  startGoogleSignIn,
+} from '../lib/supabase';
 import { ROMA_CLUB_URL, isEmbeddedWebView, normalizeDigits, normalizePhone, validateRegistrationForm } from '../lib/loyaltyHelpers';
 
 const DEMO_BARS = [2, 1, 3, 0, 1, 2, 1, 2, 0, 3, 1, 2, 1, 0, 2, 2, 1, 3, 0, 1, 2, 1, 2, 1, 0, 3, 1, 2, 1, 2];
+const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+let gsiLoadPromise = null;
+
+function loadGoogleGsiScript() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('No window'));
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (gsiLoadPromise) return gsiLoadPromise;
+
+  gsiLoadPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${GSI_SCRIPT_SRC}"]`);
+    const timer = setTimeout(() => reject(new Error('GSI timeout')), 7000);
+    const done = () => {
+      clearTimeout(timer);
+      if (window.google?.accounts?.id) resolve();
+      else reject(new Error('GSI unavailable'));
+    };
+    const fail = (err) => {
+      clearTimeout(timer);
+      gsiLoadPromise = null;
+      reject(err);
+    };
+    if (existing) {
+      existing.addEventListener('load', done, { once: true });
+      existing.addEventListener('error', fail, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = GSI_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.onload = done;
+    script.onerror = fail;
+    document.head.appendChild(script);
+  });
+
+  return gsiLoadPromise;
+}
 
 function GoogleIcon({ className = 'w-4 h-4' }) {
   return (
@@ -41,12 +86,87 @@ export default function AuthScreen({ onAuthenticated, externalError = '', oauthB
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [gisReady, setGisReady] = useState(false);
   const [error, setError] = useState('');
   const [sharedFeedback, setSharedFeedback] = useState('');
+  const gisBtnRef = useRef(null);
 
   const visibleError = error || externalError;
   const isGoogleBusy = googleLoading || oauthBusy;
   const inEmbeddedBrowser = useMemo(() => isEmbeddedWebView(), []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || inEmbeddedBrowser) return;
+    if (!window.crypto?.subtle || !window.crypto?.getRandomValues) return;
+    const isAllowedOrigin =
+      window.location.protocol === 'https:' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+    if (!isAllowedOrigin) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await loadGoogleGsiScript();
+        if (cancelled || !window.google?.accounts?.id || !gisBtnRef.current) return;
+
+        const { rawNonce, hashedNonce } = await generateGoogleNoncePair();
+        if (cancelled || !gisBtnRef.current) return;
+
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: hashedNonce,
+          ux_mode: 'popup',
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          use_fedcm_for_prompt: true,
+          itp_support: true,
+          callback: async (response) => {
+            if (!response?.credential) {
+              setError('لم يتم استلام بيانات حساب Google.');
+              return;
+            }
+            setError('');
+            setGoogleLoading(true);
+            try {
+              const res = await signInWithGoogleIdToken(response.credential, rawNonce);
+              if (res?.ok && res.token && res.customer) {
+                onAuthenticated(res.token, res.customer);
+              } else {
+                setError(res?.message || 'تعذر تسجيل الدخول بحساب Google.');
+                setGoogleLoading(false);
+              }
+            } catch (err) {
+              setError(err?.message || 'تعذر الاتصال بخدمة Google.');
+              setGoogleLoading(false);
+            }
+          },
+        });
+
+        gisBtnRef.current.innerHTML = '';
+        const containerW = gisBtnRef.current.parentElement?.clientWidth || 320;
+        const btnWidth = Math.min(360, Math.max(240, Math.floor(containerW)));
+        window.google.accounts.id.renderButton(gisBtnRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          locale: 'ar',
+          width: btnWidth,
+        });
+        setGisReady(true);
+        window.google.accounts.id.prompt();
+      } catch {
+        if (!cancelled) setGisReady(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      window.google?.accounts?.id?.cancel?.();
+    };
+  }, [inEmbeddedBrowser, onAuthenticated]);
 
   const handleGoogleLogin = async () => {
     setError('');
@@ -214,16 +334,29 @@ export default function AuthScreen({ onAuthenticated, externalError = '', oauthB
 
         {/* Crisp White Apple Form Card */}
         <div className="roma-apple-surface rounded-[28px] p-5">
-          {/* Instant 1-Tap Google Sign-In */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={loading || isGoogleBusy}
-            className="w-full py-3 px-4 rounded-2xl bg-white border border-[#D8CCBD] text-[#2B1017] text-sm font-extrabold shadow-[0_3px_12px_rgba(76,21,42,0.08)] hover:bg-[#FCF9F4] active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center gap-2.5"
-          >
-            <GoogleIcon className="w-5 h-5 shrink-0" />
-            <span>{isGoogleBusy ? 'جاري التحويل إلى Google...' : 'المتابعة السريعة بحساب Google'}</span>
-          </button>
+          {/* Instant 1-Tap Google Sign-In (GIS directly on romaclub.netlify.app + PKCE fallback) */}
+          <div className={gisReady && !isGoogleBusy ? 'w-full flex justify-center min-h-[44px]' : 'hidden'} dir="ltr">
+            <div ref={gisBtnRef} className="flex justify-center" />
+          </div>
+
+          {isGoogleBusy && (
+            <div className="w-full py-3 px-4 rounded-2xl bg-[#F8F3EC] border border-[#D8CCBD] text-[#4C152A] text-sm font-extrabold flex items-center justify-center gap-2.5">
+              <RefreshCw className="w-4 h-4 animate-spin text-[#6E182B]" />
+              <span>جاري تأكيد حساب Google وتجهيز بطاقتك...</span>
+            </div>
+          )}
+
+          {!gisReady && !isGoogleBusy && (
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loading || isGoogleBusy}
+              className="w-full py-3 px-4 rounded-2xl bg-white border border-[#D8CCBD] text-[#2B1017] text-sm font-extrabold shadow-[0_3px_12px_rgba(76,21,42,0.08)] hover:bg-[#FCF9F4] active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center gap-2.5"
+            >
+              <GoogleIcon className="w-5 h-5 shrink-0" />
+              <span>المتابعة السريعة بحساب Google</span>
+            </button>
+          )}
 
           {inEmbeddedBrowser && (
             <div className="mt-2.5 p-2.5 rounded-2xl bg-[#FFF6E5] border border-[#F0D39A] text-[#7A4B00] text-[11px] font-bold leading-relaxed flex items-start gap-2">

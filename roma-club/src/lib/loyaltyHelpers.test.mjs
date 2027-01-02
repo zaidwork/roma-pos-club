@@ -539,3 +539,30 @@ test('iPhone Web Push flow and iPhone 12-18 Dynamic Island / Notch / Home Indica
   assert.match(cssSrc, /100svh/, 'index.css must include 100svh fallback alongside 100dvh');
   assert.match(cssSrc, /roma-push-highlight/, 'index.css must define .roma-push-highlight animation');
 });
+
+test('Google Identity Services (GIS + One Tap) with SHA-256 nonce and strict CSP replaces supabase.co consent domain', () => {
+  const supabaseSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'lib', 'supabase.js'), 'utf8');
+  assert.match(supabaseSrc, /export\s+const\s+GOOGLE_CLIENT_ID\s*=/, 'supabase.js must export GOOGLE_CLIENT_ID');
+  assert.match(supabaseSrc, /export\s+async\s+function\s+generateGoogleNoncePair/, 'supabase.js must export generateGoogleNoncePair');
+  assert.match(supabaseSrc, /export\s+async\s+function\s+signInWithGoogleIdToken/, 'supabase.js must export signInWithGoogleIdToken');
+  assert.match(supabaseSrc, /grant_type=id_token/, 'supabase.js must exchange Google credential via grant_type=id_token');
+  assert.match(supabaseSrc, /SHA-256/, 'supabase.js must hash nonce with SHA-256');
+  assert.match(supabaseSrc, /auth_roma_customer_with_oauth/, 'supabase.js must bridge GIS id_token session via auth_roma_customer_with_oauth');
+
+  const authSrc = fs.readFileSync(path.join(pwaRoot, 'src', 'components', 'AuthScreen.jsx'), 'utf8');
+  assert.match(authSrc, /https:\/\/accounts\.google\.com\/gsi\/client/, 'AuthScreen must dynamically load GIS client script');
+  assert.match(authSrc, /use_fedcm_for_prompt:\s*true/, 'AuthScreen must enable FedCM for One Tap');
+  assert.match(authSrc, /itp_support:\s*true/, 'AuthScreen must enable ITP support for Safari/iOS');
+  assert.match(authSrc, /renderButton/, 'AuthScreen must render native Google button');
+  assert.match(authSrc, /\.prompt\(/, 'AuthScreen must trigger Google One Tap prompt');
+  assert.match(authSrc, /signInWithGoogleIdToken/, 'AuthScreen must call signInWithGoogleIdToken');
+  assert.match(authSrc, /\.cancel\?\.\(\)|\.cancel\(\)/, 'AuthScreen must cancel GIS prompt on unmount');
+  assert.match(authSrc, /startGoogleSignIn/, 'AuthScreen must preserve redirect PKCE fallback');
+
+  const headersSrc = fs.readFileSync(path.join(pwaRoot, 'public', '_headers'), 'utf8');
+  assert.match(headersSrc, /Cross-Origin-Opener-Policy:\s*same-origin-allow-popups/i, '_headers must allow Google popup opener');
+  assert.match(headersSrc, /script-src[^;]*https:\/\/accounts\.google\.com\/gsi\/client/i, 'CSP script-src must allow GIS script');
+  assert.match(headersSrc, /style-src[^;]*https:\/\/accounts\.google\.com\/gsi\/style/i, 'CSP style-src must allow GIS styles');
+  assert.match(headersSrc, /frame-src[^;]*https:\/\/accounts\.google\.com\/gsi\//i, 'CSP frame-src must allow GIS frames');
+  assert.match(headersSrc, /connect-src[^;]*https:\/\/accounts\.google\.com\/gsi\//i, 'CSP connect-src must allow GIS connections');
+});
